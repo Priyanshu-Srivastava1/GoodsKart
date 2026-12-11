@@ -82,6 +82,9 @@ export const config = {
     googleRoutesUrl: (process.env.GOOGLE_ROUTES_URL ?? 'https://routes.googleapis.com/directions/v2:computeRoutes').trim(),
     /** Places API (New) and Geocoding API base URLs, overridable for tests. */
     googlePlacesUrl: (process.env.GOOGLE_PLACES_URL ?? 'https://places.googleapis.com/v1').trim().replace(/\/$/, ''),
+    /** Ola Maps (free tier, made for India): address search and map-tap addresses when Google is not set up. */
+    olaKey: (process.env.OLA_MAPS_API_KEY ?? '').trim(),
+    olaUrl: (process.env.OLA_MAPS_URL ?? 'https://api.olamaps.io').trim().replace(/\/$/, ''),
     /** Free address search when Google is not set up: photon (OpenStreetMap, no key) or none (built-in city list only). */
     freeGeocoder: ((process.env.FREE_GEOCODER ?? 'photon').trim().toLowerCase() === 'photon' ? 'photon' : 'none') as 'photon' | 'none',
     photonUrl: (process.env.PHOTON_URL ?? 'https://photon.komoot.io').trim().replace(/\/$/, ''),

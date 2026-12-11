@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { BadRequestException, Body, Controller, Get, Global, HttpException, HttpStatus, Injectable, Logger, Module, Param, Post, Query } from '@nestjs/common';
 import {
   ASSUMED_TRUCK_SPEED_KMPH,
@@ -58,7 +59,7 @@ export class MapsService {
 
   get config(): MapsConfig {
     const on = config.maps.provider === 'google';
-    return { provider: config.maps.provider, routing: on, places: on };
+    return { provider: config.maps.provider, routing: on, places: on || !!config.maps.olaKey };
   }
 
   private readonly usage = new Map<string, { at: number; n: number }>();
@@ -142,7 +143,7 @@ export class MapsService {
 
   /** Address / city / PIN code suggestions. Google Places (New) when set up, else the built-in city list. */
   async autocomplete(input: PlaceAutocompleteInput): Promise<PlaceSuggestion[]> {
-    if (config.maps.provider !== 'google') return this.freeSuggestions(input);
+    if (config.maps.provider !== 'google') return config.maps.olaKey ? this.olaSuggestions(input) : this.freeSuggestions(input);
     try {
       const res = await fetch(`${config.maps.googlePlacesUrl}/places:autocomplete`, {
         method: 'POST',
@@ -176,6 +177,59 @@ export class MapsService {
     }
   }
 
+  // ------------------------------------------------------------------ Ola Maps (Google-style responses)
+
+  private async ola<T>(path: string, params: Record<string, string>): Promise<T> {
+    const qs = new URLSearchParams({ ...params, api_key: config.maps.olaKey });
+    const res = await fetch(`${config.maps.olaUrl}${path}?${qs}`, { headers: { 'X-Request-Id': randomUUID() }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const b = (await res.json().catch(() => ({}))) as T & { status?: string; error_message?: string };
+    if (!res.ok) throw new Error(`Ola HTTP ${res.status} ${b.error_message ?? ''}`.trim());
+    return b;
+  }
+
+  private async olaSuggestions(input: PlaceAutocompleteInput): Promise<PlaceSuggestion[]> {
+    try {
+      const b = await this.ola<{ predictions?: { place_id?: string; description?: string; structured_formatting?: { main_text?: string; secondary_text?: string } }[] }>(
+        '/places/v1/autocomplete',
+        { input: input.input, language: input.lang === 'hi' ? 'hi' : 'en', ...(input.near ? { location: `${input.near.lat},${input.near.lng}` } : {}) },
+      );
+      const out = (b.predictions ?? []).flatMap((p): PlaceSuggestion[] => {
+        if (!p.place_id || p.place_id.length > 300) return [];
+        const main = p.structured_formatting?.main_text ?? p.description?.split(',')[0] ?? '';
+        const secondary = p.structured_formatting?.secondary_text ?? p.description?.split(',').slice(1).join(',').trim() ?? '';
+        return main ? [{ id: `ola:${p.place_id}`, main, secondary, source: 'ola' }] : [];
+      });
+      if (out.length) return out.slice(0, 8);
+    } catch (e) {
+      this.log.warn(`Ola autocomplete failed: ${(e as Error).message}`);
+    }
+    return this.freeSuggestions(input);
+  }
+
+  private async olaDetails(placeId: string, lang: 'en' | 'hi'): Promise<PlaceResult> {
+    type R = { name?: string; formatted_address?: string; geometry?: { location?: { lat: number; lng: number } }; address_components?: { long_name: string; short_name: string; types: string[] }[] };
+    try {
+      const b = await this.ola<{ result?: R }>('/places/v1/details', { place_id: placeId, language: lang === 'hi' ? 'hi' : 'en' });
+      const r = b.result;
+      const loc = r?.geometry?.location;
+      if (!r || !loc) throw new Error('no result');
+      const address = r.name && r.formatted_address && !r.formatted_address.startsWith(r.name) ? `${r.name}, ${r.formatted_address}` : (r.formatted_address ?? r.name ?? '');
+      return { ...toPlace(loc.lat, loc.lng, address, (r.address_components ?? []).map((c) => ({ long: c.long_name, short: c.short_name, types: c.types }))), source: 'ola' };
+    } catch (e) {
+      if (e instanceof HttpException) throw e;
+      this.log.warn(`Ola place details failed: ${(e as Error).message}`);
+      throw new HttpException({ message: 'Could not open this place. Try again, or pick it on the map.', code: 'PLACES_FAILED' }, HttpStatus.BAD_GATEWAY);
+    }
+  }
+
+  private async olaReverse(p: LatLng, lang: 'en' | 'hi'): Promise<PlaceResult | null> {
+    type R = { formatted_address?: string; address_components?: { long_name: string; short_name: string; types: string[] }[] };
+    const b = await this.ola<{ results?: R[] }>('/places/v1/reverse-geocode', { latlng: `${p.lat},${p.lng}`, language: lang === 'hi' ? 'hi' : 'en' });
+    const r = b.results?.[0];
+    if (!r) return null;
+    return { ...toPlace(p.lat, p.lng, r.formatted_address ?? '', (r.address_components ?? []).map((c) => ({ long: c.long_name, short: c.short_name, types: c.types }))), source: 'ola' };
+  }
+
   /** OpenStreetMap search (villages, areas, PIN codes) when Google is off; the city list if that is off or fails. */
   private async freeSuggestions(input: PlaceAutocompleteInput): Promise<PlaceSuggestion[]> {
     if (config.maps.freeGeocoder === 'photon') {
@@ -191,6 +245,7 @@ export class MapsService {
 
   /** Coordinates and address parts for a suggestion. */
   async details(id: string, sessionToken: string | undefined, lang: 'en' | 'hi'): Promise<PlaceResult> {
+    if (id.startsWith('ola:') && config.maps.olaKey) return this.olaDetails(id.slice(4), lang);
     if (id.startsWith('osm:')) {
       if (id.length > 900) throw new BadRequestException({ message: 'Bad place id', code: 'BAD_PLACE' });
       return photonDetails(id);
@@ -242,6 +297,13 @@ export class MapsService {
         if (r) return { ...r, lat: p.lat, lng: p.lng };
       } catch (e) {
         this.log.warn(`Reverse geocoding failed, using the nearest city: ${(e as Error).message}`);
+      }
+    } else if (config.maps.olaKey) {
+      try {
+        const r = await this.olaReverse(p, lang);
+        if (r) return r;
+      } catch (e) {
+        this.log.warn(`Ola reverse geocoding failed, using the nearest city: ${(e as Error).message}`);
       }
     } else if (config.maps.freeGeocoder === 'photon') {
       try {

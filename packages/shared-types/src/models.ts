@@ -626,7 +626,7 @@ export interface PlaceSuggestion {
   main: string;
   secondary: string;
   /** osm = free OpenStreetMap search (Photon), used when Google is not set up. */
-  source: 'google' | 'osm' | 'cities';
+  source: 'google' | 'ola' | 'osm' | 'cities';
 }
 
 /** A chosen place: from search, from a map tap, or from GPS. */
@@ -636,7 +636,7 @@ export interface PlaceResult extends GeoPoint {
   state: string;
   pincode: string | null;
   /** google = Places/Geocoding; cities = built-in city list (city centre or the nearest listed city). */
-  source: 'google' | 'osm' | 'cities';
+  source: 'google' | 'ola' | 'osm' | 'cities';
   /** True when city/address is only the nearest listed city (no Google address lookup). */
   approximate: boolean;
 }

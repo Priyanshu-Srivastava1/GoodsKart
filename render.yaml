@@ -42,6 +42,9 @@ services:
         value: https://goodskart-admin.vercel.app,https://goodskart-mobile.vercel.app
       - key: MAPS_PROVIDER
         value: none
+      # Ola Maps key (free tier) for Ola-style address search. Add it in the service's Environment tab.
+      - key: OLA_MAPS_API_KEY
+        sync: false
       - key: VERIFICATION_PROVIDER
         value: none
       - key: PAYMENTS_ALLOW_LIVE
