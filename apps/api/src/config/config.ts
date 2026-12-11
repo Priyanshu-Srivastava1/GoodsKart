@@ -34,8 +34,14 @@ export const config = {
     resendAfterSeconds: Number(process.env.OTP_RESEND_SECONDS ?? 30),
     maxPerHour: Number(process.env.OTP_MAX_PER_HOUR ?? 5),
     maxAttempts: 5,
-    /** Print codes to the API console. Never in production. */
-    devLog: process.env.OTP_DEV_LOG === 'true' && process.env.NODE_ENV !== 'production',
+    /**
+     * Print codes to the API console and return them to the app ("Test code" banner). Off in production,
+     * unless OTP_TEST_MODE_IN_PRODUCTION=true: a pre-launch test server with no SMS provider. Anyone can
+     * then sign in as any phone number, so turn it off before real users arrive.
+     */
+    devLog:
+      process.env.OTP_DEV_LOG === 'true' &&
+      (process.env.NODE_ENV !== 'production' || process.env.OTP_TEST_MODE_IN_PRODUCTION === 'true'),
   },
   sms: {
     provider: (process.env.SMS_PROVIDER ?? 'console') as 'console' | 'msg91',

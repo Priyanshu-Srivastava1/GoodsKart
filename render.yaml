@@ -1,0 +1,48 @@
+# Render Blueprint for the GoodsKart API (free plan). Render > New > Blueprint > pick this repo.
+# The database is on Neon (free); paste its connection string when Render asks for DATABASE_URL.
+services:
+  - type: web
+    name: goodskart-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: >-
+      npm ci --include=dev &&
+      npm run build -w @goodskart/api &&
+      npm run db:deploy -w @goodskart/api &&
+      npm run db:seed -w @goodskart/api
+    startCommand: npm run start -w @goodskart/api
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: OTP_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Pre-launch: no SMS provider, so the code shows on screen. Turn off before real users.
+      - key: SMS_PROVIDER
+        value: console
+      - key: OTP_DEV_LOG
+        value: "true"
+      - key: OTP_TEST_MODE_IN_PRODUCTION
+        value: "true"
+      - key: WEBSITE_URL
+        value: https://goodskart-web.vercel.app
+      - key: CORS_ORIGINS
+        value: https://goodskart-admin.vercel.app,https://goodskart-web.vercel.app
+      - key: MAPS_PROVIDER
+        value: none
+      - key: VERIFICATION_PROVIDER
+        value: none
+      - key: PAYMENTS_ALLOW_LIVE
+        value: "false"

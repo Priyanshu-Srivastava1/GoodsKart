@@ -70,7 +70,7 @@ export function VerifyOtpScreen() {
           if (v.length === 6) void verify(v);
         }}
       />
-      {devCode ? <Banner icon="info" tint="blue" title={`Test code: ${devCode}`} message="Shown only in development. No SMS is sent." /> : null}
+      {devCode ? <Banner icon="info" tint="blue" title={`Test code: ${devCode}`} message="Test mode. No SMS is sent." /> : null}
       {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
       {seconds > 0 ? (
         <AppText variant="small" color="textMuted">{t('resendIn', { s: `0:${String(seconds).padStart(2, '0')}` })}</AppText>
