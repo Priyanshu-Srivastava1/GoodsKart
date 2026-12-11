@@ -1,0 +1,11 @@
+{
+  "name": "GoodsKart",
+  "short_name": "GoodsKart",
+  "description": "Find truck loads and book trucks across India.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1E5EFF",
+  "lang": "en-IN",
+  "icons": [{ "src": "/icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }]
+}

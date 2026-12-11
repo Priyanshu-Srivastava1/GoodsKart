@@ -1,0 +1,166 @@
+import type { PlaceResult, PlaceSuggestion } from '@goodskart/shared-types';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { AppText, Icon, type IconName } from '@/components/ui';
+import { useI18n } from '@/i18n';
+import { api } from '@/lib/api';
+import { errorMessage } from '@/lib/use-api';
+import { colors, fonts, radius, space } from '@/theme';
+
+const newToken = () => Array.from({ length: 24 }, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[Math.floor(Math.random() * 64)]).join('');
+
+export interface ExtraOption {
+  key: string;
+  icon: IconName;
+  title: string;
+  subtitle?: string;
+  onPress: () => void;
+}
+
+/**
+ * Address search box (Ola-style): type a city, area, address or PIN code and pick from the list.
+ * Google Places through our API when the server key is set; otherwise the built-in city list.
+ * One session token per search, so Google bills one session instead of every keystroke.
+ */
+export function PlaceSearchField({
+  value,
+  placeholder,
+  dot,
+  active,
+  onFocus,
+  onPick,
+  near,
+  extra = [],
+}: {
+  /** Text shown when not typing (the chosen place). */
+  value: string;
+  placeholder: string;
+  dot: 'pickup' | 'drop';
+  /** Highlighted: map taps fill this field. */
+  active?: boolean;
+  onFocus?: () => void;
+  onPick: (p: PlaceResult) => void;
+  near?: { lat: number; lng: number } | null;
+  /** Shown when the box is focused and empty: saved addresses, "use my location". */
+  extra?: ExtraOption[];
+}) {
+  const { t, lang } = useI18n();
+  const [text, setText] = useState<string | null>(null);
+  const [items, setItems] = useState<PlaceSuggestion[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [focused, setFocused] = useState(false);
+  const token = useRef(newToken());
+  const seq = useRef(0);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+
+  useEffect(() => {
+    const q = text?.trim() ?? '';
+    if (q.length < 2) {
+      setItems([]);
+      setError(undefined);
+      return;
+    }
+    const n = ++seq.current;
+    const timer = setTimeout(async () => {
+      setBusy(true);
+      try {
+        const r = await api.maps.autocomplete({ input: q, sessionToken: token.current, near: near ?? undefined, lang });
+        if (n === seq.current) {
+          setItems(r);
+          setError(r.length ? undefined : t('noPlaceFound'));
+        }
+      } catch (e) {
+        if (n === seq.current) setError(errorMessage(e));
+      } finally {
+        if (n === seq.current) setBusy(false);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
+
+  const pick = async (s: PlaceSuggestion) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const p = await api.maps.place(s.id, { sessionToken: token.current, lang });
+      token.current = newToken();
+      setText(null);
+      setItems([]);
+      input.current?.blur();
+      onPick(p);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const typing = text !== null;
+  const showExtra = focused && !text?.trim() && extra.length > 0;
+  return (
+    <View>
+      <View style={[styles.row, active && styles.rowActive]}>
+        <View style={dot === 'pickup' ? styles.dotPickup : styles.dotDrop} />
+        <TextInput
+          ref={input}
+          value={typing ? text : value}
+          placeholder={placeholder}
+          placeholderTextColor={colors.textSubtle}
+          onChangeText={setText}
+          onFocus={() => {
+            setFocused(true);
+            setText(value ? '' : '');
+            onFocus?.();
+          }}
+          onBlur={() => setTimeout(() => {
+            setFocused(false);
+            setText(null);
+          }, 200)}
+          style={styles.input}
+          accessibilityLabel={placeholder}
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+        {busy ? <ActivityIndicator size="small" color={colors.primary} /> : null}
+      </View>
+      {focused && (items.length || showExtra || error) ? (
+        <View style={styles.list}>
+          {showExtra
+            ? extra.map((o) => (
+                <Pressable key={o.key} style={styles.item} onPress={() => { input.current?.blur(); o.onPress(); }} accessibilityRole="button">
+                  <Icon name={o.icon} size={18} color="primary" />
+                  <View style={{ flex: 1 }}>
+                    <AppText variant="bodyStrong" numberOfLines={1}>{o.title}</AppText>
+                    {o.subtitle ? <AppText variant="caption" color="textMuted" numberOfLines={1}>{o.subtitle}</AppText> : null}
+                  </View>
+                </Pressable>
+              ))
+            : null}
+          {items.map((s) => (
+            <Pressable key={s.id} style={styles.item} onPress={() => pick(s)} accessibilityRole="button">
+              <Icon name="map-pin" size={18} color="textMuted" />
+              <View style={{ flex: 1 }}>
+                <AppText variant="bodyStrong" numberOfLines={1}>{s.main}</AppText>
+                {s.secondary ? <AppText variant="caption" color="textMuted" numberOfLines={1}>{s.secondary}</AppText> : null}
+              </View>
+            </Pressable>
+          ))}
+          {error ? <AppText variant="small" color="danger" style={{ padding: space.sm }}>{error}</AppText> : null}
+          {items[0]?.source === 'cities' ? <AppText variant="caption" color="textSubtle" style={{ paddingHorizontal: space.sm, paddingBottom: space.xs }}>{t('cityListOnly')}</AppText> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.canvas, borderRadius: radius.md, paddingHorizontal: space.md, minHeight: 48, borderWidth: 1.5, borderColor: 'transparent' },
+  rowActive: { borderColor: colors.primary, backgroundColor: '#fff' },
+  dotPickup: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.success },
+  dotDrop: { width: 12, height: 12, borderRadius: 2, backgroundColor: colors.danger },
+  input: { flex: 1, fontFamily: fonts?.medium, fontSize: 16, color: colors.text, paddingVertical: 12, outlineStyle: 'none' } as object,
+  list: { marginTop: 4, backgroundColor: '#fff', borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
+});

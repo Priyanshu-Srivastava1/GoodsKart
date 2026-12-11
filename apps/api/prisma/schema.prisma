@@ -1,0 +1,727 @@
+// GoodsKart data model: PostgreSQL 16 + PostGIS 3.
+// Migrations: `npm run db:migrate` (dev) / `npm run db:deploy` (CI, prod).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+  runtime      = "nodejs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Identity & access ----------
+
+enum RoleName {
+  SUPPLIER
+  DRIVER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum KycStatus {
+  NOT_STARTED
+  SUBMITTED
+  VERIFIED
+  REJECTED
+}
+
+model User {
+  id            String         @id @default(uuid()) @db.Uuid
+  /// 10-digit Indian mobile, no +91. Null only for staff accounts that sign in with email.
+  phone         String?        @unique
+  phoneVerified Boolean        @default(false)
+  name          String?
+  email         String?        @unique
+  /// scrypt hash; only set for ADMIN staff accounts (mobile users sign in with OTP).
+  passwordHash  String?
+  status        UserStatus     @default(ACTIVE)
+  avatarUrl     String?
+  fcmTokens     String[]       @default([])
+  lastLoginAt   DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  roles         UserRole[]
+  supplier      SupplierProfile?
+  driver        DriverProfile?
+  addresses     Address[]
+  documents     Document[]     @relation("DocumentOwner")
+  reviewedDocs  Document[]     @relation("DocumentReviewer")
+  refreshTokens RefreshToken[]
+  notifications Notification[]
+  verificationConsents VerificationConsent[]
+  verificationLogs     VerificationLog[]     @relation("VerificationSubjectUser")
+  verificationActions  VerificationLog[]     @relation("VerificationActor")
+}
+
+/// Role grants. A user can hold several roles (e.g. ADMIN + DRIVER for internal testers).
+model UserRole {
+  userId    String   @db.Uuid
+  role      RoleName
+  grantedAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+  @@index([role])
+}
+
+model OtpChallenge {
+  id         String    @id @default(uuid()) @db.Uuid
+  phone      String
+  /// HMAC-SHA256(OTP_SECRET, phone:code). The plain code is never stored.
+  codeHash   String
+  attempts   Int       @default(0)
+  /// Name/email captured at registration, applied when the phone is verified.
+  pendingName  String?
+  pendingEmail String?
+  expiresAt  DateTime
+  consumedAt DateTime?
+  ip         String?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+/// Opaque refresh tokens, stored hashed, rotated on every use. `familyId` groups a login session
+/// so that reuse of an already-rotated token revokes the whole family.
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique
+  familyId     String    @db.Uuid
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?   @db.Uuid
+  userAgent    String?
+  ip           String?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+// ---------- Profiles ----------
+
+model SupplierProfile {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @unique @db.Uuid
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessName  String
+  gstin         String?   @unique
+  goodsCategory String
+  kycStatus     KycStatus @default(NOT_STARTED)
+  kycNote       String?
+  kycReviewedAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  loads         Load[]
+  bookings      Booking[]
+
+  @@index([kycStatus])
+}
+
+model DriverProfile {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @unique @db.Uuid
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  licenseNumber  String    @unique
+  licenseExpiry  DateTime? @db.Date
+  baseCity       String
+  baseState      String
+  kycStatus      KycStatus @default(NOT_STARTED)
+  kycNote        String?
+  kycReviewedAt  DateTime?
+  isOnline       Boolean   @default(false)
+  rating         Decimal?  @db.Decimal(2, 1)
+  completedTrips Int       @default(0)
+  /// Last known position, WGS84. GIST-indexed for ST_DWithin "nearby loads".
+  lastLocation   Unsupported("geography(Point, 4326)")?
+  lastSeenAt     DateTime?
+  /// Availability (Day 3): where the truck is now, when it is free next, the driver's own rate.
+  currentCity    String?
+  currentState   String?
+  availableFrom  DateTime? @db.Date
+  ratePerKmPaise Int?
+  /// Government record check of the driving licence (Sarathi via an authorised provider). Never sets kycStatus.
+  dlRegistryCheck     RegistryCheck @default(NOT_CHECKED)
+  dlRegistrySource    String?
+  dlRegistryCheckedAt DateTime?
+  /// Only the whitelisted fields in LicenceRegistryDetails (no name, DOB, address or photo).
+  dlRegistryDetails   Json?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  vehicles       Vehicle[]
+  bookings       Booking[]
+  quotes         LoadQuote[]
+  savedLoads     SavedLoad[]
+  dismissedLoads LoadDismissal[]
+  invites        LoadInvite[]
+  routes         PreferredRoute[]
+
+  @@index([kycStatus])
+  @@index([isOnline])
+  @@index([lastLocation], type: Gist)
+}
+
+// ---------- Vehicles ----------
+
+enum TruckType {
+  MINI_TRUCK
+  PICKUP_8FT
+  LCV_14FT
+  TRUCK_19FT
+  TRUCK_32FT
+  TRAILER
+  CONTAINER
+  TANKER
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Vehicle {
+  id                 String             @id @default(uuid()) @db.Uuid
+  driverId           String             @db.Uuid
+  driver             DriverProfile      @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  /// Normalised registration, e.g. MH12AB1234
+  registrationNumber String             @unique
+  truckType          TruckType
+  capacityTonnes     Decimal            @db.Decimal(5, 2)
+  make               String?
+  model              String?
+  manufactureYear    Int?
+  isPrimary          Boolean            @default(false)
+  status             VerificationStatus @default(PENDING)
+  /// Truck photo shown in search (storage key under UPLOAD_DIR).
+  photoKey           String?            @unique
+  /// Admin review of this truck (status above): reason shown to the driver when rejected.
+  reviewNote         String?
+  reviewedAt         DateTime?
+  reviewedById       String?            @db.Uuid
+  /// Government record check (Vahan via an authorised provider). Never sets `status` on its own.
+  registryCheck      RegistryCheck      @default(NOT_CHECKED)
+  registrySource     String?
+  registryCheckedAt  DateTime?
+  /// Only the whitelisted fields in VehicleRegistryDetails (no owner name, address, chassis or engine number).
+  registryDetails    Json?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  documents          Document[]
+  bookings           Booking[]
+  quotes             LoadQuote[]
+  invites            LoadInvite[]
+
+  @@index([driverId])
+}
+
+// ---------- Addresses ----------
+
+model Address {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String
+  line1     String
+  line2     String?
+  landmark  String?
+  city      String
+  state     String
+  pincode   String
+  location  Unsupported("geography(Point, 4326)")?
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([location], type: Gist)
+}
+
+// ---------- Documents ----------
+
+enum DocumentType {
+  DRIVING_LICENCE
+  VEHICLE_RC
+  VEHICLE_INSURANCE
+  VEHICLE_PERMIT
+  PAN_CARD
+  GST_CERTIFICATE
+  AADHAAR
+  OTHER
+}
+
+/// Upload records. Files live in the storage driver (local disk in dev, S3/GCS later); only the key is stored here.
+model Document {
+  id           String             @id @default(uuid()) @db.Uuid
+  userId       String             @db.Uuid
+  user         User               @relation("DocumentOwner", fields: [userId], references: [id], onDelete: Cascade)
+  vehicleId    String?            @db.Uuid
+  vehicle      Vehicle?           @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  type         DocumentType
+  number       String?
+  storageKey   String             @unique
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  status       VerificationStatus @default(PENDING)
+  reviewNote   String?
+  reviewedById String?            @db.Uuid
+  reviewedBy   User?              @relation("DocumentReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  createdAt    DateTime           @default(now())
+
+  @@index([userId])
+  @@index([status])
+}
+
+// ---------- Marketplace ----------
+
+enum BookingStatus {
+  REQUESTED
+  ACCEPTED
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+
+model Booking {
+  id            String          @id @default(uuid()) @db.Uuid
+  code          String          @unique
+  supplierId    String          @db.Uuid
+  supplier      SupplierProfile @relation(fields: [supplierId], references: [id])
+  driverId      String?         @db.Uuid
+  driver        DriverProfile?  @relation(fields: [driverId], references: [id])
+  vehicleId     String?         @db.Uuid
+  vehicle       Vehicle?        @relation(fields: [vehicleId], references: [id])
+  pickupAddress String
+  pickupCity    String
+  pickupState   String
+  pickupLat     Float
+  pickupLng     Float
+  dropAddress   String
+  dropCity      String
+  dropState     String
+  dropLat       Float
+  dropLng       Float
+  /// Generated from pickupLat/Lng in the migration for spatial queries.
+  pickupPoint   Unsupported("geography(Point, 4326)")?
+  goodsType     String
+  weightTonnes  Decimal         @db.Decimal(6, 2)
+  truckType     TruckType
+  distanceKm    Int
+  farePaise     BigInt
+  status        BookingStatus   @default(REQUESTED)
+  pickupAt      DateTime
+  /// The marketplace load this booking was made from.
+  loadId        String?         @db.Uuid
+  load          Load?           @relation(fields: [loadId], references: [id])
+  /// Goods loaded at pickup (Day 5B: "Goods Loaded"; older trips set it when the trip started).
+  pickedUpAt    DateTime?
+  deliveredAt   DateTime?
+  /// Day 5B driver trip flow: NOT_STARTED → TO_PICKUP → LOADED → TO_DROP → COMPLETED. Live tracking runs only in TO_PICKUP, LOADED and TO_DROP.
+  tripStage         TripStage       @default(NOT_STARTED)
+  tripStartedAt     DateTime?
+  deliveryStartedAt DateTime?
+  /// Last position the driver's phone sent for this trip. Cleared from the tracking view once the trip ends.
+  lastLat           Float?
+  lastLng           Float?
+  lastAccuracyM     Float?
+  lastHeading       Float?
+  lastSpeedKmph     Float?
+  lastLocationAt    DateTime?
+  /// Pickup → drop road route from the maps provider, computed once (null = maps not configured or failed).
+  routeSource       String?
+  routeDistanceM    Int?
+  routeDurationS    Int?
+  /// Google encoded polyline of the pickup → drop route.
+  routePolyline     String?
+  routeComputedAt   DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  payments      Payment[]
+
+  @@index([status, createdAt])
+  @@index([supplierId])
+  @@index([driverId])
+  @@index([loadId])
+  @@index([pickupPoint], type: Gist)
+}
+
+enum TripStage {
+  NOT_STARTED
+  TO_PICKUP
+  LOADED
+  TO_DROP
+  COMPLETED
+}
+
+enum PaymentStatus {
+  CREATED
+  AUTHORIZED
+  CAPTURED
+  PARTIALLY_REFUNDED
+  REFUNDED
+  FAILED
+}
+
+/// One Razorpay order for a booking (Day 5B). Money goes to GoodsKart's Razorpay account; nothing is held in escrow.
+model Payment {
+  id                String        @id @default(uuid()) @db.Uuid
+  bookingId         String        @db.Uuid
+  booking           Booking       @relation(fields: [bookingId], references: [id])
+  razorpayOrderId   String        @unique
+  razorpayPaymentId String?       @unique
+  amountPaise       BigInt
+  currency          String        @default("INR")
+  status            PaymentStatus @default(CREATED)
+  /// "test" or "live", from the key the order was created with.
+  mode              String        @default("test")
+  receipt           String?
+  method            String?
+  errorCode         String?
+  errorDescription  String?
+  /// Set when the checkout signature (order_id|payment_id) was verified with the key secret.
+  signatureVerifiedAt DateTime?
+  capturedAt        DateTime?
+  refundedPaise     BigInt        @default(0)
+  createdById       String?       @db.Uuid
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  refunds           Refund[]
+  events            PaymentEvent[]
+
+  @@index([bookingId])
+  @@index([status, createdAt])
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+/// A refund requested through the Razorpay API (admin) or reported by a webhook.
+model Refund {
+  id               String       @id @default(uuid()) @db.Uuid
+  paymentId        String       @db.Uuid
+  payment          Payment      @relation(fields: [paymentId], references: [id])
+  razorpayRefundId String?      @unique
+  amountPaise      BigInt
+  status           RefundStatus @default(PENDING)
+  reason           String?
+  createdById      String?      @db.Uuid
+  processedAt      DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([paymentId])
+}
+
+/// Razorpay webhook deliveries whose signature checked out. Deduplicated by Razorpay's event id.
+model PaymentEvent {
+  id              String   @id @default(uuid()) @db.Uuid
+  razorpayEventId String   @unique
+  event           String
+  paymentId       String?  @db.Uuid
+  payment         Payment? @relation(fields: [paymentId], references: [id])
+  razorpayPaymentId String?
+  razorpayOrderId String?
+  /// Short note on what the event changed (or why it changed nothing).
+  outcome         String
+  receivedAt      DateTime @default(now())
+
+  @@index([paymentId])
+  @@index([receivedAt])
+}
+
+enum NotificationType {
+  BOOKING
+  PAYMENT
+  KYC
+  SYSTEM
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  body      String
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId, read, createdAt])
+}
+
+// ---------------------------------------------------------------- Marketplace (Day 3)
+
+enum LoadStatus {
+  OPEN
+  BOOKED
+  CANCELLED
+  EXPIRED
+}
+
+enum QuoteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
+enum QuoteKind {
+  ACCEPT_OFFER
+  COUNTER
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELLED
+}
+
+/// Goods posted by a supplier, waiting for a truck.
+model Load {
+  id                    String          @id @default(uuid()) @db.Uuid
+  code                  String          @unique
+  supplierId            String          @db.Uuid
+  supplier              SupplierProfile @relation(fields: [supplierId], references: [id])
+  status                LoadStatus      @default(OPEN)
+  pickupAddress         String
+  pickupCity            String
+  pickupState           String
+  pickupPincode         String?
+  pickupLat             Float
+  pickupLng             Float
+  /// Filled from pickupLat/Lng by a trigger (see migration).
+  pickupPoint           Unsupported("geography(Point, 4326)")?
+  dropAddress           String
+  dropCity              String
+  dropState             String
+  dropPincode           String?
+  dropLat               Float
+  dropLng               Float
+  dropPoint             Unsupported("geography(Point, 4326)")?
+  pickupDate            DateTime        @db.Date
+  goodsCategory         String
+  goodsDescription      String?
+  weightTonnes          Decimal         @db.Decimal(6, 2)
+  lengthFt              Decimal?        @db.Decimal(5, 1)
+  widthFt               Decimal?        @db.Decimal(4, 1)
+  heightFt              Decimal?        @db.Decimal(4, 1)
+  truckType             TruckType?
+  minCapacityTonnes     Decimal         @db.Decimal(5, 2)
+  loadingInstructions   String?
+  unloadingInstructions String?
+  distanceKm            Int
+  offerPaise            BigInt
+  /// Same supplier + route + date + goods + weight. Unique among OPEN loads (partial index in the migration).
+  dedupeKey             String
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  photos                LoadPhoto[]
+  quotes                LoadQuote[]
+  saves                 SavedLoad[]
+  dismissals            LoadDismissal[]
+  invites               LoadInvite[]
+  /// Normally one; more if a driver cancelled and the load was booked again.
+  bookings              Booking[]
+
+  @@index([status, pickupDate])
+  @@index([supplierId, createdAt])
+  @@index([pickupState, status])
+  @@index([dedupeKey])
+  @@index([pickupPoint], type: Gist)
+}
+
+model LoadPhoto {
+  id         String   @id @default(uuid()) @db.Uuid
+  loadId     String   @db.Uuid
+  load       Load     @relation(fields: [loadId], references: [id], onDelete: Cascade)
+  storageKey String   @unique
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
+  createdAt  DateTime @default(now())
+
+  @@index([loadId])
+}
+
+/// A driver's offer on a load. One per driver per load; it can be revised while pending.
+model LoadQuote {
+  id          String        @id @default(uuid()) @db.Uuid
+  loadId      String        @db.Uuid
+  load        Load          @relation(fields: [loadId], references: [id], onDelete: Cascade)
+  driverId    String        @db.Uuid
+  driver      DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  vehicleId   String        @db.Uuid
+  vehicle     Vehicle       @relation(fields: [vehicleId], references: [id])
+  kind        QuoteKind
+  amountPaise BigInt
+  message     String?
+  status      QuoteStatus   @default(PENDING)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([loadId, driverId])
+  @@index([driverId, status])
+  @@index([loadId, status])
+}
+
+model SavedLoad {
+  driverId  String        @db.Uuid
+  driver    DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  loadId    String        @db.Uuid
+  load      Load          @relation(fields: [loadId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@id([driverId, loadId])
+}
+
+/// "Not interested": hides the load from this driver's marketplace.
+model LoadDismissal {
+  driverId  String        @db.Uuid
+  driver    DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  loadId    String        @db.Uuid
+  load      Load          @relation(fields: [loadId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@id([driverId, loadId])
+}
+
+/// A supplier asked a specific truck (found in truck search) to take a load.
+model LoadInvite {
+  id          String        @id @default(uuid()) @db.Uuid
+  loadId      String        @db.Uuid
+  load        Load          @relation(fields: [loadId], references: [id], onDelete: Cascade)
+  driverId    String        @db.Uuid
+  driver      DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  vehicleId   String        @db.Uuid
+  vehicle     Vehicle       @relation(fields: [vehicleId], references: [id])
+  status      InviteStatus  @default(PENDING)
+  respondedAt DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@unique([loadId, driverId])
+  @@index([driverId, status])
+}
+
+model PreferredRoute {
+  id        String        @id @default(uuid()) @db.Uuid
+  driverId  String        @db.Uuid
+  driver    DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  fromCity  String
+  fromState String
+  toCity    String
+  toState   String
+  createdAt DateTime      @default(now())
+
+  @@unique([driverId, fromCity, toCity])
+  @@index([fromState, toState])
+}
+
+// ---------- Vehicle and driving licence verification ----------
+
+enum RegistryCheck {
+  /// No check has been run yet.
+  NOT_CHECKED
+  /// The authorised source returned a record for this number.
+  MATCHED
+  /// The source has no record (or the driver's DigiLocker has no such document).
+  NOT_FOUND
+  /// A record exists but does not belong to this driver (e.g. name did not match).
+  MISMATCH
+  /// No provider is configured, or the provider failed: goes to manual review.
+  UNAVAILABLE
+}
+
+enum VerificationKind {
+  VEHICLE_RC
+  DRIVING_LICENCE
+}
+
+enum VerificationAction {
+  CONSENT_GIVEN
+  CHECK_STARTED
+  CHECK_RESULT
+  DOCUMENT_UPLOADED
+  ADMIN_APPROVED
+  ADMIN_REJECTED
+  DETAILS_CORRECTED
+}
+
+/// What the driver agreed to, word for word (by version), before any government record check.
+model VerificationConsent {
+  id          String           @id @default(uuid()) @db.Uuid
+  userId      String           @db.Uuid
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind        VerificationKind
+  /// Registration number or driving licence number the consent covers.
+  subject     String
+  textVersion String
+  lang        String
+  ip          String?
+  userAgent   String?
+  createdAt   DateTime         @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// Short-lived state for a redirect provider (DigiLocker OAuth + PKCE). Deleted state = finished.
+model VerificationSession {
+  /// Sent to the provider as OAuth `state`.
+  id           String           @id @default(uuid()) @db.Uuid
+  userId       String           @db.Uuid
+  kind         VerificationKind
+  vehicleId    String?          @db.Uuid
+  subject      String
+  consentId    String           @db.Uuid
+  provider     String
+  codeVerifier String
+  expiresAt    DateTime
+  completedAt  DateTime?
+  result       RegistryCheck?
+  message      String?
+  createdAt    DateTime         @default(now())
+
+  @@index([userId])
+}
+
+/// Append-only audit trail: every consent, check, upload and admin decision.
+model VerificationLog {
+  id         String              @id @default(uuid()) @db.Uuid
+  userId     String              @db.Uuid
+  user       User                @relation("VerificationSubjectUser", fields: [userId], references: [id], onDelete: Cascade)
+  vehicleId  String?             @db.Uuid
+  documentId String?             @db.Uuid
+  kind       VerificationKind
+  action     VerificationAction
+  /// Registration number in full; licence numbers are masked (MH12********345).
+  subject    String
+  provider   String?
+  result     RegistryCheck?
+  /// Short reason, provider error code or admin note. Never raw provider data.
+  detail     String?
+  /// Names of the fields the provider returned and we stored.
+  fields     String[]            @default([])
+  actorId    String?             @db.Uuid
+  actor      User?               @relation("VerificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  ip         String?
+  createdAt  DateTime            @default(now())
+
+  @@index([userId, createdAt])
+  @@index([vehicleId])
+  @@index([kind, action, createdAt])
+}

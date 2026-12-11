@@ -1,0 +1,53 @@
+{
+  "name": "@goodskart/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "start:dev": "nest start --watch",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "postinstall": "prisma generate",
+    "prebuild": "prisma generate",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:reset": "prisma migrate reset",
+    "db:seed": "prisma db seed",
+    "db:seed:demo": "tsx prisma/seed-demo.ts",
+    "db:studio": "prisma studio",
+    "gps:simulate": "node scripts/simulate-gps.mjs",
+    "test:e2e": "tsc -p tsconfig.e2e.json && node --test --test-concurrency=1 dist-e2e/test/auth-profile.e2e.test.js dist-e2e/test/marketplace.e2e.test.js dist-e2e/test/verification-manual.e2e.test.js dist-e2e/test/verification-digilocker.e2e.test.js dist-e2e/test/trip-tracking.e2e.test.js dist-e2e/test/maps-google.e2e.test.js dist-e2e/test/maps-module.e2e.test.js dist-e2e/test/payments.e2e.test.js"
+  },
+  "dependencies": {
+    "@goodskart/shared-types": "0.1.0",
+    "@goodskart/validation": "0.1.0",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/jwt": "*",
+    "@nestjs/platform-express": "^12.6.3",
+    "@nestjs/platform-socket.io": "^12.6.3",
+    "@nestjs/websockets": "^12.6.3",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "fast-xml-parser": "^5.12.1",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "*",
+    "@nestjs/testing": "^12.6.3",
+    "@types/express": "^5.0.0",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "prisma": "7.10.1",
+    "socket.io-client": "^4.8.4",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3"
+  }
+}

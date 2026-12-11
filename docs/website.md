@@ -1,0 +1,75 @@
+# GoodsKart website (drivers and suppliers)
+
+GoodsKart is now **website first**. Drivers and suppliers use the website in a phone browser or on a computer.
+The phone app comes later from the **same code** (`apps/mobile`, Expo Router), so nothing has to be rebuilt.
+
+## The addresses
+
+| What | Who | Sign-in | Address on your laptop |
+|---|---|---|---|
+| Website | Drivers and suppliers | Mobile number + OTP only | <http://localhost:3000> |
+| Admin console | GoodsKart staff | Email + password | <http://localhost:3001/admin> |
+| API | (used by both) | | <http://localhost:4000/api/v1> |
+
+On a phone on the same Wi-Fi, open `http://<laptop IP>:3000` (for example `http://192.168.1.58:3000`).
+The website finds the API on port 4000 of the same address by itself, so no setting is needed.
+
+The admin console has its own port and path on purpose, so no one lands on the email/password page by mistake.
+Its sign-in page also has a "Driver or supplier? Open the GoodsKart website" button.
+
+## Start it
+
+```powershell
+npm run dev:api      # API on 4000
+npm run dev:web      # website on 3000 (opens the browser)
+npm run dev:admin    # admin on 3001/admin
+```
+
+Or in VS Code: Terminal > Run Task > **GoodsKart: start all** (API + website + admin).
+The phone app (Expo Go, port 8081) is a separate task, **GoodsKart: phone app (Expo Go)**, for later.
+
+## Sign-in
+
+Only the mobile number. The first screen has two big language buttons (English / हिंदी), the number box, and
+"Get OTP". In development the OTP screen shows the blue "Test code" banner (no SMS is sent). Live SMS needs
+MSG91 (`SMS_PROVIDER=msg91`), unchanged from before.
+
+## What works on the website
+
+- **Maps**: Google Maps when `EXPO_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` is set (see docs/google-maps-razorpay-keys.md), otherwise a Leaflet map with OpenStreetMap tiles: pickup/drop pins, the route line and the live truck.
+  OpenStreetMap's free tiles are fine for testing and light use. For a busy live site, use a paid tile provider and
+  set `EXPO_PUBLIC_MAP_TILE_URL` and `EXPO_PUBLIC_MAP_TILE_ATTRIBUTION` in `apps/mobile/.env`.
+- **Driver GPS during a trip**: the browser's location while the trip page is open. The website keeps the phone
+  screen on during the trip (Screen Wake Lock), because a sleeping phone stops sending. If the driver leaves the page,
+  sharing pauses until they come back. Background sharing with the screen off needs the phone app later.
+- **Important: browsers give GPS only to `https://` pages and to `localhost`.** On the laptop (`localhost:3000`)
+  it works. A phone opening `http://192.168.1.58:3000` cannot share GPS; the trip page says so plainly. For real
+  drivers, put the website on https (see "Going live"). For a quick phone test, an https tunnel works, for example
+  `cloudflared tunnel --url http://localhost:3000` (then the API also needs a tunnel and `EXPO_PUBLIC_WEB_API_URL`).
+- **Payments (Razorpay)**: "Pay" opens Razorpay's checkout in the same tab and comes back to
+  `/payment-done`, which opens the shipment and re-reads the payment from the server. The API accepts the website as a
+  return address (in development any localhost / Wi-Fi address; live: `WEBSITE_URL` or `CORS_ORIGINS`).
+- **Call / Navigate**: "Call" opens the phone dialer (`tel:`), "Navigate" opens Google Maps directions in a new tab.
+- **Uploads** (RC, licence, truck photos): the browser's file picker; on a phone it offers camera or gallery.
+- **Add to Home screen**: the site has a web app manifest, so a driver can add GoodsKart to the phone's home screen and
+  open it like an app.
+- **Refresh / shared links**: any page (for example `/market/track/<id>`) can be opened directly or refreshed.
+
+## Going live (later)
+
+1. `npm run build:web` makes `apps/mobile/dist`, a folder of plain files. Host it on any static host with https
+   (Vercel, Netlify, Cloudflare Pages, S3 + CloudFront, or Nginx). Every unknown path must serve `index.html`.
+   `npm run start:web` serves the same folder on port 3000 from your laptop to check the build.
+2. Put the API on https too, for example `https://api.goodskart.in`, and build the website with
+   `EXPO_PUBLIC_WEB_API_URL=https://api.goodskart.in/api/v1`.
+3. In `apps/api/.env`: `WEBSITE_URL=https://goodskart.in` (allowed for CORS, live tracking and payment returns) and
+   `PUBLIC_API_URL=https://api.goodskart.in/api/v1`.
+4. Admin: build `apps/admin` and host it separately (for example `https://admin.goodskart.in/admin`), with
+   `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_WEBSITE_URL` set.
+
+## Turning it into the phone app later
+
+The screens, sign-in, API client, i18n and trip logic are shared. Platform files already split where needed
+(`GKMap.tsx` = native maps, `GKMap.web.tsx` = website map; `trip-location.ts` has the background GPS task for the app).
+`npm run dev:mobile` still starts Expo Go. A store build needs an EAS build, Google Maps keys (`app.config.js`) and
+`PAYMENTS_APP_RETURN_URL=goodskart://payment-done` (already the default).

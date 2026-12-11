@@ -1,0 +1,24 @@
+# Local Postgres 16 + PostGIS 3.4 for GoodsKart development.
+#   docker compose up -d        start (data persists in the "goodskart-pg" volume)
+#   docker compose down         stop (keeps data)   |   docker compose down -v   stop and wipe data
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: goodskart-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: goodskart
+      POSTGRES_PASSWORD: goodskart
+      POSTGRES_DB: goodskart
+    ports:
+      - "5432:5432"
+    volumes:
+      - goodskart-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U goodskart -d goodskart"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  goodskart-pg:

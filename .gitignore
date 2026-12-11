@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.next/
+.expo/
+web-build/
+*.tsbuildinfo
+.env
+.env.local
+coverage/
+apps/api/src/generated/
+apps/api/uploads/
+apps/api/dist-e2e/
+
+# logs
+*.log

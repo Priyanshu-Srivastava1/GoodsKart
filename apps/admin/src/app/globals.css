@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+/* GoodsKart design tokens (admin). Mirrors apps/mobile/src/theme/tokens.ts and docs/design-system.md */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-primary: #1e5eff;
+  --color-primary-hover: #1648cc;
+  --color-primary-soft: #eaf0ff;
+
+  --color-navy: #0b1b3f;
+  --color-navy-deep: #081430;
+  --color-navy-soft: #14264f;
+
+  --color-ink: #0b1b3f;
+  --color-muted: #5b6b8c;
+  --color-subtle: #8b97b0;
+  --color-canvas: #f5f7fb;
+  --color-surface: #ffffff;
+  --color-line: #e5e9f2;
+  --color-line-strong: #cdd5e4;
+
+  --color-success: #16a34a;
+  --color-success-soft: #e7f7ee;
+  --color-warning: #d97706;
+  --color-warning-soft: #fff4de;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fdecec;
+  --color-info: #0ea5e9;
+  --color-info-soft: #e5f5fd;
+  --color-violet: #6d5bf5;
+  --color-violet-soft: #efecff;
+
+  --radius-card: 20px;
+  --shadow-card: 0 6px 16px -8px rgb(11 27 63 / 0.10), 0 1px 2px rgb(11 27 63 / 0.04);
+}
+
+html,
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+}
+
+.eyebrow {
+  @apply text-xs font-semibold uppercase tracking-[0.08em];
+}

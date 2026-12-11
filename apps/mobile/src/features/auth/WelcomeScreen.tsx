@@ -1,0 +1,112 @@
+import { indianPhoneSchema } from '@goodskart/validation';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AppText, Banner, Button, Icon, Screen, TextField } from '@/components/ui';
+import { LangChooser, useT } from '@/i18n';
+import { api } from '@/lib/api';
+import { errorMessage } from '@/lib/use-api';
+import { colors, radius, space } from '@/theme';
+
+/**
+ * Sign-up / sign-in, step 1: mobile number. New and returning users use the same screen. This is the only
+ * way in for drivers and suppliers (no email, no password). On a computer screen a short "what is GoodsKart"
+ * panel sits on the left.
+ */
+export function WelcomeScreen() {
+  const t = useT();
+  const wide = useWindowDimensions().width >= 960;
+  const [phone, setPhone] = useState('');
+  const [error, setError] = useState<string>();
+  const [serverError, setServerError] = useState<string>();
+  const [loading, setLoading] = useState(false);
+
+  const submit = async () => {
+    setServerError(undefined);
+    const parsed = indianPhoneSchema.safeParse(phone);
+    if (!parsed.success) return setError(t('phoneInvalid'));
+    setError(undefined);
+    setLoading(true);
+    try {
+      const r = await api.auth.requestOtp(parsed.data);
+      router.push({ pathname: '/verify', params: { phone: parsed.data, ...(r.devCode ? { devCode: r.devCode } : {}) } });
+    } catch (e) {
+      setServerError(errorMessage(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const form = (
+    <Screen
+      footer={
+        <View style={{ gap: space.sm }}>
+          <Button title={t('getOtp')} loading={loading} onPress={submit} disabled={phone.replace(/\D/g, '').length < 10} />
+          <AppText variant="caption" color="textMuted" align="center">{t('smsNote')}</AppText>
+        </View>
+      }>
+      {/* Language first, in both scripts, so a Hindi reader can switch before reading anything else. */}
+      <LangChooser />
+      {wide ? null : <View style={styles.logo}><Icon name="truck" size={30} color="textInverse" /></View>}
+      <View style={{ gap: space.xs }}>
+        <AppText variant="h1">{t('welcomeTitle')}</AppText>
+        <AppText variant="body" color="textMuted">{t('welcomeSub')}</AppText>
+      </View>
+      <TextField
+        label={t('mobileNumber')}
+        prefix="+91"
+        keyboardType="phone-pad"
+        inputMode="numeric"
+        autoComplete={(Platform.OS === 'web' ? 'tel-national' : 'tel') as 'tel'}
+        maxLength={10}
+        autoFocus
+        value={phone}
+        onChangeText={(v) => { setPhone(v.replace(/\D/g, '')); setError(undefined); }}
+        onSubmitEditing={submit}
+        error={error}
+      />
+      {serverError ? <Banner icon="alert-circle" tint="red" title={serverError} /> : null}
+      <AppText variant="caption" color="textSubtle">{t('termsNote')}</AppText>
+    </Screen>
+  );
+
+  if (!wide) return form;
+  return (
+    <View style={styles.split}>
+      <View style={styles.side}>
+        <View style={styles.brand}>
+          <View style={styles.logoSm}><Icon name="truck" size={22} color="textInverse" /></View>
+          <AppText variant="h3" color="textInverse">GoodsKart</AppText>
+        </View>
+        <AppText variant="display" color="textInverse" style={{ maxWidth: 460 }}>{t('webHeroTitle')}</AppText>
+        <View style={{ gap: space.lg, maxWidth: 460 }}>
+          <SidePoint icon="truck" title={t('iDrive')} text={t('webHeroDriver')} />
+          <SidePoint icon="package" title={t('iSend')} text={t('webHeroSupplier')} />
+          <SidePoint icon="smartphone" title={t('webHeroPhoneTitle')} text={t('webHeroPhone')} />
+        </View>
+      </View>
+      <View style={{ flex: 1 }}>{form}</View>
+    </View>
+  );
+}
+
+function SidePoint({ icon, title, text }: { icon: 'truck' | 'package' | 'smartphone'; title: string; text: string }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: space.md, alignItems: 'flex-start' }}>
+      <View style={styles.pointIcon}><Icon name={icon} size={20} color="textInverse" /></View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText variant="bodyStrong" color="textInverse">{title}</AppText>
+        <AppText variant="body" style={{ color: 'rgba(255,255,255,0.72)' }}>{text}</AppText>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  split: { flex: 1, flexDirection: 'row', backgroundColor: colors.background },
+  side: { width: '44%', maxWidth: 620, backgroundColor: colors.navy, padding: 56, gap: 40, justifyContent: 'center' },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: space.sm, position: 'absolute', top: 40, left: 56 },
+  logoSm: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  pointIcon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 60, height: 60, borderRadius: radius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: space.sm },
+});

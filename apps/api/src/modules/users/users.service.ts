@@ -1,0 +1,41 @@
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type { AppRole, Me, RoleName } from '@goodskart/shared-types';
+import type { UpdateMeInput } from '@goodskart/validation';
+import { PrismaService } from '../../prisma/prisma.service';
+import { meInclude, toMe, type UserWithAll } from './mappers';
+
+@Injectable()
+export class UsersService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async load(userId: string): Promise<UserWithAll> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, include: meInclude });
+    if (!user) throw new NotFoundException('Account not found');
+    if (user.status !== 'ACTIVE') throw new ForbiddenException({ message: 'This account is suspended', code: 'SUSPENDED' });
+    return user;
+  }
+
+  async me(userId: string): Promise<Me> {
+    return toMe(await this.load(userId));
+  }
+
+  async update(userId: string, input: UpdateMeInput): Promise<Me> {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { name: input.name, email: input.email === '' ? null : input.email },
+    });
+    return this.me(userId);
+  }
+
+  /** A phone number is either a supplier or a driver, never both. Admin is granted separately. */
+  async grantAppRole(userId: string, role: AppRole): Promise<UserWithAll> {
+    const user = await this.load(userId);
+    const held = user.roles.map((r) => r.role);
+    const other: RoleName = role === 'DRIVER' ? 'SUPPLIER' : 'DRIVER';
+    if (held.includes(other)) {
+      throw new ConflictException({ message: `This number is already registered as a ${other.toLowerCase()}`, code: 'ROLE_CONFLICT' });
+    }
+    if (!held.includes(role)) await this.prisma.userRole.create({ data: { userId, role } });
+    return this.load(userId);
+  }
+}

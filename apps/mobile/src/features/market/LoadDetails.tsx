@@ -1,0 +1,74 @@
+import { formatINR, type Load, type LoadQuote } from '@goodskart/shared-types';
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { TruckPhoto } from '@/components/domain';
+import { AppText, Card, Divider, RouteStack, StatusPill } from '@/components/ui';
+import { useI18n } from '@/i18n';
+import { categoryText, shortDate, tonnes, truckLabel } from '@/i18n/labels';
+import { space } from '@/theme';
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.row}>
+      <AppText variant="small" color="textMuted" style={{ width: 120 }}>{label}</AppText>
+      <AppText variant="bodyStrong" style={{ flex: 1 }}>{value}</AppText>
+    </View>
+  );
+}
+
+/** Everything about a load in plain words: where, what, which truck, notes, price. */
+export function LoadDetails({ load }: { load: Load }) {
+  const { t, lang } = useI18n();
+  const l = load;
+  return (
+    <>
+      <Card style={{ gap: space.md }}>
+        <RouteStack
+          from={l.pickup.city}
+          to={l.drop.city}
+          fromSub={`${l.pickup.address}${l.pickup.pincode ? `, ${l.pickup.pincode}` : ''}`}
+          toSub={`${l.drop.address}${l.drop.pincode ? `, ${l.drop.pincode}` : ''}`}
+        />
+        <Divider />
+        <Row label={t('pickupDate')} value={shortDate(lang, l.pickupDate)} />
+        <Row label={t('distance')} value={t('km', { n: l.distanceKm })} />
+      </Card>
+      <Card style={{ gap: space.md }}>
+        <Row label={t('goods')} value={`${categoryText(t, l.goodsCategory)}${l.goodsDescription ? ` · ${l.goodsDescription}` : ''}`} />
+        <Row label={t('weight')} value={tonnes(t, l.weightTonnes)} />
+        {l.dimensions ? <Row label={t('size')} value={`${l.dimensions.lengthFt} × ${l.dimensions.widthFt} × ${l.dimensions.heightFt} ft`} /> : null}
+        <Row label={t('truckNeeded')} value={`${truckLabel(t, l.truckType)} · ${tonnes(t, l.minCapacityTonnes)}+`} />
+        {l.loadingInstructions ? <Row label={t('loadingNote')} value={l.loadingInstructions} /> : null}
+        {l.unloadingInstructions ? <Row label={t('unloadingNote')} value={l.unloadingInstructions} /> : null}
+      </Card>
+    </>
+  );
+}
+
+/** A driver's offer as the supplier sees it. */
+export function QuoteRow({ quote, right }: { quote: LoadQuote; right?: ReactNode }) {
+  const { t } = useI18n();
+  const q = quote;
+  return (
+    <Card style={{ gap: space.md }}>
+      <View style={{ flexDirection: 'row', gap: space.md, alignItems: 'center' }}>
+        <TruckPhoto url={q.vehicle.photoUrl} size={64} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="bodyStrong">{q.driver.name}</AppText>
+          <AppText variant="small" color="textMuted">{`★ ${q.driver.rating ? q.driver.rating.toFixed(1) : t('newDriver')} · ${t('trips', { n: q.driver.completedTrips })}`}</AppText>
+          <AppText variant="small" color="textMuted">{`${q.vehicle.registrationNumber} · ${truckLabel(t, q.vehicle.truckType)}`}</AppText>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <StatusPill label={q.kind === 'ACCEPT_OFFER' ? t('acceptsYourPrice') : t('theirPrice')} tint={q.kind === 'ACCEPT_OFFER' ? 'green' : 'amber'} />
+        <AppText variant="h2">{formatINR(q.amount)}</AppText>
+      </View>
+      {q.message ? <AppText variant="body">{`“${q.message}”`}</AppText> : null}
+      {right}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
+});

@@ -1,0 +1,51 @@
+{
+  // Terminal > Run Task... > "GoodsKart: start all" opens the API, the website and the admin console in VS Code terminals.
+  //   Website (drivers and suppliers, phone number sign-in): http://localhost:3000
+  //   Admin console (staff, email + password):               http://localhost:3001/admin
+  // Stop any separate PowerShell windows running them first, or the ports will be busy.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "GoodsKart: API",
+      "type": "shell",
+      "command": "npm run dev:api",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "group": "goodskart", "panel": "dedicated" }
+    },
+    {
+      "label": "GoodsKart: website",
+      "type": "shell",
+      "command": "npm run dev:web",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "group": "goodskart", "panel": "dedicated" }
+    },
+    {
+      "label": "GoodsKart: admin",
+      "type": "shell",
+      "command": "npm run dev:admin",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "group": "goodskart", "panel": "dedicated" }
+    },
+    {
+      "label": "GoodsKart: start all",
+      "dependsOn": ["GoodsKart: API", "GoodsKart: website", "GoodsKart: admin"],
+      "problemMatcher": []
+    },
+    {
+      // Later, for the phone app: Expo Go on the phone scans the QR code from this terminal (port 8081).
+      "label": "GoodsKart: phone app (Expo Go)",
+      "type": "shell",
+      "command": "npm run dev:mobile",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "group": "goodskart", "panel": "dedicated" }
+    }
+  ]
+}

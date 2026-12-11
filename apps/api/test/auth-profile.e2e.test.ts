@@ -1,0 +1,190 @@
+import { after, before, describe, it } from 'node:test';
+import type { INestApplication } from '@nestjs/common';
+import { bootApp, expect, fresh, PNG, type CapturingSms } from './helpers';
+import { PrismaService } from '../src/prisma/prisma.service';
+
+const P = '/api/v1';
+let app: INestApplication;
+let sms: CapturingSms;
+let http: Awaited<ReturnType<typeof bootApp>>['http'];
+
+before(async () => {
+  ({ app, sms, http } = await bootApp());
+});
+after(async () => {
+  await app?.close();
+});
+
+const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
+
+async function otpLogin(phone: string) {
+  await http().post(`${P}/auth/otp/request`).send({ phone }).expect(200);
+  const code = sms.codes.get(phone)!;
+  const res = await http().post(`${P}/auth/otp/verify`).send({ phone, code }).expect(200);
+  return res.body;
+}
+
+describe('registration + OTP login', () => {
+  it('registers a new user only after the OTP is verified', async () => {
+    const phone = fresh.phone();
+    const email = `e2e+${phone}@example.com`;
+    const reg = await http().post(`${P}/auth/register`).send({ name: 'Asha Rao', phone, email, acceptTerms: true }).expect(200);
+    expect(reg.body.expiresInSeconds).toBeGreaterThan(0);
+    const prisma = app.get(PrismaService);
+    expect(await prisma.user.findUnique({ where: { phone } })).toBeNull();
+
+    // Wrong code is rejected and counted
+    await http().post(`${P}/auth/otp/verify`).send({ phone, code: '000000' === sms.codes.get(phone) ? '111111' : '000000' }).expect(400);
+
+    const s = await http().post(`${P}/auth/otp/verify`).send({ phone, code: sms.codes.get(phone) }).expect(200);
+    expect(s.body.user).toMatchObject({ phone, name: 'Asha Rao', email, roles: [] });
+    expect(s.body.needsOnboarding).toBe(true);
+    expect(s.body.accessToken).toBeTruthy();
+    expect(s.body.refreshToken).toBeTruthy();
+
+    // The same code cannot be used twice
+    await http().post(`${P}/auth/otp/verify`).send({ phone, code: sms.codes.get(phone) }).expect(400);
+    // Persisted in Postgres
+    const row = await prisma.user.findUnique({ where: { phone } });
+    expect(row?.phoneVerified).toBe(true);
+  });
+
+  it('rejects requests without a valid token', async () => {
+    await http().get(`${P}/me`).expect(401);
+    await http().get(`${P}/me`).set(bearer('not-a-jwt')).expect(401);
+  });
+
+  it('enforces the resend cooldown', async () => {
+    const phone = fresh.phone();
+    await http().post(`${P}/auth/otp/request`).send({ phone }).expect(200);
+    await http().post(`${P}/auth/otp/request`).send({ phone }).expect(429);
+  });
+});
+
+describe('refresh tokens', () => {
+  it('rotates, detects reuse and revokes the family, and logs out', async () => {
+    const s = await otpLogin(fresh.phone());
+    const r1 = await http().post(`${P}/auth/refresh`).send({ refreshToken: s.refreshToken }).expect(200);
+    expect(r1.body.refreshToken).not.toBe(s.refreshToken);
+    await http().get(`${P}/me`).set(bearer(r1.body.accessToken)).expect(200);
+
+    // Re-using the old token is treated as theft: whole family revoked
+    await http().post(`${P}/auth/refresh`).send({ refreshToken: s.refreshToken }).expect(401);
+    await http().post(`${P}/auth/refresh`).send({ refreshToken: r1.body.refreshToken }).expect(401);
+
+    const s2 = await otpLogin(fresh.phone());
+    await http().post(`${P}/auth/logout`).send({ refreshToken: s2.refreshToken }).expect(204);
+    await http().post(`${P}/auth/refresh`).send({ refreshToken: s2.refreshToken }).expect(401);
+  });
+});
+
+describe('supplier flow', () => {
+  it('selects role, creates profile + address, and RBAC blocks driver routes', async () => {
+    const s = await otpLogin(fresh.phone());
+    const role = await http().post(`${P}/me/role`).set(bearer(s.accessToken)).send({ role: 'SUPPLIER' }).expect(201);
+    expect(role.body.user.roles).toEqual(['SUPPLIER']);
+    expect(role.body.needsOnboarding).toBe(true);
+    const t = role.body.accessToken as string;
+
+    await http().post(`${P}/me/role`).set(bearer(t)).send({ role: 'DRIVER' }).expect(409);
+    await http().get(`${P}/me/driver-profile`).set(bearer(t)).expect(403);
+    await http().get(`${P}/admin/overview`).set(bearer(t)).expect(403);
+
+    await http().put(`${P}/me/supplier-profile`).set(bearer(t)).send({ businessName: 'Rao Textiles (e2e)', goodsCategory: 'Textiles' }).expect(200);
+    await http()
+      .post(`${P}/me/addresses`)
+      .set(bearer(t))
+      .send({ label: 'Warehouse', line1: '12 MG Road', city: 'Pune', state: 'Maharashtra', pincode: '411001', lat: 18.52, lng: 73.85 })
+      .expect(201);
+
+    const me = await http().get(`${P}/me`).set(bearer(t)).expect(200);
+    expect(me.body.supplierProfile).toMatchObject({ businessName: 'Rao Textiles (e2e)', kycStatus: 'SUBMITTED' });
+    const addrs = await http().get(`${P}/me/addresses`).set(bearer(t)).expect(200);
+    expect(addrs.body).toHaveLength(1);
+    expect(addrs.body[0]).toMatchObject({ isDefault: true, location: { lat: 18.52, lng: 73.85 } });
+    await http().get(`${P}/me/supplier/home`).set(bearer(t)).expect(200);
+  });
+});
+
+describe('driver flow + admin review', () => {
+  it('creates a driver with vehicle and document, admin verifies KYC', async () => {
+    const s = await otpLogin(fresh.phone());
+    const t = (await http().post(`${P}/me/role`).set(bearer(s.accessToken)).send({ role: 'DRIVER' }).expect(201)).body.accessToken;
+
+    await http().patch(`${P}/me/driver/status`).set(bearer(t)).send({ isOnline: true }).expect(403);
+    await http()
+      .put(`${P}/me/driver-profile`)
+      .set(bearer(t))
+      .send({ licenseNumber: fresh.licence(), licenseExpiry: '2032-05-01', baseCity: 'Nagpur', baseState: 'Maharashtra' })
+      .expect(200);
+    const reg = fresh.reg();
+    const v = await http().post(`${P}/me/vehicles`).set(bearer(t)).send({ registrationNumber: reg, truckType: 'TRUCK_19FT', capacityTonnes: 9 }).expect(201);
+    expect(v.body).toMatchObject({ registrationNumber: reg, isPrimary: true, status: 'PENDING' });
+    // Duplicate registration is a 409 with a clear message
+    await http().post(`${P}/me/vehicles`).set(bearer(t)).send({ registrationNumber: reg, truckType: 'TRUCK_19FT', capacityTonnes: 9 }).expect(409);
+
+    const doc = await http()
+      .post(`${P}/me/documents`)
+      .set(bearer(t))
+      .field('type', 'DRIVING_LICENCE')
+      .attach('file', PNG, { filename: 'licence.png', contentType: 'image/png' })
+      .expect(201);
+    expect(doc.body).toMatchObject({ type: 'DRIVING_LICENCE', status: 'PENDING', mimeType: 'image/png' });
+    // A non-image disguised as PNG is refused
+    await http()
+      .post(`${P}/me/documents`)
+      .set(bearer(t))
+      .field('type', 'PAN_CARD')
+      .attach('file', Buffer.from('not really a png'), { filename: 'x.png', contentType: 'image/png' })
+      .expect(400);
+    const file = await http().get(`${P}/documents/${doc.body.id}/file`).set(bearer(t)).expect(200);
+    expect(Buffer.compare(file.body as Buffer, PNG)).toBe(0);
+
+    // Admin
+    const admin = await http()
+      .post(`${P}/auth/admin/login`)
+      .send({ email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD })
+      .expect(200);
+    const at = admin.body.accessToken as string;
+    await http().post(`${P}/auth/admin/login`).send({ email: process.env.ADMIN_EMAIL, password: 'wrong-password-1' }).expect(401);
+    const userId = s.user.id as string;
+    const detail = await http().get(`${P}/admin/users/${userId}`).set(bearer(at)).expect(200);
+    expect(detail.body.documents).toHaveLength(1);
+    expect(detail.body.verificationHistory.length).toBeGreaterThan(0);
+    expect(detail.body.vehicles).toHaveLength(1);
+    await http().get(`${P}/documents/${doc.body.id}/file`).set(bearer(at)).expect(200);
+    await http().patch(`${P}/admin/documents/${doc.body.id}`).set(bearer(at)).send({ status: 'APPROVED' }).expect(200);
+    await http().delete(`${P}/me/documents/${doc.body.id}`).set(bearer(t)).expect(409);
+    await http().patch(`${P}/admin/users/${userId}/kyc`).set(bearer(at)).send({ status: 'VERIFIED' }).expect(200);
+
+    const me = await http().get(`${P}/me`).set(bearer(t)).expect(200);
+    expect(me.body.kycStatus).toBe('VERIFIED');
+    // No RC uploaded yet, so verifying the driver leaves the truck pending (it needs its own evidence).
+    expect(me.body.driverProfile.primaryVehicle.status).toBe('PENDING');
+    await http().post(`${P}/me/documents`).set(bearer(t)).field('type', 'VEHICLE_RC').field('vehicleId', v.body.id).attach('file', PNG, { filename: 'rc.png', contentType: 'image/png' }).expect(201);
+    await http().patch(`${P}/admin/vehicles/${v.body.id}`).set(bearer(at)).send({ status: 'APPROVED' }).expect(200);
+    expect((await http().get(`${P}/me`).set(bearer(t)).expect(200)).body.driverProfile.primaryVehicle.status).toBe('APPROVED');
+    await http().patch(`${P}/me/driver/status`).set(bearer(t)).send({ isOnline: true }).expect(200);
+    const notes = await http().get(`${P}/notifications`).set(bearer(t)).expect(200);
+    expect(JSON.stringify(notes.body)).toMatch(/verified/i);
+
+    // Another driver cannot read this driver's document
+    const other = await otpLogin(fresh.phone());
+    await http().get(`${P}/documents/${doc.body.id}/file`).set(bearer(other.accessToken)).expect(404);
+  });
+});
+
+describe('persistence across an API restart', () => {
+  it('keeps the user, profile and refresh session after the app is rebooted', async () => {
+    const s = await otpLogin(fresh.phone());
+    const t = (await http().post(`${P}/me/role`).set(bearer(s.accessToken)).send({ role: 'SUPPLIER' }).expect(201)).body;
+    await http().put(`${P}/me/supplier-profile`).set(bearer(t.accessToken)).send({ businessName: 'Restart Traders (e2e)', goodsCategory: 'FMCG' }).expect(200);
+
+    await app.close();
+    ({ app, sms, http } = await bootApp()); // brand-new Nest app, nothing kept in memory
+
+    const r = await http().post(`${P}/auth/refresh`).send({ refreshToken: t.refreshToken }).expect(200);
+    const me = await http().get(`${P}/me`).set(bearer(r.body.accessToken)).expect(200);
+    expect(me.body).toMatchObject({ id: s.user.id, roles: ['SUPPLIER'], supplierProfile: { businessName: 'Restart Traders (e2e)' } });
+  });
+});

@@ -1,0 +1,79 @@
+import { ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import type { AuthSession, OtpRequestResponse } from '@goodskart/shared-types';
+import { verifyPassword } from '../../common/crypto';
+import { PrismaService } from '../../prisma/prisma.service';
+import { meInclude, needsOnboarding, toUser, type UserWithAll } from '../users/mappers';
+import { OtpService } from './otp.service';
+import { TokenService, type ClientInfo } from './token.service';
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly otp: OtpService,
+    private readonly tokens: TokenService,
+  ) {}
+
+  requestOtp(phone: string, client: ClientInfo): Promise<OtpRequestResponse> {
+    return this.otp.issue(phone, { ip: client.ip });
+  }
+
+  async register(input: { name: string; phone: string; email?: string }, client: ClientInfo): Promise<OtpRequestResponse> {
+    if (input.email) {
+      const taken = await this.prisma.user.findFirst({ where: { email: input.email, NOT: { phone: input.phone } } });
+      if (taken) throw new ConflictException({ message: 'This email is already in use', code: 'EMAIL_TAKEN' });
+    }
+    return this.otp.issue(input.phone, { ip: client.ip, name: input.name, email: input.email });
+  }
+
+  /** Verify the OTP, then find or create the account. The phone number is the identity. */
+  async verifyOtp(phone: string, code: string, client: ClientInfo): Promise<AuthSession> {
+    const pending = await this.otp.verify(phone, code);
+    const existing = await this.prisma.user.findUnique({ where: { phone }, include: meInclude });
+    let user: UserWithAll;
+    if (existing) {
+      if (existing.status !== 'ACTIVE') throw new ForbiddenException({ message: 'This account is suspended. Contact support.', code: 'SUSPENDED' });
+      user = await this.prisma.user.update({
+        where: { id: existing.id },
+        data: {
+          phoneVerified: true,
+          lastLoginAt: new Date(),
+          name: existing.name ?? pending.name,
+          email: existing.email ?? pending.email,
+        },
+        include: meInclude,
+      });
+    } else {
+      user = await this.prisma.user.create({
+        data: {
+          phone,
+          phoneVerified: true,
+          name: pending.name,
+          email: pending.email,
+          lastLoginAt: new Date(),
+          notifications: { create: { type: 'SYSTEM', title: 'Welcome to GoodsKart', body: 'Finish setting up your account to get started.' } },
+        },
+        include: meInclude,
+      });
+    }
+    return this.session(user, client);
+  }
+
+  /** Staff sign-in: a real DB user with the ADMIN role and a scrypt password hash (see prisma/seed.ts). */
+  async adminLogin(email: string, password: string, client: ClientInfo): Promise<AuthSession> {
+    const user = await this.prisma.user.findUnique({ where: { email: email.toLowerCase() }, include: meInclude });
+    const ok = !!user && (await verifyPassword(password, user.passwordHash));
+    if (!user || !ok || !user.roles.some((r) => r.role === 'ADMIN')) {
+      throw new UnauthorizedException({ message: 'Email or password is incorrect', code: 'BAD_CREDENTIALS' });
+    }
+    if (user.status !== 'ACTIVE') throw new ForbiddenException({ message: 'This account is suspended', code: 'SUSPENDED' });
+    await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    return this.session(user, client);
+  }
+
+  async session(user: UserWithAll, client: ClientInfo, familyId?: string): Promise<AuthSession> {
+    const roles = user.roles.map((r) => r.role);
+    const pair = familyId ? await this.tokens.reissue(user.id, familyId, client) : await this.tokens.issue(user.id, roles, client);
+    return { ...pair, user: toUser(user), needsOnboarding: needsOnboarding(user) };
+  }
+}

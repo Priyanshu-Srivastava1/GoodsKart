@@ -1,0 +1,162 @@
+/**
+ * Verification with NO provider configured (the default): every check goes to manual review,
+ * nothing is ever marked verified automatically, and admins approve or reject with a reason.
+ */
+import './verification-env-none';
+import { after, before, describe, it } from 'node:test';
+import type { INestApplication } from '@nestjs/common';
+import { VERIFICATION_CONSENT_VERSION } from '@goodskart/shared-types';
+import { bootApp, expect, fresh, PNG, type CapturingSms } from './helpers';
+
+const P = '/api/v1';
+let app: INestApplication;
+let sms: CapturingSms;
+let http: Awaited<ReturnType<typeof bootApp>>['http'];
+const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
+const consent = { consent: true, consentVersion: VERIFICATION_CONSENT_VERSION, lang: 'en' };
+
+before(async () => {
+  ({ app, sms, http } = await bootApp());
+});
+after(async () => {
+  await app?.close();
+});
+
+async function login(phone: string) {
+  await http().post(`${P}/auth/otp/request`).send({ phone }).expect(200);
+  return (await http().post(`${P}/auth/otp/verify`).send({ phone, code: sms.codes.get(phone) }).expect(200)).body;
+}
+async function adminToken() {
+  const r = await http().post(`${P}/auth/admin/login`).send({ email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD }).expect(200);
+  return r.body.accessToken as string;
+}
+async function driver(name = 'Ravi Kumar') {
+  const s = await login(fresh.phone());
+  await http().patch(`${P}/me`).set(bearer(s.accessToken)).send({ name }).expect(200);
+  const t = (await http().post(`${P}/me/role`).set(bearer(s.accessToken)).send({ role: 'DRIVER' }).expect(201)).body.accessToken as string;
+  const licence = fresh.licence();
+  await http().put(`${P}/me/driver-profile`).set(bearer(t)).send({ licenseNumber: licence, baseCity: 'Pune', baseState: 'Maharashtra' }).expect(200);
+  const v = (await http().post(`${P}/me/vehicles`).set(bearer(t)).send({ registrationNumber: fresh.reg(), truckType: 'LCV_14FT', capacityTonnes: 4 }).expect(201)).body;
+  return { token: t, userId: s.user.id as string, vehicleId: v.id as string, reg: v.registrationNumber as string, licence };
+}
+const uploadRc = (t: string, vehicleId?: string) => {
+  const r = http().post(`${P}/me/documents`).set(bearer(t)).field('type', 'VEHICLE_RC');
+  if (vehicleId) r.field('vehicleId', vehicleId);
+  return r.attach('file', PNG, { filename: 'rc.png', contentType: 'image/png' });
+};
+
+describe('record check without a provider', () => {
+  it('reports "not configured" and never exposes secrets', async () => {
+    const d = await driver();
+    const c = await http().get(`${P}/verification/config`).set(bearer(d.token)).expect(200);
+    expect(c.body).toMatchObject({ provider: 'none', configured: false, providerLabel: null, mode: null, supports: [] });
+    expect(JSON.stringify(c.body)).not.toMatch(/secret|client/i);
+  });
+
+  it('needs consent, then goes to manual review without approving anything', async () => {
+    const d = await driver();
+    await http().post(`${P}/me/vehicles/${d.vehicleId}/verify`).set(bearer(d.token)).send({}).expect(400);
+    await http().post(`${P}/me/vehicles/${d.vehicleId}/verify`).set(bearer(d.token)).send({ ...consent, consentVersion: 'old' }).expect(400);
+    const r = await http().post(`${P}/me/vehicles/${d.vehicleId}/verify`).set(bearer(d.token)).send(consent).expect(201);
+    expect(r.body.result).toBe('UNAVAILABLE');
+    expect(r.body.vehicle).toMatchObject({ registryCheck: 'UNAVAILABLE', registryDetails: null, status: 'PENDING' });
+
+    const l = await http().post(`${P}/me/licence/verify`).set(bearer(d.token)).send(consent).expect(201);
+    expect(l.body.result).toBe('UNAVAILABLE');
+    expect(l.body.licence).toMatchObject({ registryCheck: 'UNAVAILABLE', registryDetails: null });
+    const me = await http().get(`${P}/me`).set(bearer(d.token)).expect(200);
+    expect(me.body.driverProfile.kycStatus).toBe('SUBMITTED');
+  });
+
+  it('only lets the owner check a truck, and only drivers', async () => {
+    const a = await driver();
+    const b = await driver();
+    await http().post(`${P}/me/vehicles/${a.vehicleId}/verify`).set(bearer(b.token)).send(consent).expect(404);
+    await http().post(`${P}/me/vehicles/${a.vehicleId}/verify`).send(consent).expect(401);
+    await http().get(`${P}/admin/verification/vehicles`).set(bearer(a.token)).expect(403);
+  });
+});
+
+describe('manual RC / licence review by admin', () => {
+  it('requires the RC to name its truck, and logs uploads', async () => {
+    const d = await driver();
+    await uploadRc(d.token).expect(400);
+    await uploadRc(d.token, d.vehicleId).expect(201);
+    const lic = await http().get(`${P}/me/licence`).set(bearer(d.token)).expect(200);
+    expect(lic.body).toMatchObject({ licenceNumber: d.licence, registryCheck: 'NOT_CHECKED', documents: [] });
+  });
+
+  it('pending -> rejected (with reason) -> re-upload -> approved, all in the history', async () => {
+    const d = await driver();
+    const admin = await adminToken();
+    // No evidence yet: approval is refused.
+    await http().patch(`${P}/admin/vehicles/${d.vehicleId}`).set(bearer(admin)).send({ status: 'APPROVED' }).expect(400);
+    await uploadRc(d.token, d.vehicleId).expect(201);
+
+    const pending = await http().get(`${P}/admin/verification/vehicles`).set(bearer(admin)).query({ search: d.reg }).expect(200);
+    expect(pending.body.items).toHaveLength(1);
+    expect(pending.body.items[0]).toMatchObject({ vehicle: { id: d.vehicleId, status: 'PENDING' }, driver: { userId: d.userId } });
+    expect(pending.body.items[0].rcDocuments).toHaveLength(1);
+
+    await http().patch(`${P}/admin/vehicles/${d.vehicleId}`).set(bearer(admin)).send({ status: 'REJECTED' }).expect(400);
+    const rej = await http().patch(`${P}/admin/vehicles/${d.vehicleId}`).set(bearer(admin)).send({ status: 'REJECTED', note: 'RC photo is blurred' }).expect(200);
+    expect(rej.body).toMatchObject({ status: 'REJECTED', reviewNote: 'RC photo is blurred' });
+    const rejected = await http().get(`${P}/admin/verification/vehicles`).set(bearer(admin)).query({ status: 'REJECTED', search: d.reg }).expect(200);
+    expect(rejected.body.items).toHaveLength(1);
+    const notes = await http().get(`${P}/notifications`).set(bearer(d.token)).expect(200);
+    expect(JSON.stringify(notes.body)).toMatch(/RC photo is blurred/);
+
+    // A new RC upload sends the truck back to the queue.
+    await uploadRc(d.token, d.vehicleId).expect(201);
+    const v = (await http().get(`${P}/me/vehicles`).set(bearer(d.token)).expect(200)).body[0];
+    expect(v.status).toBe('PENDING');
+    const ok = await http().patch(`${P}/admin/vehicles/${d.vehicleId}`).set(bearer(admin)).send({ status: 'APPROVED' }).expect(200);
+    expect(ok.body).toMatchObject({ status: 'APPROVED', reviewNote: null });
+
+    const h = await http().get(`${P}/admin/verification/history`).set(bearer(admin)).query({ search: d.reg, pageSize: 50 }).expect(200);
+    const actions = h.body.items.map((i: { action: string }) => i.action);
+    for (const a of ['DOCUMENT_UPLOADED', 'ADMIN_REJECTED', 'ADMIN_APPROVED']) expect(actions.includes(a)).toBe(true);
+    const rejEntry = h.body.items.find((i: { action: string }) => i.action === 'ADMIN_REJECTED');
+    expect(rejEntry).toMatchObject({ detail: 'RC photo is blurred', user: { id: d.userId } });
+    expect(rejEntry.actorName).toBeTruthy();
+  });
+
+  it('lists rejected documents with the reason and reviewer, and masks licence numbers in history', async () => {
+    const d = await driver();
+    const admin = await adminToken();
+    const doc = (
+      await http().post(`${P}/me/documents`).set(bearer(d.token)).field('type', 'DRIVING_LICENCE').attach('file', PNG, { filename: 'dl.png', contentType: 'image/png' }).expect(201)
+    ).body;
+    await http().patch(`${P}/admin/documents/${doc.id}`).set(bearer(admin)).send({ status: 'REJECTED' }).expect(400);
+    await http().patch(`${P}/admin/documents/${doc.id}`).set(bearer(admin)).send({ status: 'REJECTED', note: 'Licence has expired' }).expect(200);
+    const list = await http().get(`${P}/admin/verification/documents`).set(bearer(admin)).query({ type: 'DRIVING_LICENCE', pageSize: 100 }).expect(200);
+    const row = list.body.items.find((r: { document: { id: string } }) => r.document.id === doc.id);
+    expect(row).toMatchObject({ document: { status: 'REJECTED', reviewNote: 'Licence has expired' }, owner: { userId: d.userId, role: 'DRIVER' } });
+    expect(row.reviewerName).toBeTruthy();
+
+    const detail = await http().get(`${P}/admin/users/${d.userId}`).set(bearer(admin)).expect(200);
+    expect(detail.body.licence).toMatchObject({ licenceNumber: d.licence });
+    const dlEntries = detail.body.verificationHistory.filter((e: { kind: string }) => e.kind === 'DRIVING_LICENCE');
+    expect(dlEntries.length).toBeGreaterThan(0);
+    for (const e of dlEntries) expect(e.subject).not.toBe(d.licence);
+    expect(dlEntries[0].subject).toMatch(/^MH12\*+\d{4}$/);
+  });
+
+  it('verifying a driver approves only trucks that have RC evidence', async () => {
+    const d = await driver();
+    const token = d.token;
+    const second = (await http().post(`${P}/me/vehicles`).set(bearer(token)).send({ registrationNumber: fresh.reg(), truckType: 'MINI_TRUCK', capacityTonnes: 1 }).expect(201)).body;
+    await uploadRc(token, d.vehicleId).expect(201);
+    await http().patch(`${P}/admin/users/${d.userId}/kyc`).set(bearer(await adminToken())).send({ status: 'VERIFIED' }).expect(200);
+    const vs = (await http().get(`${P}/me/vehicles`).set(bearer(token)).expect(200)).body as { id: string; status: string }[];
+    expect(vs.find((v) => v.id === d.vehicleId)!.status).toBe('APPROVED');
+    expect(vs.find((v) => v.id === second.id)!.status).toBe('PENDING');
+  });
+
+  it('a changed registration number resets the check and the review', async () => {
+    const d = await driver();
+    await http().post(`${P}/me/vehicles/${d.vehicleId}/verify`).set(bearer(d.token)).send(consent).expect(201);
+    const u = await http().patch(`${P}/me/vehicles/${d.vehicleId}`).set(bearer(d.token)).send({ registrationNumber: fresh.reg() }).expect(200);
+    expect(u.body).toMatchObject({ registryCheck: 'NOT_CHECKED', status: 'PENDING', registryDetails: null });
+  });
+});

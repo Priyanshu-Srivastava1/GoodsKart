@@ -1,0 +1,245 @@
+import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { formatINR, haversineKm, nearestCity, TRACKING_STAGES, type Booking, type TrackInfo, type TripAction, type TripRoute, type TripStage } from '@goodskart/shared-types';
+import type { BookingLocationInput } from '@goodskart/validation';
+import { config } from '../../config/config';
+import { setDriverLocation, type LatLng } from '../../common/geo';
+import { PrismaService } from '../../prisma/prisma.service';
+import { bookingInclude, toBooking } from '../users/mappers';
+import { MapsService, type RouteResult } from '../maps/maps.service';
+
+const trackInclude = {
+  ...bookingInclude,
+  driver: { select: { id: true, userId: true, user: { select: { name: true, phone: true } } } },
+  supplier: { select: { userId: true, businessName: true, user: { select: { phone: true } } } },
+} as const;
+
+type TrackRow = NonNullable<Awaited<ReturnType<PrismaService['booking']['findUnique']>>> & {
+  driver: { id: string; userId: string; user: { name: string | null; phone: string | null } } | null;
+  supplier: { userId: string; businessName: string; user: { phone: string | null } };
+  vehicle: { registrationNumber: string } | null;
+  payments: { status: string }[];
+};
+
+/** Listener the Socket.IO gateway registers, so services can push updates without a circular import. */
+export interface TrackingBroadcaster {
+  update(bookingId: string, info: TrackInfo): void;
+  ended(bookingId: string, info: TrackInfo): void;
+}
+
+const isLive = (stage: TripStage) => TRACKING_STAGES.includes(stage);
+const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
+
+/**
+ * Driver trip flow and live tracking. Only the booking's supplier and driver can see a trip; the driver's
+ * position is shown only between Start Trip and Complete Trip.
+ */
+
+/** Only name a city when the truck is really close to it (the table has 67 big cities, not every town). */
+function nearLabel(p: { lat: number; lng: number }): string | null {
+  const n = nearestCity(p);
+  return n.km <= 30 ? n.city.name : null;
+}
+
+/** Fixes worse than this (metres) are ignored. */
+const MAX_ACCURACY_M = 1500;
+/** A truck can't move faster than this between two fixes; faster = bad GPS. */
+const MAX_PLAUSIBLE_KMPH = 150;
+/** Rough India bounding box (incl. Andaman & Nicobar, Lakshadweep, Ladakh). */
+const inIndia = (lat: number, lng: number) => lat >= 6 && lat <= 37.5 && lng >= 68 && lng <= 97.5;
+
+@Injectable()
+export class TrackingService {
+  private readonly log = new Logger('Tracking');
+  private broadcaster: TrackingBroadcaster | null = null;
+  /** Last traffic-aware ETA per booking (Google is asked again after MAPS_ETA_REFRESH_SECONDS or 1 km of movement). */
+  private readonly legs = new Map<string, { at: number; from: LatLng; target: 'pickup' | 'drop'; r: RouteResult }>();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly maps: MapsService,
+  ) {}
+
+  setBroadcaster(b: TrackingBroadcaster) {
+    this.broadcaster = b;
+  }
+
+  /** The booking, if the user is its supplier or driver. 404 otherwise (no hint that it exists). */
+  async forParty(userId: string, bookingId: string): Promise<{ row: TrackRow; role: 'DRIVER' | 'SUPPLIER' }> {
+    const row = (await this.prisma.booking.findUnique({ where: { id: bookingId }, include: trackInclude })) as TrackRow | null;
+    if (!row) throw new NotFoundException('Booking not found');
+    if (row.driver?.userId === userId) return { row, role: 'DRIVER' };
+    if (row.supplier.userId === userId) return { row, role: 'SUPPLIER' };
+    throw new NotFoundException('Booking not found');
+  }
+
+  async track(userId: string, bookingId: string): Promise<TrackInfo> {
+    const { row } = await this.forParty(userId, bookingId);
+    return this.info(row);
+  }
+
+  /** Pickup → drop route: from the maps provider once (stored), or an estimate. */
+  private async mainRoute(row: TrackRow): Promise<TripRoute> {
+    if (row.routeSource === 'google' && row.routeDistanceM != null && row.routeDurationS != null) {
+      return { distanceKm: Math.round(row.routeDistanceM / 1000), durationMinutes: Math.round(row.routeDurationS / 60), polyline: row.routePolyline, source: 'google' };
+    }
+    const r = await this.maps.route({ lat: row.pickupLat, lng: row.pickupLng }, { lat: row.dropLat, lng: row.dropLng }, { polyline: true });
+    if (r.source === 'google') {
+      await this.prisma.booking.update({
+        where: { id: row.id },
+        data: { routeSource: 'google', routeDistanceM: r.distanceKm * 1000, routeDurationS: r.durationMinutes * 60, routePolyline: r.polyline, routeComputedAt: new Date() },
+      });
+    }
+    return r;
+  }
+
+  private async leg(row: TrackRow, from: LatLng, target: 'pickup' | 'drop'): Promise<RouteResult> {
+    const prev = this.legs.get(row.id);
+    const fresh = prev && prev.target === target && Date.now() - prev.at < config.maps.etaRefreshSeconds * 1000 && haversineKm(prev.from, from) < 1;
+    if (fresh) return prev.r;
+    const to = target === 'pickup' ? { lat: row.pickupLat, lng: row.pickupLng } : { lat: row.dropLat, lng: row.dropLng };
+    const r = await this.maps.route(from, to, { live: true });
+    this.legs.set(row.id, { at: Date.now(), from, target, r });
+    return r;
+  }
+
+  async info(row: TrackRow): Promise<TrackInfo> {
+    const base: Booking = toBooking(row as never);
+    const live = isLive(row.tripStage) && (row.status === 'ACCEPTED' || row.status === 'IN_TRANSIT');
+    const pos = live && row.lastLat != null && row.lastLng != null ? { lat: row.lastLat, lng: row.lastLng } : null;
+    const phase: TrackInfo['phase'] =
+      row.status === 'DELIVERED' || row.status === 'CANCELLED' || row.tripStage === 'COMPLETED' ? 'DONE' : row.tripStage === 'NOT_STARTED' || row.tripStage === 'TO_PICKUP' ? 'TO_PICKUP' : 'TO_DROP';
+    const route = await this.mainRoute(row);
+    let left: RouteResult | null = null;
+    if (phase !== 'DONE' && pos) left = await this.leg(row, pos, phase === 'TO_PICKUP' ? 'pickup' : 'drop');
+    else if (row.tripStage === 'LOADED') left = route; // at pickup, no fix yet: the whole route is left
+    return {
+      bookingId: row.id,
+      code: row.code,
+      status: row.status,
+      stage: row.tripStage,
+      pickup: base.pickup,
+      drop: base.drop,
+      truck: pos
+        ? { ...pos, nearCity: nearLabel(pos), updatedAt: iso(row.lastLocationAt), heading: row.lastHeading, speedKmph: row.lastSpeedKmph, accuracyM: row.lastAccuracyM }
+        : null,
+      phase,
+      distanceLeftKm: left?.distanceKm ?? null,
+      etaMinutes: left?.durationMinutes ?? null,
+      etaSource: left?.source ?? null,
+      route,
+      driver: { name: row.driver?.user.name ?? null, phone: row.driver?.user.phone ?? null, vehicleNumber: base.vehicleNumber },
+      supplier: { name: row.supplier.businessName, phone: row.supplier.user.phone },
+      tracking: { live, startedAt: iso(row.tripStartedAt), endedAt: row.tripStage === 'COMPLETED' ? iso(row.deliveredAt) : null },
+      timeline: { startedAt: iso(row.tripStartedAt), loadedAt: iso(row.pickedUpAt), deliveryStartedAt: iso(row.deliveryStartedAt), deliveredAt: iso(row.deliveredAt) },
+    };
+  }
+
+  /** Push the current state to everyone watching; ends the room when tracking is over. */
+  async changed(bookingId: string) {
+    if (!this.broadcaster) return;
+    const row = (await this.prisma.booking.findUnique({ where: { id: bookingId }, include: trackInclude })) as TrackRow | null;
+    if (!row) return;
+    const info = await this.info(row);
+    const finished = row.tripStage === 'COMPLETED' || row.status === 'CANCELLED' || row.status === 'DELIVERED';
+    if (!finished) this.broadcaster.update(bookingId, info);
+    else {
+      this.legs.delete(bookingId);
+      this.broadcaster.ended(bookingId, info);
+    }
+  }
+
+  private notify(userId: string, title: string, body: string) {
+    return this.prisma.notification.create({ data: { userId, type: 'BOOKING', title, body } });
+  }
+
+  /** Driver buttons: Start Trip → Goods Loaded → Start Delivery → Complete Trip. */
+  async act(userId: string, bookingId: string, action: TripAction): Promise<TrackInfo> {
+    const { row, role } = await this.forParty(userId, bookingId);
+    if (role !== 'DRIVER') throw new ForbiddenException({ message: 'Only the driver can change the trip', code: 'DRIVER_ONLY' });
+    const now = new Date();
+    const route = `${row.code} ${row.pickupCity} → ${row.dropCity}`;
+    const bad = () => new ConflictException({ message: 'This step is not available now. Pull down to refresh.', code: 'BAD_TRIP_STEP' });
+    // Each update is conditional on the current stage, so a double tap can't skip a step.
+    const move = async (from: TripStage, data: Record<string, unknown>) => {
+      const n = await this.prisma.booking.updateMany({ where: { id: row.id, tripStage: from, status: { in: ['ACCEPTED', 'IN_TRANSIT'] } }, data });
+      if (n.count !== 1) throw bad();
+    };
+    switch (action) {
+      case 'START': {
+        if (row.status !== 'ACCEPTED') throw bad();
+        const other = await this.prisma.booking.findFirst({ where: { driverId: row.driverId, id: { not: row.id }, tripStage: { in: [...TRACKING_STAGES] }, status: { in: ['ACCEPTED', 'IN_TRANSIT'] } }, select: { code: true } });
+        if (other) throw new ConflictException({ message: `Finish trip ${other.code} first`, code: 'OTHER_TRIP_ACTIVE' });
+        await move('NOT_STARTED', { tripStage: 'TO_PICKUP', tripStartedAt: now });
+        await this.notify(row.supplier.userId, 'Driver is on the way to pickup', `${route}: you can now see the truck live.`);
+        break;
+      }
+      case 'LOADED':
+        await move('TO_PICKUP', { tripStage: 'LOADED', pickedUpAt: now });
+        await this.notify(row.supplier.userId, 'Goods loaded', `${route}: the driver has loaded the goods.`);
+        break;
+      case 'START_DELIVERY':
+        await move('LOADED', { tripStage: 'TO_DROP', status: 'IN_TRANSIT', deliveryStartedAt: now });
+        await this.notify(row.supplier.userId, 'Goods on the way', `${route} is on the way to the drop point.`);
+        break;
+      case 'COMPLETE':
+        await move('TO_DROP', { tripStage: 'COMPLETED', status: 'DELIVERED', deliveredAt: now });
+        await this.prisma.driverProfile.update({ where: { id: row.driverId! }, data: { completedTrips: { increment: 1 } } });
+        await this.notify(row.supplier.userId, 'Delivered', `${route} was marked delivered by the driver. Fare ${formatINR(Number(row.farePaise))}.`);
+        break;
+    }
+    await this.changed(row.id);
+    return this.track(userId, bookingId);
+  }
+
+  /**
+   * One GPS fix from the driver's phone (Socket.IO or HTTP). Refused once the trip is over, so the app stops.
+   * Returns whether it should be broadcast (fixes closer than TRACKING_MIN_INTERVAL_SECONDS are stored only).
+   */
+  async recordLocation(userId: string, bookingId: string, p: BookingLocationInput): Promise<{ info: TrackInfo; broadcast: boolean } | { stale: true }> {
+    const row = (await this.prisma.booking.findUnique({ where: { id: bookingId }, include: trackInclude })) as TrackRow | null;
+    if (!row || row.driver?.userId !== userId) throw new NotFoundException('Booking not found');
+    if (!isLive(row.tripStage) || (row.status !== 'ACCEPTED' && row.status !== 'IN_TRANSIT')) {
+      throw new ConflictException({ message: 'Tracking is off for this trip', code: 'TRACKING_OFF' });
+    }
+    const at = p.at ? new Date(p.at) : new Date();
+    const now = Date.now();
+    // Phone clocks drift; never store a time in the future, and drop fixes older than the last one (queued background fixes).
+    const when = new Date(Math.min(at.getTime(), now));
+    if (row.lastLocationAt && when <= row.lastLocationAt) return { stale: true };
+    // Sanity checks: a very coarse fix (Wi-Fi/cell guess) or an impossible jump would make the truck hop around
+    // on the supplier's map. Keep the last good position instead.
+    if (p.accuracyM != null && p.accuracyM > MAX_ACCURACY_M) return { stale: true };
+    // GoodsKart runs in India only: a fix outside India (or 0,0 from a broken GPS) is bad data, not a position.
+    if (!inIndia(p.lat, p.lng)) {
+      this.log.warn(`Ignored GPS fix outside India on ${row.code}`);
+      return { stale: true };
+    }
+    if (row.lastLat != null && row.lastLng != null && row.lastLocationAt) {
+      const km = haversineKm({ lat: row.lastLat, lng: row.lastLng }, { lat: p.lat, lng: p.lng });
+      const hours = (when.getTime() - row.lastLocationAt.getTime()) / 3_600_000;
+      if (km > 2 && hours > 0 && km / hours > MAX_PLAUSIBLE_KMPH) {
+        this.log.warn(`Ignored GPS jump on ${row.code}: ${km.toFixed(1)} km in ${(hours * 60).toFixed(1)} min`);
+        return { stale: true };
+      }
+    }
+    const broadcast = !row.lastLocationAt || when.getTime() - row.lastLocationAt.getTime() >= config.tracking.minIntervalSeconds * 1000;
+    const data = { lastLat: p.lat, lastLng: p.lng, lastAccuracyM: p.accuracyM ?? null, lastHeading: p.heading != null && p.heading >= 0 ? p.heading : null, lastSpeedKmph: p.speedKmph ?? null, lastLocationAt: when };
+    const n = await this.prisma.booking.updateMany({ where: { id: row.id, OR: [{ lastLocationAt: null }, { lastLocationAt: { lt: when } }] }, data });
+    if (n.count !== 1) return { stale: true };
+    await setDriverLocation(this.prisma, row.driver.id, { lat: p.lat, lng: p.lng });
+    const info = await this.info({ ...row, ...data });
+    if (broadcast) this.broadcaster?.update(row.id, info);
+    return { info, broadcast };
+  }
+
+  /** Legacy status endpoint (PATCH /bookings/:id/status) kept working: maps old statuses onto trip stages. */
+  stageForStatus(status: 'IN_TRANSIT' | 'DELIVERED' | 'CANCELLED', now: Date) {
+    if (status === 'IN_TRANSIT') return { tripStage: 'TO_DROP' as const, tripStartedAt: now, pickedUpAt: now, deliveryStartedAt: now };
+    if (status === 'DELIVERED') return { tripStage: 'COMPLETED' as const, deliveredAt: now };
+    return {};
+  }
+
+  logDebug(msg: string) {
+    this.log.debug(msg);
+  }
+}

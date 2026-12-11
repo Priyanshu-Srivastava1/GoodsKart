@@ -1,0 +1,146 @@
+import type { TripAction } from '@goodskart/shared-types';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
+import { AppText, Banner, Button, Card, CardSkeleton, ErrorState, Icon, PageTitle, Screen, StatusPill, TopRow } from '@/components/ui';
+import { GKMap } from '@/components/map';
+import { useT } from '@/i18n';
+import { timeAgo } from '@/i18n/labels';
+import { api } from '@/lib/api';
+import { useLiveTrack } from '@/lib/live';
+import { backgroundSupported, startSharing, stopSharing, useSharing } from '@/lib/trip-location';
+import { errorMessage } from '@/lib/use-api';
+import { colors, space } from '@/theme';
+import { callPhone, ConfirmButton } from '../market/TripCard';
+import { EtaCard, mapPoints, openNavigation, shipmentText, stageTint, TripSteps } from './tripUi';
+
+/**
+ * Driver trip: map, the next stop, and ONE big button for the next step
+ * (Start Trip → Goods Loaded → Start Delivery → Complete Trip). Navigate opens Google Maps.
+ */
+export function DriverTripScreen() {
+  const t = useT();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const live = useLiveTrack(id);
+  const sharing = useSharing();
+  const [busy, setBusy] = useState<string>();
+  const [error, setError] = useState<string>();
+  const tr = live.track;
+
+  // Keep sharing while the trip is live (also after the app restarts); stop when it ends.
+  useEffect(() => {
+    if (!tr || !id) return;
+    if (tr.tracking.live) void startSharing(id);
+    else if (sharing.bookingId === id) void stopSharing();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tr?.tracking.live, id]);
+
+  const act = async (action: TripAction) => {
+    setBusy(action);
+    setError(undefined);
+    try {
+      const next = await api.bookings.trip(id, action);
+      live.setTrack(next);
+      if (action === 'START') await startSharing(id);
+      if (action === 'COMPLETE') await stopSharing();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(undefined);
+    }
+  };
+  const cancel = async () => {
+    setBusy('CANCEL');
+    try {
+      await api.bookings.setStatus(id, 'CANCELLED');
+      await stopSharing();
+      await live.refetch();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(undefined);
+    }
+  };
+
+  if (live.loading && !tr) return <Screen><TopRow back onBack={() => router.back()} /><CardSkeleton lines={5} /></Screen>;
+  if (!tr) return <Screen><TopRow back onBack={() => router.back()} /><ErrorState message={live.error ?? ''} onRetry={live.refetch} /></Screen>;
+
+  const stage = tr.stage;
+  const cancelled = tr.status === 'CANCELLED';
+  const target = stage === 'NOT_STARTED' || stage === 'TO_PICKUP' ? tr.pickup : tr.drop;
+  const title = cancelled ? t('st_CANCELLED') : stage === 'NOT_STARTED' ? t('tripReady') : stage === 'TO_PICKUP' ? t('goToPickup') : stage === 'LOADED' ? t('goodsOnTruck') : stage === 'TO_DROP' ? t('goToDrop') : t('tripDone');
+
+  const primary =
+    cancelled ? null
+    : stage === 'NOT_STARTED' ? <Button title={t('startTripBtn')} iconLeft="play" loading={busy === 'START'} onPress={() => act('START')} />
+    : stage === 'TO_PICKUP' ? <Button title={t('goodsLoadedBtn')} iconLeft="package" loading={busy === 'LOADED'} onPress={() => act('LOADED')} />
+    : stage === 'LOADED' ? <Button title={t('startDeliveryBtn')} iconLeft="truck" loading={busy === 'START_DELIVERY'} onPress={() => act('START_DELIVERY')} />
+    : stage === 'TO_DROP' ? <ConfirmButton title={t('completeTripBtn')} size="md" variant="success" iconLeft="check-circle" loading={busy === 'COMPLETE'} onConfirm={() => act('COMPLETE')} />
+    : null;
+
+  return (
+    <Screen refreshing={false} onRefresh={live.refetch}>
+      <TopRow back onBack={() => (router.canGoBack() ? router.back() : router.replace('/trips'))} />
+      <PageTitle eyebrow={tr.code} title={title} right={<StatusPill label={shipmentText(t, tr)} tint={cancelled ? 'red' : stageTint[stage]} />} />
+
+      <GKMap points={mapPoints(t, tr)} polyline={tr.route.polyline} height={220} />
+      {stage !== 'COMPLETED' && !cancelled ? <TripSteps stage={stage} /> : null}
+
+      {stage === 'COMPLETED' ? (
+        <Banner icon="check-circle" tint="green" title={t('tripDone')} message={t('trackingStopped')} />
+      ) : cancelled ? (
+        <Banner icon="x-circle" tint="red" title={t('st_CANCELLED')} />
+      ) : (
+        <>
+          <Card style={{ gap: space.xs }}>
+            <AppText variant="eyebrow" color={stage === 'NOT_STARTED' || stage === 'TO_PICKUP' ? 'success' : 'danger'}>{stage === 'NOT_STARTED' || stage === 'TO_PICKUP' ? t('pickup') : t('destination')}</AppText>
+            <AppText variant="h2">{target.city}</AppText>
+            <AppText variant="body" color="textMuted">{target.address}</AppText>
+            {stage === 'NOT_STARTED' ? <AppText variant="small" color="textMuted">{t('routeKmTime', { km: tr.route.distanceKm, time: `${Math.floor(tr.route.durationMinutes / 60)}h ${tr.route.durationMinutes % 60}m` })}</AppText> : null}
+          </Card>
+          {tr.tracking.live ? <EtaCard tr={tr} forDriver /> : null}
+          {primary}
+          {/* Driver-friendly: one full-width button per job, never two squeezed side by side. */}
+          <Button title={stage === 'NOT_STARTED' || stage === 'TO_PICKUP' ? t('navigatePickup') : t('navigateDrop')} variant="outline" iconLeft="navigation" onPress={() => openNavigation(target)} />
+          {tr.supplier.phone ? <Button title={t('callSupplier')} variant="secondary" iconLeft="phone" onPress={() => callPhone(tr.supplier.phone)} /> : null}
+          {tr.tracking.live ? <SharingLine bookingId={id} /> : <AppText variant="caption" color="textMuted" align="center">{t('startShares')}</AppText>}
+          {stage === 'NOT_STARTED' || stage === 'TO_PICKUP' ? <ConfirmButton title={t('cancelTrip')} variant="ghost" iconLeft="x" loading={busy === 'CANCEL'} onConfirm={cancel} /> : null}
+        </>
+      )}
+      {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
+    </Screen>
+  );
+}
+
+/** Is the phone sending its location? Says plainly when the app must stay open (Expo Go has no background location). */
+function SharingLine({ bookingId }: { bookingId: string }) {
+  const t = useT();
+  const s = useSharing();
+  if (s.problem === 'insecure') {
+    return <Banner icon="lock" tint="amber" title={t('locationNeedsHttps')} message={t('locationNeedsHttpsSub')} />;
+  }
+  if (s.problem === 'denied') {
+    return (
+      <View style={{ gap: space.sm }}>
+        <Banner icon="map-pin" tint="red" title={t('locationDenied')} message={t('locationDeniedSub')} />
+        <Button title={t('allowLocation')} variant="secondary" size="md" iconLeft="map-pin" onPress={() => void startSharing(bookingId)} />
+      </View>
+    );
+  }
+  const on = s.bookingId === bookingId && s.mode !== 'off';
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={styles.row}>
+        <View style={[styles.liveDot, { backgroundColor: on ? colors.success : colors.borderStrong }]} />
+        <AppText variant="smallStrong" style={{ flex: 1 }}>{on ? (s.lastSentAt ? t('sharingOnSent', { time: timeAgo(t, s.lastSentAt) }) : t('sharingOn')) : t('sharingOff')}</AppText>
+        <Icon name="radio" size={16} color={on ? 'success' : 'textSubtle'} />
+      </View>
+      {on && s.mode !== 'background' ? <AppText variant="caption" color="textMuted">{Platform.OS === 'web' ? t('keepOpenWeb') : backgroundSupported ? t('keepOpenNoBg') : t('keepOpenExpoGo')}</AppText> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  liveDot: { width: 10, height: 10, borderRadius: 5 },
+});

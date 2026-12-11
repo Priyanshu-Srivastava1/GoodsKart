@@ -1,0 +1,33 @@
+{
+  "name": "goodskart",
+  "private": true,
+  "version": "0.1.0",
+  "description": "India-wide truck logistics marketplace: mobile (Expo), admin (Next.js), API (NestJS)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build:packages": "npm run build -w @goodskart/shared-types -w @goodskart/validation -w @goodskart/api-client",
+    "dev:web": "npm run web -w @goodskart/mobile",
+    "dev:api": "npm run start:dev -w @goodskart/api",
+    "dev:admin": "npm run dev -w @goodskart/admin",
+    "dev:mobile": "npm run start -w @goodskart/mobile",
+    "build:api": "npm run build -w @goodskart/api",
+    "build:admin": "npm run build -w @goodskart/admin",
+    "build:web": "npm run build:web -w @goodskart/mobile",
+    "start:web": "npm run serve:web -w @goodskart/mobile",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "postinstall": "npm run build:packages",
+    "db:up": "docker compose up -d db",
+    "db:deploy": "npm run db:deploy -w @goodskart/api",
+    "db:migrate": "npm run db:migrate -w @goodskart/api",
+    "db:seed": "npm run db:seed -w @goodskart/api",
+    "db:seed:demo": "npm run db:seed:demo -w @goodskart/api",
+    "gps:simulate": "npm run gps:simulate -w @goodskart/api --",
+    "test:api": "npm run test:e2e -w @goodskart/api"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.13.0"
+  }
+}

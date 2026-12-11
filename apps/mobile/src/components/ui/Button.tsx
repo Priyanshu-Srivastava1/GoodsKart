@@ -1,0 +1,90 @@
+import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps, type ViewStyle } from 'react-native';
+import { colors, radius, space } from '@/theme';
+import { AppText } from './AppText';
+import { Icon, type IconName } from './Icon';
+
+type Variant = 'primary' | 'secondary' | 'ghost' | 'dark' | 'danger' | 'success' | 'outline';
+type Size = 'lg' | 'md' | 'sm';
+
+export interface ButtonProps extends Omit<PressableProps, 'style' | 'children'> {
+  title: string;
+  variant?: Variant;
+  size?: Size;
+  loading?: boolean;
+  iconLeft?: IconName;
+  iconRight?: IconName;
+  fullWidth?: boolean;
+  style?: ViewStyle;
+}
+
+const palette: Record<Variant, { bg: string; pressed: string; fg: 'textInverse' | 'text' | 'primary' | 'danger'; border?: string }> = {
+  primary: { bg: colors.primary, pressed: colors.primaryPressed, fg: 'textInverse' },
+  secondary: { bg: colors.surface, pressed: colors.canvas, fg: 'text', border: colors.border },
+  ghost: { bg: 'transparent', pressed: colors.primarySoft, fg: 'primary' },
+  dark: { bg: colors.navy, pressed: colors.navyDeep, fg: 'textInverse' },
+  danger: { bg: colors.dangerSoft, pressed: '#F9D7D7', fg: 'danger' },
+  success: { bg: colors.success, pressed: '#12843C', fg: 'textInverse' },
+  outline: { bg: colors.surface, pressed: colors.primarySoft, fg: 'primary', border: colors.primary },
+};
+
+// Large touch targets: even the small size is 44 pt.
+const heights: Record<Size, number> = { lg: 58, md: 50, sm: 44 };
+
+export function Button({
+  title,
+  variant = 'primary',
+  size = 'lg',
+  loading,
+  disabled,
+  iconLeft,
+  iconRight,
+  fullWidth = true,
+  style,
+  ...rest
+}: ButtonProps) {
+  const p = palette[variant];
+  const isDisabled = disabled || loading;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
+      disabled={isDisabled}
+      style={({ pressed }) => [
+        styles.base,
+        {
+          height: heights[size],
+          paddingHorizontal: size === 'sm' ? space.md : space.xl,
+          backgroundColor: pressed ? p.pressed : p.bg,
+          borderColor: p.border ?? 'transparent',
+          borderWidth: p.border ? 1.5 : 0,
+          alignSelf: fullWidth ? 'stretch' : 'flex-start',
+          opacity: isDisabled && !loading ? 0.5 : 1,
+        },
+        style,
+      ]}
+      {...rest}>
+      {loading ? (
+        <ActivityIndicator color={variant === 'primary' || variant === 'dark' || variant === 'success' ? '#fff' : colors.primary} />
+      ) : (
+        <View style={styles.row}>
+          {iconLeft ? <Icon name={iconLeft} size={size === 'sm' ? 16 : 18} color={p.fg} /> : null}
+          <AppText variant={size === 'sm' ? 'smallStrong' : 'bodyStrong'} color={p.fg}>
+            {title}
+          </AppText>
+          {iconRight ? <Icon name={iconRight} size={size === 'sm' ? 16 : 18} color={p.fg} /> : null}
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: {
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+});

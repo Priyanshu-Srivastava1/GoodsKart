@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "rootDir": ".", "outDir": "dist-e2e", "incremental": false, "sourceMap": true },
+  "include": ["src", "test"]
+}
