@@ -14,6 +14,6 @@ export class HealthController {
     } catch {
       throw new ServiceUnavailableException({ message: 'Database is not reachable', code: 'DB_DOWN' });
     }
-    return { status: 'ok' as const, database: 'up' as const, uptimeSeconds: Math.round(process.uptime()) };
+    return { status: 'ok' as const, database: 'up' as const, uptimeSeconds: Math.round(process.uptime()), version: (process.env.RENDER_GIT_COMMIT ?? 'local').slice(0, 7) };
   }
 }
