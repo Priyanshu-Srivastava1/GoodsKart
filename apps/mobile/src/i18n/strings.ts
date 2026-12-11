@@ -531,6 +531,7 @@ export const STRINGS = {
   mapNoKeyDev: ['Basic map shown. Add the browser key: docs/google-maps-razorpay-keys.md', 'साधारण नक्शा। ब्राउज़र की डालें: docs/google-maps-razorpay-keys.md'],
   mapKeyRejectedDev: ['{why}. Check the key restrictions and billing (docs/google-maps-razorpay-keys.md).', '{why}। की की पाबंदियां और बिलिंग जांचें (docs/google-maps-razorpay-keys.md)।'],
   noPlaceFound: ['No place found. Try a city, area or PIN code, or tap the map.', 'जगह नहीं मिली। शहर, इलाका या पिन कोड लिखें, या मैप पर दबाएँ।'],
+  osmAttribution: ['Addresses © OpenStreetMap contributors', 'पते © OpenStreetMap योगदानकर्ता'],
   cityListOnly: ['Searching the city list only (Google address search is not set up).', 'सिर्फ़ शहरों की सूची में खोज (Google पता खोज चालू नहीं है)।'],
   approxPlace: ['Exact address not available here: we used the nearest city, {city}. Type the full address below.', 'यहाँ पूरा पता नहीं मिला: पास का शहर {city} लिया। नीचे पूरा पता लिखें।'],
   useMyLocation: ['Use my current location', 'मेरी अभी की जगह लें'],

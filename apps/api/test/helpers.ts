@@ -1,3 +1,4 @@
+import './env-defaults';
 import '../src/env';
 import 'reflect-metadata';
 import { Test } from '@nestjs/testing';

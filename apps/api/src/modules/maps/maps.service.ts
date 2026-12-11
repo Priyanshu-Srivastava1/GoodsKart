@@ -27,6 +27,7 @@ import { CurrentUser, type AuthUser } from '../../common/auth';
 import { ZodPipe } from '../../common/zod.pipe';
 import { config } from '../../config/config';
 import type { LatLng } from '../../common/geo';
+import { photonAutocomplete, photonDetails, photonReverse } from './photon';
 
 export interface RouteResult {
   distanceKm: number;
@@ -141,7 +142,7 @@ export class MapsService {
 
   /** Address / city / PIN code suggestions. Google Places (New) when set up, else the built-in city list. */
   async autocomplete(input: PlaceAutocompleteInput): Promise<PlaceSuggestion[]> {
-    if (config.maps.provider !== 'google') return citySuggestions(input.input);
+    if (config.maps.provider !== 'google') return this.freeSuggestions(input);
     try {
       const res = await fetch(`${config.maps.googlePlacesUrl}/places:autocomplete`, {
         method: 'POST',
@@ -175,8 +176,25 @@ export class MapsService {
     }
   }
 
+  /** OpenStreetMap search (villages, areas, PIN codes) when Google is off; the city list if that is off or fails. */
+  private async freeSuggestions(input: PlaceAutocompleteInput): Promise<PlaceSuggestion[]> {
+    if (config.maps.freeGeocoder === 'photon') {
+      try {
+        const out = await photonAutocomplete(input.input, input.near);
+        if (out.length) return out;
+      } catch (e) {
+        this.log.warn(`Free address search failed, using the city list: ${(e as Error).message}`);
+      }
+    }
+    return citySuggestions(input.input);
+  }
+
   /** Coordinates and address parts for a suggestion. */
   async details(id: string, sessionToken: string | undefined, lang: 'en' | 'hi'): Promise<PlaceResult> {
+    if (id.startsWith('osm:')) {
+      if (id.length > 900) throw new BadRequestException({ message: 'Bad place id', code: 'BAD_PLACE' });
+      return photonDetails(id);
+    }
     if (id.length > 320) throw new BadRequestException({ message: 'Bad place id', code: 'BAD_PLACE' });
     if (id.startsWith('city:')) {
       const [name, state] = id.slice(5).split('|');
@@ -224,6 +242,13 @@ export class MapsService {
         if (r) return { ...r, lat: p.lat, lng: p.lng };
       } catch (e) {
         this.log.warn(`Reverse geocoding failed, using the nearest city: ${(e as Error).message}`);
+      }
+    } else if (config.maps.freeGeocoder === 'photon') {
+      try {
+        const r = await photonReverse(p.lat, p.lng);
+        if (r) return r;
+      } catch (e) {
+        this.log.warn(`Free reverse geocoding failed, using the nearest city: ${(e as Error).message}`);
       }
     }
     const n = nearestCity(p);
@@ -346,19 +371,19 @@ export class MapsController {
 
   @Post('places/autocomplete')
   autocomplete(@CurrentUser() u: AuthUser, @Body(new ZodPipe(placeAutocompleteSchema)) body: PlaceAutocompleteInput) {
-    if (this.maps.config.places) this.maps.limit(u.sub);
+    if (this.maps.config.places || config.maps.freeGeocoder === 'photon') this.maps.limit(u.sub);
     return this.maps.autocomplete(body);
   }
 
   @Get('places/:id')
   details(@CurrentUser() u: AuthUser, @Param('id') id: string, @Query(new ZodPipe(placeDetailsQuerySchema)) q: PlaceDetailsQuery) {
-    if (this.maps.config.places) this.maps.limit(u.sub);
+    if (this.maps.config.places || config.maps.freeGeocoder === 'photon') this.maps.limit(u.sub);
     return this.maps.details(id, q.sessionToken, q.lang);
   }
 
   @Get('reverse')
   reverse(@CurrentUser() u: AuthUser, @Query(new ZodPipe(reverseGeocodeQuerySchema)) q: ReverseGeocodeQuery) {
-    if (this.maps.config.places) this.maps.limit(u.sub);
+    if (this.maps.config.places || config.maps.freeGeocoder === 'photon') this.maps.limit(u.sub);
     return this.maps.reverse({ lat: q.lat, lng: q.lng }, q.lang);
   }
 

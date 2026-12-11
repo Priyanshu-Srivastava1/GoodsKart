@@ -149,6 +149,7 @@ export function PlaceSearchField({
           ))}
           {error ? <AppText variant="small" color="danger" style={{ padding: space.sm }}>{error}</AppText> : null}
           {items[0]?.source === 'cities' ? <AppText variant="caption" color="textSubtle" style={{ paddingHorizontal: space.sm, paddingBottom: space.xs }}>{t('cityListOnly')}</AppText> : null}
+          {items[0]?.source === 'osm' ? <AppText variant="caption" color="textSubtle" style={{ paddingHorizontal: space.sm, paddingBottom: space.xs }}>{t('osmAttribution')}</AppText> : null}
         </View>
       ) : null}
     </View>
