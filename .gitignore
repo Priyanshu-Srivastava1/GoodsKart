@@ -13,3 +13,7 @@ apps/api/dist-e2e/
 
 # logs
 *.log
+
+# server secrets (deploy kit)
+deploy/.env
+deploy/api.env

@@ -1,0 +1,67 @@
+# GoodsKart on one server: database, API, admin, and Caddy (website + https).
+#   cd deploy && docker compose -f docker-compose.prod.yml up -d --build
+# Settings: deploy/.env (DOMAIN, POSTGRES_PASSWORD) and deploy/api.env (API secrets, Razorpay keys).
+name: goodskart
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: goodskart
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: goodskart
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U goodskart -d goodskart"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: build, args: { DOMAIN: "${DOMAIN}", GOOGLE_MAPS_BROWSER_KEY: "${GOOGLE_MAPS_BROWSER_KEY:-}" } }
+    image: goodskart-app
+    restart: unless-stopped
+    env_file: api.env
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      DATABASE_URL: postgresql://goodskart:${POSTGRES_PASSWORD}@db:5432/goodskart?schema=public
+      WEBSITE_URL: https://${DOMAIN}
+      CORS_ORIGINS: https://www.${DOMAIN},https://admin.${DOMAIN}
+      PUBLIC_API_URL: https://api.${DOMAIN}/api/v1
+      UPLOAD_DIR: /data/uploads
+    working_dir: /app/apps/api
+    # Applies any new database changes, then starts the API.
+    command: sh -c "npx prisma migrate deploy && node dist/main.js"
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      db: { condition: service_healthy }
+
+  admin:
+    image: goodskart-app
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+    working_dir: /app/apps/admin
+    command: npx next start -p 3001
+    depends_on: [api]
+
+  caddy:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: web, args: { DOMAIN: "${DOMAIN}", GOOGLE_MAPS_BROWSER_KEY: "${GOOGLE_MAPS_BROWSER_KEY:-}" } }
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api, admin]
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

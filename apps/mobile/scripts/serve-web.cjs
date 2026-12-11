@@ -33,6 +33,8 @@ http
       res.writeHead(403).end();
       return;
     }
+    // "/terms" also finds terms.html (the policy pages), like the live server does.
+    if ((!fs.existsSync(file) || fs.statSync(file).isDirectory()) && fs.existsSync(file + '.html')) file += '.html';
     if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(root, 'index.html');
     const ext = path.extname(file).toLowerCase();
     const hashed = rel.startsWith('/_expo/') || rel.startsWith('/assets/');

@@ -3,7 +3,7 @@ $Host.UI.RawUI.WindowTitle = 'GoodsKart - add Google Maps keys'
 function Set-EnvLine($file, $name, $value) {
   $lines = @(); if (Test-Path $file) { $lines = Get-Content $file }
   $found = $false
-  $lines = $lines | ForEach-Object { if ($_ -match "^$name=") { $found = $true; "$name=$value" } else { $_ } }
+  $lines = @($lines | ForEach-Object { if ($_ -match "^$name=") { $found = $true; "$name=$value" } else { $_ } })
   if (-not $found) { $lines += "$name=$value" }
   Set-Content -Path $file -Value $lines -Encoding utf8
 }

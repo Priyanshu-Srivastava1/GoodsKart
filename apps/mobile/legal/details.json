@@ -1,0 +1,15 @@
+{
+  "_help": "Fill these in, then run: npm run legal -w @goodskart/mobile   (it rewrites the pages in apps/mobile/public). Razorpay checks that these match your KYC.",
+  "brand": "GoodsKart",
+  "legalName": "[Your business legal name, as on PAN / GST]",
+  "businessType": "[Proprietorship / Partnership / Pvt Ltd]",
+  "address": "[Full registered address with PIN code]",
+  "city": "[City for courts, e.g. Jaipur]",
+  "state": "[State]",
+  "email": "[support email, e.g. support@goodskart.in]",
+  "phone": "[support phone, e.g. +91 98xxxxxxxx]",
+  "hours": "Monday to Saturday, 10 AM to 7 PM IST",
+  "gstin": "",
+  "website": "https://goodskart.in",
+  "updated": "11 December 2026"
+}

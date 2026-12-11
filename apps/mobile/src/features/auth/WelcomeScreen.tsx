@@ -1,7 +1,7 @@
 import { indianPhoneSchema } from '@goodskart/validation';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText, Banner, Button, Icon, Screen, TextField } from '@/components/ui';
 import { LangChooser, useT } from '@/i18n';
 import { api } from '@/lib/api';
@@ -67,6 +67,7 @@ export function WelcomeScreen() {
       />
       {serverError ? <Banner icon="alert-circle" tint="red" title={serverError} /> : null}
       <AppText variant="caption" color="textSubtle">{t('termsNote')}</AppText>
+      <PolicyLinks />
     </Screen>
   );
 
@@ -86,6 +87,21 @@ export function WelcomeScreen() {
         </View>
       </View>
       <View style={{ flex: 1 }}>{form}</View>
+    </View>
+  );
+}
+
+/** Terms, Privacy, Refunds, Contact: plain pages in apps/mobile/public (Razorpay checks the live site has them). */
+const POLICY_PAGES = [['terms', 'Terms'], ['privacy', 'Privacy'], ['refund', 'Refunds'], ['contact', 'Contact']] as const;
+function PolicyLinks() {
+  const base = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_WEBSITE_URL ?? 'https://goodskart.in');
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
+      {POLICY_PAGES.map(([slug, label]) => (
+        <AppText key={slug} variant="caption" color="primary" accessibilityRole="link" onPress={() => void Linking.openURL(`${base}/${slug}.html`)}>
+          {label}
+        </AppText>
+      ))}
     </View>
   );
 }

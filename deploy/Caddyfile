@@ -1,0 +1,25 @@
+# https certificates are fetched and renewed automatically (Let's Encrypt). DOMAIN comes from deploy/.env.
+{$DOMAIN}, www.{$DOMAIN} {
+	encode gzip
+	root * /srv/www
+	@hashed path /_expo/* /assets/*
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	# /terms finds terms.html; any other unknown path is the website app (index.html).
+	try_files {path} {path}.html /index.html
+	file_server
+}
+
+# API + live tracking (Socket.IO websockets pass straight through). Razorpay webhook:
+#   https://api.{$DOMAIN}/api/v1/payments/webhook
+api.{$DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 20MB
+	}
+	reverse_proxy api:4000
+}
+
+admin.{$DOMAIN} {
+	redir / /admin
+	reverse_proxy admin:3001
+}

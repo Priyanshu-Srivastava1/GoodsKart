@@ -1,0 +1,15 @@
+**/node_modules
+**/.env
+**/.env.local
+**/dist
+**/dist-e2e
+**/.next
+**/.expo
+**/*.log
+**/*.tsbuildinfo
+apps/api/uploads
+apps/api/src/generated
+.git
+.vscode
+deploy/.env
+deploy/api.env
