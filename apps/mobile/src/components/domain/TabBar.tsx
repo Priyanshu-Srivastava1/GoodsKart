@@ -46,8 +46,10 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
               if (!focused && !event.defaultPrevented) navigateToTab(route.key);
             }}
             style={styles.item}>
-            <Icon name={it.icon} size={26} color={focused ? 'primary' : 'textMuted'} />
-            <AppText variant={focused ? 'smallStrong' : 'small'} color={focused ? 'primary' : 'textMuted'} numberOfLines={1}>{label}</AppText>
+            <View style={[styles.pill, focused && styles.pillOn]}>
+              <Icon name={it.icon} size={22} color={focused ? 'primary' : 'textSubtle'} />
+            </View>
+            <AppText variant="caption" color={focused ? 'text' : 'textMuted'} style={focused ? styles.labelOn : undefined} numberOfLines={1}>{label}</AppText>
           </Pressable>
         );
       })}
@@ -57,8 +59,21 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
 }
 
 const styles = StyleSheet.create({
-  bar: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.sm },
+  bar: {
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: '#EDF1F6',
+    paddingTop: space.xs + 2,
+    shadowColor: '#0C1B3D',
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: -4 },
+    elevation: 12,
+  },
+  pill: { width: 56, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  pillOn: { backgroundColor: colors.primarySoft },
+  labelOn: { fontWeight: '700' },
   // Same width as the page on a computer screen, so the tabs sit under the content.
   inner: { flexDirection: 'row', width: '100%', maxWidth: 560, alignSelf: 'center' },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 60 },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 58 },
 });

@@ -19,8 +19,8 @@ export interface ButtonProps extends Omit<PressableProps, 'style' | 'children'> 
 
 const palette: Record<Variant, { bg: string; pressed: string; fg: 'textInverse' | 'text' | 'primary' | 'danger'; border?: string }> = {
   primary: { bg: colors.primary, pressed: colors.primaryPressed, fg: 'textInverse' },
-  secondary: { bg: colors.surface, pressed: colors.canvas, fg: 'text', border: colors.border },
-  ghost: { bg: 'transparent', pressed: colors.primarySoft, fg: 'primary' },
+  secondary: { bg: colors.surface, pressed: colors.canvas, fg: 'text', border: colors.borderStrong },
+  ghost: { bg: colors.primarySoft, pressed: colors.primaryTint, fg: 'primary' },
   dark: { bg: colors.navy, pressed: colors.navyDeep, fg: 'textInverse' },
   danger: { bg: colors.dangerSoft, pressed: '#F9D7D7', fg: 'danger' },
   success: { bg: colors.success, pressed: '#12843C', fg: 'textInverse' },
@@ -28,7 +28,7 @@ const palette: Record<Variant, { bg: string; pressed: string; fg: 'textInverse' 
 };
 
 // Large touch targets: even the small size is 44 pt.
-const heights: Record<Size, number> = { lg: 58, md: 50, sm: 44 };
+const heights: Record<Size, number> = { lg: 56, md: 48, sm: 44 };
 
 export function Button({
   title,
@@ -59,8 +59,9 @@ export function Button({
           borderColor: p.border ?? 'transparent',
           borderWidth: p.border ? 1.5 : 0,
           alignSelf: fullWidth ? 'stretch' : 'flex-start',
-          opacity: isDisabled && !loading ? 0.5 : 1,
+          opacity: isDisabled && !loading ? 0.45 : 1,
         },
+        (variant === 'primary' || variant === 'success') && !isDisabled && !pressed && styles.lift,
         style,
       ]}
       {...rest}>
@@ -80,6 +81,7 @@ export function Button({
 }
 
 const styles = StyleSheet.create({
+  lift: { shadowColor: colors.primary, shadowOpacity: 0.22, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   base: {
     borderRadius: radius.lg,
     borderWidth: 1,

@@ -69,7 +69,7 @@ export function TrackScreen() {
         />}
       top={
         <View style={styles.topRow}>
-          <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('back')}>
+          <Pressable onPress={goBack} hitSlop={10} style={styles.back} accessibilityRole="button" accessibilityLabel={t('back')}>
             <Icon name="arrow-left" />
           </Pressable>
           <View style={{ flex: 1 }}>
@@ -137,9 +137,10 @@ export function TrackScreen() {
 
 const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  bar: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },
-  barFill: { height: 6, backgroundColor: colors.success },
+  bar: { height: 8, borderRadius: 4, backgroundColor: colors.canvas, overflow: 'hidden' },
+  barFill: { height: 8, borderRadius: 4, backgroundColor: colors.primary },
   driver: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   call: { width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.successSoft, alignItems: 'center', justifyContent: 'center' },

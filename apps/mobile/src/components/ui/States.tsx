@@ -18,7 +18,7 @@ export function Skeleton({ height = 16, width = '100%', r = radius.sm }: { heigh
     loop.start();
     return () => loop.stop();
   }, [opacity]);
-  return <Animated.View style={{ height, width, borderRadius: r, backgroundColor: '#E8EDF6', opacity }} />;
+  return <Animated.View style={{ height, width, borderRadius: r, backgroundColor: '#E5EAF1', opacity }} />;
 }
 
 /** Card-shaped placeholders that match the real layout, so content does not jump when it loads. */
@@ -50,7 +50,9 @@ export function EmptyState({
 }) {
   return (
     <View style={styles.empty}>
-      <IconTile name={icon} tint={tint} size={64} />
+      <View style={styles.halo}>
+        <IconTile name={icon} tint={tint} size={60} />
+      </View>
       <AppText variant="h3" align="center">{title}</AppText>
       <AppText variant="small" color="textMuted" align="center" style={{ maxWidth: 280 }}>
         {message}
@@ -92,7 +94,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderStyle: 'dashed',
+    borderColor: '#EDF1F6',
   },
+  halo: { padding: 10, borderRadius: 999, backgroundColor: colors.background, marginBottom: space.xs },
 });

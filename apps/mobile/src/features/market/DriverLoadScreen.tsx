@@ -4,9 +4,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { PhotoStrip } from '@/components/domain';
-import { AppText, Banner, Button, Card, CardSkeleton, ChoiceRow, ErrorState, Screen, SectionHeader, StatusPill, TextField, TopRow } from '@/components/ui';
-import { useT } from '@/i18n';
-import { truckLabel } from '@/i18n/labels';
+import { AppText, Banner, Button, Card, CardSkeleton, ChoiceRow, ErrorState, HeroCard, HeroChip, Screen, SectionHeader, StatusPill, TextField, TopRow } from '@/components/ui';
+import { useI18n } from '@/i18n';
+import { shortDate, truckLabel } from '@/i18n/labels';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { errorMessage, useApi } from '@/lib/use-api';
@@ -16,7 +16,7 @@ import { callPhone, ConfirmButton } from './TripCard';
 
 /** Driver: one load. One big Accept button; Offer my price, Call supplier, Save and Not interested are secondary. */
 export function DriverLoadScreen() {
-  const t = useT();
+  const { t, lang } = useI18n();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const q = useApi(() => api.market.detail(id), [id]);
@@ -103,18 +103,25 @@ export function DriverLoadScreen() {
           </View>
         ) : undefined
       }>
-      <TopRow back right={l ? <Button title={l.saved ? `🔖 ${t('saved')}` : t('saveLoad')} size="sm" variant="secondary" fullWidth={false} loading={busy === 'save'} onPress={() => run('save', async () => { await (l.saved ? api.market.unsave(id) : api.market.save(id)); })} /> : undefined} />
+      <TopRow back right={l ? <Button title={l.saved ? t('saved') : t('saveLoad')} iconLeft="bookmark" size="sm" variant={l.saved ? 'ghost' : 'secondary'} fullWidth={false} loading={busy === 'save'} onPress={() => run('save', async () => { await (l.saved ? api.market.unsave(id) : api.market.save(id)); })} /> : undefined} />
       {q.loading ? (
         <CardSkeleton />
       ) : q.error || !l ? (
         <ErrorState message={q.error ?? t('loadClosed')} onRetry={q.refetch} />
       ) : (
         <>
-          <View style={{ gap: space.xs }}>
-            <AppText variant="h1">{`${l.pickup.city} → ${l.drop.city}`}</AppText>
-            <AppText variant="display" color="primary">{formatINR(l.offer)}</AppText>
-            {l.distanceFromYouKm != null ? <AppText variant="body" color="textMuted">{t('fromYou', { n: l.distanceFromYouKm })}</AppText> : null}
-          </View>
+          <HeroCard>
+            <AppText variant="h2" color="textInverse">{`${l.pickup.city} → ${l.drop.city}`}</AppText>
+            <View>
+              <AppText variant="eyebrow" color="textInverseMuted">{t('price')}</AppText>
+              <AppText variant="display" color="textInverse">{formatINR(l.offer)}</AppText>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+              <HeroChip icon="navigation" label={t('km', { n: l.distanceKm })} />
+              {l.distanceFromYouKm != null ? <HeroChip icon="map-pin" label={t('fromYou', { n: l.distanceFromYouKm })} /> : null}
+              <HeroChip icon="calendar" label={shortDate(lang, l.pickupDate)} />
+            </View>
+          </HeroCard>
           {l.invite?.status === 'PENDING' ? <Banner icon="star" tint="blue" title={t('askedForYourTruck', { name: l.supplier.businessName })} /> : null}
           {bookedByMe ? (
             <Card style={{ gap: space.sm, backgroundColor: colors.successSoft, borderColor: '#BFE8CF' }}>

@@ -12,14 +12,14 @@ const HOME = '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polylin
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const bubble = (text: string, dark = false) =>
-  `<div style="position:absolute;bottom:100%;left:50%;transform:translate(-50%,-6px);white-space:nowrap;background:${dark ? colors.navy : '#fff'};color:${dark ? '#fff' : colors.navy};font:700 12px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:5px 8px;border-radius:8px;box-shadow:0 2px 8px rgba(11,27,63,.25)">${esc(text)}</div>`;
+  `<div style="position:absolute;bottom:100%;left:50%;transform:translate(-50%,-6px);white-space:nowrap;background:${dark ? colors.navy : '#fff'};color:${dark ? '#fff' : colors.navy};font:700 12px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:5px 8px;border-radius:8px;box-shadow:0 2px 8px rgba(12,27,61,.25)">${esc(text)}</div>`;
 
 const circle = (bg: string, inner: string, size: number, selected?: boolean) =>
-  `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${bg};border:3px solid #fff;box-shadow:0 2px 8px rgba(11,27,63,.35)${selected ? `,0 0 0 4px ${bg}55` : ''};display:flex;align-items:center;justify-content:center;box-sizing:border-box">${inner}</div>`;
+  `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${bg};border:3px solid #fff;box-shadow:0 2px 8px rgba(12,27,61,.35)${selected ? `,0 0 0 4px ${bg}55` : ''};display:flex;align-items:center;justify-content:center;box-sizing:border-box">${inner}</div>`;
 
 /** Truck seen from above, nose pointing up (north); rotated with the heading. */
 const TRUCK_TOP = (bg: string) =>
-  `<svg width="30" height="44" viewBox="0 0 30 44" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="13" width="22" height="29" rx="3" fill="${bg}" stroke="#fff" stroke-width="2.5"/><rect x="6" y="2" width="18" height="13" rx="5" fill="#0B1B3F" stroke="#fff" stroke-width="2.5"/><rect x="9" y="5" width="12" height="4" rx="1.5" fill="#9FC0FF"/><line x1="15" y1="18" x2="15" y2="37" stroke="#fff" stroke-opacity=".45" stroke-width="2"/></svg>`;
+  `<svg width="30" height="44" viewBox="0 0 30 44" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="13" width="22" height="29" rx="3" fill="${bg}" stroke="#fff" stroke-width="2.5"/><rect x="6" y="2" width="18" height="13" rx="5" fill="#0C1B3F" stroke="#fff" stroke-width="2.5"/><rect x="9" y="5" width="12" height="4" rx="1.5" fill="#9FC0FF"/><line x1="15" y1="18" x2="15" y2="37" stroke="#fff" stroke-opacity=".45" stroke-width="2"/></svg>`;
 
 export interface MarkerArt {
   html: string;
@@ -44,7 +44,7 @@ export function markerArt(p: MapPoint): MarkerArt {
   });
   switch (p.kind) {
     case 'pickup':
-      return wrap(`<div style="width:22px;height:22px;border-radius:50%;background:${colors.success};border:5px solid #fff;box-shadow:0 2px 8px rgba(11,27,63,.4);box-sizing:border-box"></div>`, 22, 22, 'center', 20);
+      return wrap(`<div style="width:22px;height:22px;border-radius:50%;background:${colors.success};border:5px solid #fff;box-shadow:0 2px 8px rgba(12,27,61,.4);box-sizing:border-box"></div>`, 22, 22, 'center', 20);
     case 'drop':
       return wrap(
         `<svg width="30" height="40" viewBox="0 0 30 40" xmlns="http://www.w3.org/2000/svg"><path d="M15 0C6.7 0 0 6.7 0 15c0 10.5 15 25 15 25s15-14.5 15-25C30 6.7 23.3 0 15 0z" fill="${colors.danger}"/><circle cx="15" cy="15" r="6" fill="#fff"/></svg>`,
@@ -56,8 +56,8 @@ export function markerArt(p: MapPoint): MarkerArt {
     case 'truck': {
       if (p.heading == null) return wrap(circle(colors.primary, svg(TRUCK, 18), 42, p.selected), 42, 42, 'center', 40);
       // Pale halo + top-view truck that turns smoothly with the direction of travel.
-      const halo = `<div style="position:absolute;inset:-6px;border-radius:50%;background:rgba(30,94,255,.16);border:1px solid rgba(30,94,255,.35)"></div>`;
-      const body = `<div data-rot style="position:absolute;left:7px;top:0;width:30px;height:44px;transition:transform .8s ease;filter:drop-shadow(0 2px 3px rgba(11,27,63,.4))">${TRUCK_TOP(colors.primary)}</div>`;
+      const halo = `<div style="position:absolute;inset:-6px;border-radius:50%;background:rgba(37,99,235,.16);border:1px solid rgba(37,99,235,.38)"></div>`;
+      const body = `<div data-rot style="position:absolute;left:7px;top:0;width:30px;height:44px;transition:transform .8s ease;filter:drop-shadow(0 2px 3px rgba(12,27,61,.4))">${TRUCK_TOP(colors.primary)}</div>`;
       return { ...wrap(halo + body, 44, 44, 'center', 40), rotate: p.heading };
     }
     case 'truckApprox':

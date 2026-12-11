@@ -1,13 +1,13 @@
 import type { LoadForDriver } from '@goodskart/shared-types';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { CityField } from '@/components/domain';
-import { AppText, Button, CardSkeleton, EmptyState, ErrorState, PageTitle, Screen, Segmented } from '@/components/ui';
+import { AppText, Button, Card, CardSkeleton, EmptyState, ErrorState, Icon, PageTitle, Screen, Segmented, type IconName } from '@/components/ui';
 import { useT } from '@/i18n';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/use-api';
-import { space } from '@/theme';
+import { colors, radius, space } from '@/theme';
 import { usePaged } from '../market/usePaged';
 import { SimpleLoadCard } from '../market/SimpleCards';
 
@@ -47,27 +47,26 @@ export function FindLoadsScreen() {
     <Screen refreshing={list.refreshing} onRefresh={() => { void list.refetch(); void side.refetch(); }}>
       <PageTitle title={t('tabFindLoads')} />
       {mode === 'all' ? (
-        <View style={{ gap: space.md }}>
+        <Card style={{ gap: space.md }}>
           <CityField label={t('from')} city={from.city} state={from.state} placeholder={t('anyCity')} onChange={setFrom} />
           <CityField label={t('to')} city={to.city} state={to.state} placeholder={t('anyCity')} onChange={setTo} />
-          {from.city || to.city ? <Button title={t('clear')} size="sm" variant="ghost" onPress={() => { setFrom({ city: '', state: '' }); setTo({ city: '', state: '' }); }} /> : null}
-        </View>
+          {from.city || to.city ? <Button title={t('clear')} size="sm" variant="ghost" iconLeft="x" onPress={() => { setFrom({ city: '', state: '' }); setTo({ city: '', state: '' }); }} /> : null}
+        </Card>
       ) : null}
       <Segmented<Mode>
         value={mode === 'saved' || mode === 'offers' ? mode : mode}
         onChange={setMode}
         options={[{ value: 'return', label: t('returnLoads') }, { value: 'all', label: t('allLoads') }]}
       />
-      <View style={{ flexDirection: 'row', gap: space.lg }}>
-        <Pressable onPress={() => setMode(mode === 'saved' ? 'return' : 'saved')} hitSlop={10} accessibilityRole="button">
-          <AppText variant="bodyStrong" color={mode === 'saved' ? 'primary' : 'textMuted'}>{`🔖 ${t('savedLoads')}`}</AppText>
-        </Pressable>
-        <Pressable onPress={() => setMode(mode === 'offers' ? 'return' : 'offers')} hitSlop={10} accessibilityRole="button">
-          <AppText variant="bodyStrong" color={mode === 'offers' ? 'primary' : 'textMuted'}>{`✉ ${t('myOffers')}`}</AppText>
-        </Pressable>
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        <ToggleChip icon="bookmark" label={t('savedLoads')} on={mode === 'saved'} onPress={() => setMode(mode === 'saved' ? 'return' : 'saved')} />
+        <ToggleChip icon="send" label={t('myOffers')} on={mode === 'offers'} onPress={() => setMode(mode === 'offers' ? 'return' : 'offers')} />
       </View>
       {mode === 'return' ? (
-        <AppText variant="small" color="textMuted">{trip ? t('returnLoadsSub', { city: trip.drop.city }) : avail.data?.currentCity ? t('returnLoadsNoTrip') : t('setLocation')}</AppText>
+        <View style={styles.hint}>
+          <Icon name="corner-up-left" size={16} color="primary" />
+          <AppText variant="small" color="text" style={{ flex: 1 }}>{trip ? t('returnLoadsSub', { city: trip.drop.city }) : avail.data?.currentCity ? t('returnLoadsNoTrip') : t('setLocation')}</AppText>
+        </View>
       ) : null}
       {loading ? (
         <CardSkeleton />
@@ -87,3 +86,19 @@ export function FindLoadsScreen() {
     </Screen>
   );
 }
+
+/** Pill that switches a list on and off (Saved, My offers). */
+function ToggleChip({ icon, label, on, onPress }: { icon: IconName; label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.chip, on && styles.chipOn]}>
+      <Icon name={icon} size={15} color={on ? 'textInverse' : 'primary'} />
+      <AppText variant="smallStrong" color={on ? 'textInverse' : 'text'}>{label}</AppText>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  chipOn: { backgroundColor: colors.navy, borderColor: colors.navy },
+  hint: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.primarySoft },
+});

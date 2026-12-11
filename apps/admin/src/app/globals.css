@@ -4,21 +4,21 @@
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --color-primary: #1e5eff;
-  --color-primary-hover: #1648cc;
-  --color-primary-soft: #eaf0ff;
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-soft: #ebf1fe;
 
-  --color-navy: #0b1b3f;
-  --color-navy-deep: #081430;
-  --color-navy-soft: #14264f;
+  --color-navy: #0c1b3d;
+  --color-navy-deep: #071230;
+  --color-navy-soft: #1b2b52;
 
-  --color-ink: #0b1b3f;
-  --color-muted: #5b6b8c;
-  --color-subtle: #8b97b0;
-  --color-canvas: #f5f7fb;
+  --color-ink: #0c1b3d;
+  --color-muted: #64748b;
+  --color-subtle: #94a3b8;
+  --color-canvas: #f8fafc;
   --color-surface: #ffffff;
-  --color-line: #e5e9f2;
-  --color-line-strong: #cdd5e4;
+  --color-line: #e2e8f0;
+  --color-line-strong: #cbd5e1;
 
   --color-success: #16a34a;
   --color-success-soft: #e7f7ee;

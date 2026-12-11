@@ -10,7 +10,7 @@ export function IconTile({ name, tint = 'blue', size = 44 }: { name: IconName; t
       style={{
         width: size,
         height: size,
-        borderRadius: size >= 44 ? radius.md : radius.sm,
+        borderRadius: Math.round(size * 0.32),
         backgroundColor: t.bg,
         alignItems: 'center',
         justifyContent: 'center',

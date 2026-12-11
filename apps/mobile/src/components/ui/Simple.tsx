@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { colors, radius, space, type Tint, tints } from '@/theme';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { colors, radius, shadow, space, type Tint, tints } from '@/theme';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
 
@@ -26,7 +26,7 @@ export function Segmented<T extends string>({ value, onChange, options }: { valu
         const on = o.value === value;
         return (
           <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={o.label} style={[styles.segBtn, on && styles.segBtnOn]}>
-            <AppText variant="bodyStrong" color={on ? 'primary' : 'textMuted'} numberOfLines={1}>{o.label}</AppText>
+            <AppText variant="bodyStrong" color={on ? 'text' : 'textMuted'} numberOfLines={1}>{o.label}</AppText>
           </Pressable>
         );
       })}
@@ -39,7 +39,7 @@ export function StatusPill({ label, tint = 'blue' }: { label: string; tint?: Tin
   const c = tints[tint];
   return (
     <View style={[styles.pill, { backgroundColor: tint === 'navy' ? colors.canvas : c.bg }]}>
-      <AppText variant="caption" style={{ color: tint === 'navy' ? colors.textMuted : c.fg }}>{label}</AppText>
+      <AppText variant="caption" style={{ color: tint === 'navy' ? colors.textMuted : c.fg, fontWeight: '600' }}>{label}</AppText>
     </View>
   );
 }
@@ -48,10 +48,37 @@ export function StatusPill({ label, tint = 'blue' }: { label: string; tint?: Tin
 export function BigTile({ icon, label, onPress, tone = 'primary' }: { icon: IconName; label: string; onPress: () => void; tone?: 'primary' | 'soft' }) {
   const primary = tone === 'primary';
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.tile, primary ? styles.tileP : styles.tileS, pressed && { opacity: 0.85 }]}>
-      <Icon name={icon} size={30} color={primary ? 'textInverse' : 'primary'} />
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.tile, primary ? styles.tileP : styles.tileS, pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] }]}>
+      <View style={styles.tileTop}>
+        <View style={[styles.tileIcon, { backgroundColor: primary ? 'rgba(255,255,255,0.14)' : colors.primarySoft }]}>
+          <Icon name={icon} size={24} color={primary ? 'textInverse' : 'primary'} />
+        </View>
+        <View style={[styles.tileArrow, { backgroundColor: primary ? colors.primary : colors.background }]}>
+          <Icon name="arrow-up-right" size={16} color={primary ? 'textInverse' : 'text'} />
+        </View>
+      </View>
       <AppText variant="h3" color={primary ? 'textInverse' : 'text'}>{label}</AppText>
     </Pressable>
+  );
+}
+
+/** Deep-navy hero panel with a soft blue glow: the top of detail pages (price, route, identity). */
+export function HeroCard({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  return (
+    <View style={[styles.hero, style]}>
+      <View style={styles.heroGlow} pointerEvents="none" />
+      {children}
+    </View>
+  );
+}
+
+/** Small translucent chip for use on a HeroCard. */
+export function HeroChip({ icon, label }: { icon: IconName; label: string }) {
+  return (
+    <View style={styles.heroChip}>
+      <Icon name={icon} size={13} color="accent" />
+      <AppText variant="caption" color="textInverse" numberOfLines={1}>{label}</AppText>
+    </View>
   );
 }
 
@@ -103,16 +130,22 @@ export function RouteStack({ from, to, fromSub, toSub }: { from: string; to: str
 }
 
 const styles = StyleSheet.create({
+  hero: { backgroundColor: colors.navy, borderRadius: radius.xl, padding: space.xl, gap: space.md, overflow: 'hidden', ...shadow.float },
+  heroGlow: { position: 'absolute', width: 240, height: 240, borderRadius: 120, backgroundColor: colors.primary, opacity: 0.3, right: -100, top: -120 },
+  heroChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', maxWidth: '100%' },
   steps: { flexDirection: 'row', gap: 6 },
   seg: { flex: 1, height: 5, borderRadius: 3, backgroundColor: colors.border },
   segOn: { backgroundColor: colors.primary },
   track: { flexDirection: 'row', backgroundColor: colors.canvas, borderRadius: radius.lg, padding: 4, gap: 4 },
-  segBtn: { flex: 1, minHeight: 46, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm },
-  segBtnOn: { backgroundColor: colors.surface, shadowColor: '#0B1B3F', shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  segBtn: { flex: 1, minHeight: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm },
+  segBtnOn: { backgroundColor: colors.surface, shadowColor: '#0C1B3D', shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, alignSelf: 'flex-start' },
-  tile: { flex: 1, minHeight: 120, borderRadius: radius.xl, padding: space.lg, justifyContent: 'space-between' },
-  tileP: { backgroundColor: colors.primary },
-  tileS: { backgroundColor: colors.primarySoft },
+  tile: { flex: 1, minHeight: 132, borderRadius: radius.xl, padding: space.lg, justifyContent: 'space-between', gap: space.md },
+  tileP: { backgroundColor: colors.navy, ...shadow.float },
+  tileS: { backgroundColor: colors.surface, borderWidth: 1, borderColor: '#EDF1F6', ...shadow.card },
+  tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  tileIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  tileArrow: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   choice: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingHorizontal: space.lg, paddingVertical: space.md, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface },
   choiceOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
@@ -120,6 +153,6 @@ const styles = StyleSheet.create({
   radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.primary },
   kv: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.md, minHeight: 32 },
   stop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
-  dot: { width: 12, height: 12, borderRadius: 6, marginTop: 6 },
-  line: { width: 2, height: 14, backgroundColor: colors.border, marginLeft: 5 },
+  dot: { width: 14, height: 14, borderRadius: 7, marginTop: 5, borderWidth: 3, borderColor: '#fff', shadowColor: '#0C1B3D', shadowOpacity: 0.3, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
+  line: { width: 2, height: 14, borderRadius: 1, backgroundColor: colors.borderStrong, marginLeft: 6 },
 });

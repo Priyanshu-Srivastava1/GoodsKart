@@ -47,11 +47,28 @@ export function WelcomeScreen() {
       }>
       {/* Language first, in both scripts, so a Hindi reader can switch before reading anything else. */}
       <LangChooser />
-      {wide ? null : <View style={styles.logo}><Icon name="truck" size={30} color="textInverse" /></View>}
-      <View style={{ gap: space.xs }}>
-        <AppText variant="h1">{t('welcomeTitle')}</AppText>
-        <AppText variant="body" color="textMuted">{t('welcomeSub')}</AppText>
-      </View>
+      {wide ? (
+        <View style={{ gap: space.xs }}>
+          <AppText variant="h1">{t('welcomeTitle')}</AppText>
+          <AppText variant="body" color="textMuted">{t('welcomeSub')}</AppText>
+        </View>
+      ) : (
+        <View style={styles.hero}>
+          <View style={styles.heroGlow} />
+          <View style={styles.heroRoad}>
+            {Array.from({ length: 7 }).map((_, i) => <View key={i} style={styles.heroDash} />)}
+          </View>
+          <View style={styles.logo}><Icon name="truck" size={28} color="textInverse" /></View>
+          <View style={{ gap: space.xs }}>
+            <AppText variant="h1" color="textInverse">{t('welcomeTitle')}</AppText>
+            <AppText variant="body" color="textInverseMuted">{t('welcomeSub')}</AppText>
+          </View>
+          <View style={styles.heroChips}>
+            <HeroChip icon="truck" label={t('iDrive')} />
+            <HeroChip icon="package" label={t('iSend')} />
+          </View>
+        </View>
+      )}
       <TextField
         label={t('mobileNumber')}
         prefix="+91"
@@ -106,6 +123,15 @@ function PolicyLinks() {
   );
 }
 
+function HeroChip({ icon, label }: { icon: 'truck' | 'package'; label: string }) {
+  return (
+    <View style={styles.heroChip}>
+      <Icon name={icon} size={14} color="accent" />
+      <AppText variant="caption" color="textInverse" numberOfLines={1}>{label}</AppText>
+    </View>
+  );
+}
+
 function SidePoint({ icon, title, text }: { icon: 'truck' | 'package' | 'smartphone'; title: string; text: string }) {
   return (
     <View style={{ flexDirection: 'row', gap: space.md, alignItems: 'flex-start' }}>
@@ -122,7 +148,13 @@ const styles = StyleSheet.create({
   split: { flex: 1, flexDirection: 'row', backgroundColor: colors.background },
   side: { width: '44%', maxWidth: 620, backgroundColor: colors.navy, padding: 56, gap: 40, justifyContent: 'center' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: space.sm, position: 'absolute', top: 40, left: 56 },
-  logoSm: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  logoSm: { width: 40, height: 40, borderRadius: 13, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   pointIcon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
-  logo: { width: 60, height: 60, borderRadius: radius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: space.sm },
+  logo: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  hero: { backgroundColor: colors.navy, borderRadius: radius.xxl, padding: space.xl, gap: space.lg, overflow: 'hidden' },
+  heroGlow: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: colors.primary, opacity: 0.35, top: -120, right: -90 },
+  heroRoad: { position: 'absolute', right: 22, top: 24, flexDirection: 'row', gap: 6, transform: [{ rotate: '-30deg' }], opacity: 0.25 },
+  heroDash: { width: 14, height: 3, borderRadius: 2, backgroundColor: colors.accent },
+  heroChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  heroChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
 });

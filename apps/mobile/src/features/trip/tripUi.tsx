@@ -1,6 +1,6 @@
 import type { TrackInfo, TripStage } from '@goodskart/shared-types';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
-import { AppText, Card, Icon } from '@/components/ui';
+import { AppText, HeroCard, HeroChip, Icon } from '@/components/ui';
 import type { MapPoint } from '@/components/map';
 import { useT, type T } from '@/i18n';
 import { etaText, timeAgo } from '@/i18n/labels';
@@ -69,12 +69,14 @@ export function EtaCard({ tr, forDriver }: { tr: TrackInfo; forDriver?: boolean 
   if (tr.etaMinutes == null || tr.distanceLeftKm == null) return null;
   const toPickup = tr.phase === 'TO_PICKUP';
   return (
-    <Card style={{ gap: 4 }}>
-      <AppText variant="small" color="textMuted">{toPickup ? (forDriver ? t('pickupIn') : t('reachesPickupIn')) : forDriver ? t('dropIn') : t('reachesIn')}</AppText>
-      <AppText variant="display">{etaText(t, tr.etaMinutes)}</AppText>
-      <AppText variant="body" color="textMuted">{t('kmToGo', { n: tr.distanceLeftKm, place: toPickup ? tr.pickup.city : tr.drop.city })}</AppText>
-      <AppText variant="caption" color="textSubtle">{tr.etaSource === 'google' ? t('etaGoogle') : t('etaEstimateShort')}</AppText>
-    </Card>
+    <HeroCard style={{ gap: 4 }}>
+      <AppText variant="eyebrow" color="textInverseMuted">{toPickup ? (forDriver ? t('pickupIn') : t('reachesPickupIn')) : forDriver ? t('dropIn') : t('reachesIn')}</AppText>
+      <AppText variant="display" color="textInverse">{etaText(t, tr.etaMinutes)}</AppText>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs }}>
+        <HeroChip icon="navigation" label={t('kmToGo', { n: tr.distanceLeftKm, place: toPickup ? tr.pickup.city : tr.drop.city })} />
+      </View>
+      <AppText variant="caption" color="textInverseMuted" style={{ marginTop: space.xs }}>{tr.etaSource === 'google' ? t('etaGoogle') : t('etaEstimateShort')}</AppText>
+    </HeroCard>
   );
 }
 
@@ -96,9 +98,9 @@ const styles = StyleSheet.create({
   steps: { flexDirection: 'row' },
   step: { flex: 1, gap: 4 },
   dotRow: { flexDirection: 'row', alignItems: 'center' },
-  bar: { flex: 1, height: 3, backgroundColor: colors.border },
+  bar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.border },
   barOn: { backgroundColor: colors.success },
   barGap: { flex: 1 },
-  dot: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  dotOn: { backgroundColor: colors.success },
+  dot: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.canvas, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  dotOn: { backgroundColor: colors.success, borderColor: colors.success },
 });

@@ -83,15 +83,15 @@ export function MapShell({
   );
 }
 
-const shadow = { shadowColor: '#0B1B3F', shadowOpacity: 0.16, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 8 };
+const shadow = { shadowColor: '#0C1B3D', shadowOpacity: 0.14, shadowRadius: 24, shadowOffset: { width: 0, height: 6 }, elevation: 10 };
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.primarySoft, overflow: 'hidden' },
-  top: { position: 'absolute', left: 12, right: 12, zIndex: 10, backgroundColor: '#fff', borderRadius: radius.xl, padding: space.md, gap: space.sm, ...shadow },
+  root: { flex: 1, backgroundColor: '#E9EEF5', overflow: 'hidden' },
+  top: { position: 'absolute', left: 12, right: 12, zIndex: 10, backgroundColor: '#fff', borderRadius: radius.xxl - 4, padding: space.sm + 2, gap: space.sm, ...shadow },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#fff', borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, zIndex: 9, ...shadow },
   handleHit: { alignItems: 'center', paddingTop: 10, paddingBottom: 6 },
-  handle: { width: 44, height: 5, borderRadius: 3, backgroundColor: colors.borderStrong },
+  handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: colors.borderStrong },
   body: { paddingHorizontal: space.xl, paddingBottom: space.md, gap: space.md },
-  footer: { paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: space.md, gap: space.sm, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: '#fff' },
+  footer: { paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.md, gap: space.sm, borderTopWidth: 1, borderTopColor: '#EDF1F6', backgroundColor: '#fff' },
   side: { position: 'absolute', left: 16, bottom: 16, width: PANEL_W, backgroundColor: '#fff', borderRadius: radius.xxl, zIndex: 10, overflow: 'hidden', ...shadow },
-  sideTop: { padding: space.lg, paddingBottom: space.sm, borderBottomWidth: 1, borderBottomColor: colors.border, gap: space.sm },
+  sideTop: { padding: space.lg, paddingBottom: space.md, borderBottomWidth: 1, borderBottomColor: '#EDF1F6', gap: space.sm },
 });

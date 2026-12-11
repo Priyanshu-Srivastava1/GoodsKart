@@ -2,16 +2,19 @@ import { formatINR, type Load, type LoadQuote } from '@goodskart/shared-types';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { TruckPhoto } from '@/components/domain';
-import { AppText, Card, Divider, RouteStack, StatusPill } from '@/components/ui';
+import { AppText, Card, Divider, Icon, RouteStack, StatusPill, type IconName } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { categoryText, shortDate, tonnes, truckLabel } from '@/i18n/labels';
-import { space } from '@/theme';
+import { colors, space } from '@/theme';
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, icon }: { label: string; value: string; icon: IconName }) {
   return (
     <View style={styles.row}>
-      <AppText variant="small" color="textMuted" style={{ width: 120 }}>{label}</AppText>
-      <AppText variant="bodyStrong" style={{ flex: 1 }}>{value}</AppText>
+      <View style={styles.icon}><Icon name={icon} size={16} color="textMuted" /></View>
+      <View style={{ flex: 1, gap: 1 }}>
+        <AppText variant="caption" color="textMuted">{label}</AppText>
+        <AppText variant="bodyStrong">{value}</AppText>
+      </View>
     </View>
   );
 }
@@ -30,16 +33,16 @@ export function LoadDetails({ load }: { load: Load }) {
           toSub={`${l.drop.address}${l.drop.pincode ? `, ${l.drop.pincode}` : ''}`}
         />
         <Divider />
-        <Row label={t('pickupDate')} value={shortDate(lang, l.pickupDate)} />
-        <Row label={t('distance')} value={t('km', { n: l.distanceKm })} />
+        <Row icon="calendar" label={t('pickupDate')} value={shortDate(lang, l.pickupDate)} />
+        <Row icon="navigation" label={t('distance')} value={t('km', { n: l.distanceKm })} />
       </Card>
       <Card style={{ gap: space.md }}>
-        <Row label={t('goods')} value={`${categoryText(t, l.goodsCategory)}${l.goodsDescription ? ` · ${l.goodsDescription}` : ''}`} />
-        <Row label={t('weight')} value={tonnes(t, l.weightTonnes)} />
-        {l.dimensions ? <Row label={t('size')} value={`${l.dimensions.lengthFt} × ${l.dimensions.widthFt} × ${l.dimensions.heightFt} ft`} /> : null}
-        <Row label={t('truckNeeded')} value={`${truckLabel(t, l.truckType)} · ${tonnes(t, l.minCapacityTonnes)}+`} />
-        {l.loadingInstructions ? <Row label={t('loadingNote')} value={l.loadingInstructions} /> : null}
-        {l.unloadingInstructions ? <Row label={t('unloadingNote')} value={l.unloadingInstructions} /> : null}
+        <Row icon="package" label={t('goods')} value={`${categoryText(t, l.goodsCategory)}${l.goodsDescription ? ` · ${l.goodsDescription}` : ''}`} />
+        <Row icon="box" label={t('weight')} value={tonnes(t, l.weightTonnes)} />
+        {l.dimensions ? <Row icon="maximize" label={t('size')} value={`${l.dimensions.lengthFt} × ${l.dimensions.widthFt} × ${l.dimensions.heightFt} ft`} /> : null}
+        <Row icon="truck" label={t('truckNeeded')} value={`${truckLabel(t, l.truckType)} · ${tonnes(t, l.minCapacityTonnes)}+`} />
+        {l.loadingInstructions ? <Row icon="arrow-up-circle" label={t('loadingNote')} value={l.loadingInstructions} /> : null}
+        {l.unloadingInstructions ? <Row icon="arrow-down-circle" label={t('unloadingNote')} value={l.unloadingInstructions} /> : null}
       </Card>
     </>
   );
@@ -70,5 +73,6 @@ export function QuoteRow({ quote, right }: { quote: LoadQuote; right?: ReactNode
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
+  row: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
+  icon: { width: 34, height: 34, borderRadius: 11, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
 });

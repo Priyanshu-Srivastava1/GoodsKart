@@ -1,7 +1,7 @@
 import { formatIndianPhone, type DocumentRecord, type DocumentType, type KycStatus } from '@goodskart/shared-types';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { AppText, Avatar, Button, Card, CardSkeleton, ErrorState, Icon, ListRow, PageTitle, Screen, SectionHeader, StatusPill } from '@/components/ui';
+import { AppText, Avatar, Button, Card, CardSkeleton, ErrorState, Icon, IconTile, ListRow, PageTitle, Screen, SectionHeader, StatusPill } from '@/components/ui';
 import { LangToggle, useI18n } from '@/i18n';
 import { kycText } from '@/i18n/labels';
 import { api } from '@/lib/api';
@@ -52,12 +52,21 @@ export function ProfileScreen() {
   return (
     <Screen refreshing={docs.refreshing} onRefresh={() => { void docs.refetch(); void extra.refetch(); }}>
       <PageTitle title={t('tabProfile')} />
-      <Card style={styles.identity}>
-        <Avatar name={user.name} size={64} tone="blue" />
-        <View style={{ flex: 1, gap: 4 }}>
-          <AppText variant="h2" numberOfLines={1}>{user.name ?? '—'}</AppText>
-          <AppText variant="body" color="textMuted">{user.phone ? formatIndianPhone(user.phone) : user.email}</AppText>
-          <StatusPill label={kycText(t, user.kycStatus)} tint={kycTint[user.kycStatus]} />
+      <Card tone="dark" style={styles.identity}>
+        <View style={styles.glow} />
+        <View style={styles.avatarRing}>
+          <Avatar name={user.name} size={64} tone="blue" />
+          {user.kycStatus === 'VERIFIED' ? (
+            <View style={styles.tick}><Icon name="check" size={12} color="textInverse" /></View>
+          ) : null}
+        </View>
+        <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
+          <AppText variant="h2" color="textInverse" numberOfLines={1}>{user.name ?? '—'}</AppText>
+          <AppText variant="small" color="textInverseMuted">{user.phone ? formatIndianPhone(user.phone) : user.email}</AppText>
+          <View style={styles.pills}>
+            <StatusPill label={isDriver ? t('driver') : t('supplier')} tint="navy" />
+            <StatusPill label={kycText(t, user.kycStatus)} tint={kycTint[user.kycStatus]} />
+          </View>
         </View>
       </Card>
 
@@ -66,9 +75,10 @@ export function ProfileScreen() {
       ) : docs.error ? (
         <ErrorState message={docs.error} onRetry={docs.refetch} />
       ) : (
-        <Card style={{ gap: space.sm }} onPress={() => router.push('/account/documents')}>
+        <Card style={{ gap: space.md }} onPress={() => router.push('/account/documents')}>
           <View style={styles.between}>
-            <AppText variant="h3">{t('profilePercent', { n: percent })}</AppText>
+            <IconTile name={percent === 100 ? 'shield' : 'clipboard'} tint={percent === 100 ? 'green' : 'blue'} size={38} />
+            <AppText variant="h3" style={{ flex: 1 }}>{t('profilePercent', { n: percent })}</AppText>
             <Icon name="chevron-right" color="textMuted" />
           </View>
           <View style={styles.bar}><View style={[styles.barFill, { width: `${percent}%` }]} /></View>
@@ -114,7 +124,7 @@ export function ProfileScreen() {
 
       <Button
         title={t('logout')}
-        variant="secondary"
+        variant="danger"
         iconLeft="log-out"
         onPress={async () => {
           await signOut();
@@ -127,8 +137,12 @@ export function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  identity: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  bar: { height: 10, borderRadius: radius.pill, backgroundColor: colors.canvas, overflow: 'hidden' },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.xl, overflow: 'hidden' },
+  glow: { position: 'absolute', width: 220, height: 220, borderRadius: 110, backgroundColor: colors.primary, opacity: 0.28, right: -90, top: -110 },
+  avatarRing: { padding: 3, borderRadius: 40, borderWidth: 2, borderColor: 'rgba(255,255,255,0.18)' },
+  tick: { position: 'absolute', right: -2, bottom: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.success, borderWidth: 2, borderColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
+  pills: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 2 },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+  bar: { height: 8, borderRadius: radius.pill, backgroundColor: colors.canvas, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: radius.pill, backgroundColor: colors.success },
 });

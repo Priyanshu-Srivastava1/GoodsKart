@@ -17,9 +17,9 @@ export function OtpInput({ value, onChange, length = 6, error }: { value: string
               styles.box,
               active && styles.active,
               error && { borderColor: colors.danger },
-              !!value[i] && { backgroundColor: colors.primarySoft, borderColor: colors.primarySoft },
+              !!value[i] && { backgroundColor: colors.surface, borderColor: colors.navy },
             ]}>
-            <AppText variant="h2">{value[i] ?? ''}</AppText>
+            <AppText variant="h1">{value[i] ?? ''}</AppText>
           </View>
         );
       })}
@@ -45,13 +45,13 @@ const styles = StyleSheet.create({
     flex: 1,
     aspectRatio: 0.9,
     maxWidth: 56,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  active: { borderColor: colors.primary },
+  active: { borderColor: colors.primary, borderWidth: 2, shadowColor: colors.primary, shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
   hidden: { position: 'absolute', opacity: 0, width: 1, height: 1, fontFamily: fonts.regular },
 });

@@ -35,10 +35,13 @@ export function PageTitle({ eyebrow, title, subtitle, right }: { eyebrow?: strin
 export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return (
     <View style={styles.section}>
-      <AppText variant="h3">{title}</AppText>
+      <AppText variant="h3" style={{ flex: 1 }}>{title}</AppText>
       {action ? (
         <Pressable onPress={onAction} hitSlop={8}>
-          <AppText variant="smallStrong" color="primary">{action}</AppText>
+          <View style={styles.action}>
+            <AppText variant="smallStrong" color="primary">{action}</AppText>
+            <Icon name="chevron-right" size={16} color="primary" />
+          </View>
         </Pressable>
       ) : null}
     </View>
@@ -49,7 +52,7 @@ const styles = StyleSheet.create({
   back: {
     width: 44,
     height: 44,
-    borderRadius: radius.md,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -57,7 +60,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md },
-  section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.sm },
+  section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm, marginTop: space.sm },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 2 },
 });
 
 /** Top row: optional back button on the left, optional content (e.g. the language switch) on the right. */

@@ -72,15 +72,15 @@ export function LangToggle() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', borderWidth: 1, borderColor: '#E5E9F2', borderRadius: 999, padding: 3, backgroundColor: '#FFFFFF' },
+  wrap: { flexDirection: 'row', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 999, padding: 3, backgroundColor: '#FFFFFF' },
   opt: { minWidth: 40, height: 34, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
-  on: { backgroundColor: '#0B1B3F' },
-  txt: { fontSize: 15, fontWeight: '700', color: '#0B1B3F' },
+  on: { backgroundColor: '#0C1B3D' },
+  txt: { fontSize: 15, fontWeight: '700', color: '#0C1B3D' },
   txtOn: { color: '#FFFFFF' },
   big: { flexDirection: 'row', gap: 10 },
-  bigOpt: { flex: 1, height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: '#E5E9F2', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
-  bigOn: { backgroundColor: '#0B1B3F', borderColor: '#0B1B3F' },
-  bigTxt: { fontSize: 18, fontWeight: '700', color: '#0B1B3F' },
+  bigOpt: { flex: 1, height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  bigOn: { backgroundColor: '#0C1B3D', borderColor: '#0C1B3D' },
+  bigTxt: { fontSize: 18, fontWeight: '700', color: '#0C1B3D' },
 });
 
 export type { StringKey };

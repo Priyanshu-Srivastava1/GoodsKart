@@ -62,9 +62,12 @@ export function SupplierLoadScreen() {
           {posted && l.status === 'OPEN' ? <Banner icon="check-circle" tint="green" title={t('posted', { city: l.pickup.city })} /> : null}
           {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
 
-          <Card style={styles.priceCard}>
-            <AppText variant="small" color="textMuted">{`${tonnes(t, l.weightTonnes)} · ${truckLabel(t, l.truckType)}`}</AppText>
-            <AppText variant="h2">{formatINR(l.offer)}</AppText>
+          <Card tone="dark" style={styles.priceCard}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="eyebrow" color="textInverseMuted">{t('price')}</AppText>
+              <AppText variant="small" color="textInverseMuted">{`${tonnes(t, l.weightTonnes)} · ${truckLabel(t, l.truckType)}`}</AppText>
+            </View>
+            <AppText variant="h1" color="textInverse">{formatINR(l.offer)}</AppText>
           </Card>
 
           {l.booking ? (

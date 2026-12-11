@@ -18,7 +18,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
   ref,
 ) {
   const [focused, setFocused] = useState(false);
-  const borderColor = error ? colors.danger : focused ? colors.primary : colors.border;
+  const borderColor = error ? colors.danger : focused ? colors.primary : colors.borderStrong;
   return (
     <View style={styles.wrap}>
       <AppText variant="smallStrong">
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     gap: space.sm,
   },
-  focused: { backgroundColor: '#FBFCFF' },
+  focused: { backgroundColor: colors.surface, shadowColor: colors.primary, shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 0 },
   prefix: { paddingRight: space.sm, borderRightWidth: 1, borderRightColor: colors.border, marginRight: space.xs },
   input: { flex: 1, fontFamily: fonts.medium, fontSize: 16, color: colors.text, paddingVertical: 14, outlineStyle: 'none' } as never,
 });

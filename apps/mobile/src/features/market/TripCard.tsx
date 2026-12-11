@@ -2,7 +2,7 @@ import type { Booking } from '@goodskart/shared-types';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
-import { AppText, Banner, Button, StatusPill } from '@/components/ui';
+import { AppText, Avatar, Banner, Button, StatusPill } from '@/components/ui';
 import { useT } from '@/i18n';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/use-api';
@@ -70,17 +70,25 @@ export function TripCard({ booking, role, onChanged }: { booking: Booking; role:
       <BookingSummary booking={b} onPress={live ? open : undefined}>
         {live ? (
           <>
-            {otherName ? <AppText variant="small" color="textMuted">{`${role === 'DRIVER' ? t('supplier') : t('driver')}: ${otherName}${b.vehicleNumber ? ` · ${b.vehicleNumber}` : ''}`}</AppText> : null}
+            {otherName ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: '#EDF1F6' }}>
+                <Avatar name={otherName} size={34} tone="blue" />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <AppText variant="caption" color="textMuted">{role === 'DRIVER' ? t('supplier') : t('driver')}</AppText>
+                  <AppText variant="smallStrong" numberOfLines={1}>{`${otherName}${b.vehicleNumber ? ` · ${b.vehicleNumber}` : ''}`}</AppText>
+                </View>
+              </View>
+            ) : null}
             {started ? <StatusPill label={t(`stage_${b.tripStage}`)} tint={stageTint[b.tripStage]} /> : null}
             {role === 'SUPPLIER' && b.paymentStatus ? <AppText variant="small" color="textMuted">{`${t('payment')}: ${t(`ps_${b.paymentStatus}`)}`}</AppText> : null}
             <View style={{ flexDirection: 'row', gap: space.sm }}>
               {otherPhone ? <View style={{ flex: 1 }}><Button title={t('call')} variant="outline" size="md" iconLeft="phone" onPress={() => callPhone(otherPhone)} /></View> : null}
               {role === 'SUPPLIER' ? <View style={{ flex: 1 }}><Button title={t('track')} size="md" iconLeft="navigation" onPress={open} /></View> : null}
+              {role === 'DRIVER' ? <View style={{ flex: 2 }}><Button title={started ? t('openTrip') : t('startTripBtn')} size="md" iconLeft={started ? 'navigation' : 'play'} onPress={open} /></View> : null}
             </View>
           </>
         ) : null}
       </BookingSummary>
-      {role === 'DRIVER' && live ? <Button title={started ? t('openTrip') : t('startTripBtn')} iconLeft={started ? 'navigation' : 'play'} onPress={open} /> : null}
       {b.status === 'ACCEPTED' && !started && role === 'SUPPLIER' ? <ConfirmButton title={t('cancel')} variant="ghost" iconLeft="x" loading={busy} onConfirm={cancel} /> : null}
       {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
     </View>

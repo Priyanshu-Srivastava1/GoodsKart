@@ -27,12 +27,12 @@ export function MapControls({ insets, onZoomIn, onZoomOut, onLocate, locating, a
   );
 }
 
-const shadow = { shadowColor: '#0B1B3F', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 4 };
+const shadow = { shadowColor: '#0C1B3D', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 5 };
 const styles = StyleSheet.create({
   col: { position: 'absolute', gap: 10, alignItems: 'center', zIndex: 5 },
-  btn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  locate: { backgroundColor: '#fff', borderRadius: 22, ...shadow },
+  btn: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
+  locate: { backgroundColor: '#fff', borderRadius: 23, ...shadow },
   locateOn: { backgroundColor: colors.primary },
-  zoom: { backgroundColor: '#fff', borderRadius: radius.md, overflow: 'hidden', ...shadow },
+  zoom: { backgroundColor: '#fff', borderRadius: radius.lg, overflow: 'hidden', ...shadow },
   sep: { height: 1, backgroundColor: colors.border },
 });

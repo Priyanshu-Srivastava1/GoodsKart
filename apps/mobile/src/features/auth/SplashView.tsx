@@ -36,7 +36,7 @@ export function SplashView() {
     <SafeAreaView style={styles.root}>
       <View style={styles.glow} />
       <Animated.View style={{ opacity: fade, transform: [{ scale }], alignItems: 'center', gap: space.lg }}>
-        <Logo size={72} inverse showTagline />
+        <Logo size={72} showTagline light />
       </Animated.View>
       <View style={styles.footer}>
         <View style={styles.track}>
@@ -56,17 +56,17 @@ export function SplashView() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  root: { flex: 1, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
   glow: {
     position: 'absolute',
     width: 420,
     height: 420,
     borderRadius: 210,
-    backgroundColor: '#3B74FF',
-    top: '18%',
-    opacity: 0.6,
+    backgroundColor: colors.primary,
+    top: '16%',
+    opacity: 0.22,
   },
   footer: { position: 'absolute', bottom: 56, alignItems: 'center', gap: space.md },
   track: { width: 120, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
-  progress: { width: 48, height: 4, borderRadius: 2, backgroundColor: '#fff' },
+  progress: { width: 48, height: 4, borderRadius: 2, backgroundColor: colors.accent },
 });

@@ -52,7 +52,7 @@ export function Divider() {
 }
 
 const styles = StyleSheet.create({
-  banner: { flexDirection: 'row', gap: space.md, padding: space.md + 2, borderRadius: radius.lg, alignItems: 'flex-start' },
+  banner: { flexDirection: 'row', gap: space.md, padding: space.md + 2, borderRadius: radius.lg, alignItems: 'flex-start', borderWidth: 1, borderColor: 'rgba(12,27,61,0.06)' },
   checkRow: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
   box: {
     width: 22,

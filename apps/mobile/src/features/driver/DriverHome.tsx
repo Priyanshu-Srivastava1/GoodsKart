@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { GKMap, MapShell, PlaceSearchField, useHeading, type MapLine, type MapPoint } from '@/components/map';
 import { FilterChips } from '@/components/domain';
-import { AppText, Banner, Button, Card, CardSkeleton, EmptyState, ErrorState, SectionHeader, StatusPill } from '@/components/ui';
+import { AppText, Banner, Button, Card, CardSkeleton, EmptyState, ErrorState, Icon, IconTile, RouteStack, SectionHeader, StatusPill } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { bookingStatusText, etaText, tonnes, truckLabel } from '@/i18n/labels';
 import { api } from '@/lib/api';
@@ -259,11 +259,23 @@ export function DriverHome() {
       }
       summary={
         <>
+          {/* Online / offline: always in view, even with the sheet folded down (Rapido-style duty switch). */}
+          <View style={[styles.online, online ? styles.onlineOn : styles.onlineOff]}>
+            <View style={[styles.onlineDot, { backgroundColor: online ? colors.success : 'rgba(255,255,255,0.14)' }]}>
+              <Icon name="power" size={18} color={online ? 'textInverse' : 'accent'} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppText variant="bodyStrong" color={online ? 'success' : 'textInverse'}>{online ? t('youAreOnline') : t('youAreOffline')}</AppText>
+              <AppText variant="caption" color={online ? 'textMuted' : 'textInverseMuted'}>{online ? t('onlineSub') : t('offlineSub')}</AppText>
+            </View>
+            <Switch value={online} onValueChange={toggle} disabled={home.loading || toggling || !data} trackColor={{ false: colors.navySoft, true: colors.success }} thumbColor="#fff" accessibilityLabel={t('youAreOnline')} />
+          </View>
+          {toggleError ? <Banner icon="alert-circle" tint="red" title={toggleError} /> : null}
           {sel ? (
-            <Card style={{ gap: space.xs, borderColor: colors.primary }} onPress={() => router.push(`/market/load/${sel.id}`)}>
+            <Card tone="highlight" style={{ gap: space.xs }} onPress={() => router.push(`/market/load/${sel.id}`)}>
               <View style={styles.rowBetween}>
                 <AppText variant="h3" style={{ flex: 1 }} numberOfLines={1}>{`${sel.pickup.city} → ${sel.drop.city}`}</AppText>
-                <AppText variant="h3" color="primary">{formatINR(sel.offer)}</AppText>
+                <View style={styles.price}><AppText variant="bodyStrong" color="success">{formatINR(sel.offer)}</AppText></View>
               </View>
               <AppText variant="small" color="textMuted">
                 {[tonnes(t, sel.weightTonnes), t('km', { n: sel.distanceKm }), 'detourKm' in sel ? t('detourKm', { n: (sel as ReturnLoad).detourKm }) : sel.distanceFromYouKm != null ? t('awayKm', { n: sel.distanceFromYouKm }) : null].filter(Boolean).join(' · ')}
@@ -322,14 +334,6 @@ export function DriverHome() {
       }
     >
       <KycBanner status={user?.kycStatus} role="DRIVER" />
-      <View style={[styles.online, online ? styles.onlineOn : styles.onlineOff]}>
-        <View style={{ flex: 1 }}>
-          <AppText variant="h3" color={online ? 'success' : 'text'}>{online ? t('youAreOnline') : t('youAreOffline')}</AppText>
-          <AppText variant="small" color="textMuted">{online ? t('onlineSub') : t('offlineSub')}</AppText>
-        </View>
-        <Switch value={online} onValueChange={toggle} disabled={home.loading || toggling || !data} trackColor={{ false: colors.borderStrong, true: colors.success }} thumbColor="#fff" accessibilityLabel={t('youAreOnline')} />
-      </View>
-      {toggleError ? <Banner icon="alert-circle" tint="red" title={toggleError} /> : null}
 
       {home.loading ? (
         <CardSkeleton lines={2} />
@@ -338,7 +342,8 @@ export function DriverHome() {
       ) : data ? (
         <View style={styles.tiles}>
           <Card style={styles.tile} onPress={() => router.push('/account/vehicles')}>
-            <AppText variant="small" color="textMuted">{t('myTruck')}</AppText>
+            <IconTile name="truck" tint="blue" size={36} />
+            <AppText variant="caption" color="textMuted">{t('myTruck')}</AppText>
             {truck ? (
               <>
                 <AppText variant="h3" numberOfLines={1}>{truck.registrationNumber}</AppText>
@@ -348,10 +353,11 @@ export function DriverHome() {
               <AppText variant="bodyStrong" color="primary">{t('addTruck')}</AppText>
             )}
           </Card>
-          <Card style={styles.tile}>
-            <AppText variant="small" color="textMuted">{t('todaysEarnings')}</AppText>
-            <AppText variant="stat">{formatINR(data.earnings.today)}</AppText>
-            <AppText variant="caption" color="textMuted">{t('thisMonth', { amount: formatINR(data.earnings.thisMonth, { compact: true }) })}</AppText>
+          <Card tone="dark" style={styles.tile}>
+            <View style={styles.earnIcon}><Icon name="trending-up" size={18} color="accent" /></View>
+            <AppText variant="caption" color="textInverseMuted">{t('todaysEarnings')}</AppText>
+            <AppText variant="stat" color="textInverse" numberOfLines={1} adjustsFontSizeToFit>{formatINR(data.earnings.today)}</AppText>
+            <AppText variant="caption" style={{ color: colors.accent }}>{t('thisMonth', { amount: formatINR(data.earnings.thisMonth, { compact: true }) })}</AppText>
           </Card>
         </View>
       ) : null}
@@ -367,16 +373,23 @@ export function DriverHome() {
       {trip ? (
         <Card style={styles.trip} onPress={() => router.push(`/market/trip/${trip.id}`)}>
           <View style={styles.rowBetween}>
-            <AppText variant="h3">{t('activeTrip')}</AppText>
+            <View style={styles.tripTag}>
+              <View style={styles.liveDot} />
+              <AppText variant="eyebrow" color="primary">{t('activeTrip')}</AppText>
+            </View>
             <StatusPill label={trip.tripStage === 'NOT_STARTED' ? bookingStatusText(t, trip.status) : t(`stage_${trip.tripStage}`)} tint={trip.tripStage === 'NOT_STARTED' ? bookingTint[trip.status] : stageTint[trip.tripStage]} />
           </View>
-          <AppText variant="h2">{`${trip.pickup.city} → ${trip.drop.city}`}</AppText>
-          <View style={styles.rowBetween}>
-            <AppText variant="small" color="textMuted">{`${tonnes(t, trip.weightTonnes)} · ${formatINR(trip.fare)}`}</AppText>
-            <Pressable onPress={() => router.push(`/market/trip/${trip.id}`)} hitSlop={10} accessibilityRole="button">
-              <AppText variant="bodyStrong" color="primary">{`${trip.tripStage === 'NOT_STARTED' ? t('startTripBtn') : t('openTrip')} ›`}</AppText>
-            </Pressable>
+          <RouteStack from={trip.pickup.city} to={trip.drop.city} />
+          <View style={styles.tripMeta}>
+            <AppText variant="small" color="textMuted" style={{ flex: 1 }}>{tonnes(t, trip.weightTonnes)}</AppText>
+            <AppText variant="h3">{formatINR(trip.fare)}</AppText>
           </View>
+          <Button
+            title={trip.tripStage === 'NOT_STARTED' ? t('startTripBtn') : t('openTrip')}
+            iconLeft={trip.tripStage === 'NOT_STARTED' ? 'play' : 'navigation'}
+            size="md"
+            onPress={() => router.push(`/market/trip/${trip.id}`)}
+          />
         </Card>
       ) : null}
 
@@ -401,12 +414,18 @@ export function DriverHome() {
 }
 
 const styles = StyleSheet.create({
-  online: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.xl, borderWidth: 1 },
+  online: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.md, borderRadius: radius.xl, borderWidth: 1 },
   onlineOn: { backgroundColor: colors.successSoft, borderColor: '#BFE8CF' },
-  onlineOff: { backgroundColor: colors.canvas, borderColor: colors.border },
+  onlineOff: { backgroundColor: colors.navy, borderColor: colors.navy },
+  onlineDot: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   tiles: { flexDirection: 'row', gap: space.md },
-  tile: { flex: 1, gap: 4 },
-  trip: { gap: space.sm, backgroundColor: colors.primarySoft, borderColor: '#D3DFFF' },
+  tile: { flex: 1, gap: 4, minWidth: 0 },
+  earnIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(255,197,61,0.14)', alignItems: 'center', justifyContent: 'center' },
+  price: { backgroundColor: colors.successSoft, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
+  trip: { gap: space.md, borderColor: colors.primaryTint, borderWidth: 1.5 },
+  tripTag: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
+  tripMeta: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   alts: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
   alt: { flexGrow: 1, flexBasis: 90, padding: space.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: '#fff' },
