@@ -8,6 +8,7 @@ import { AppText, Banner, Button, Card, CardSkeleton, EmptyState, ErrorState, Se
 import { useI18n } from '@/i18n';
 import { bookingStatusText, etaText, tonnes, truckLabel } from '@/i18n/labels';
 import { api } from '@/lib/api';
+import { reversePlace } from '@/lib/places';
 import { useAuth } from '@/lib/auth';
 import { useLiveLocation } from '@/lib/location';
 import { errorMessage, useApi } from '@/lib/use-api';
@@ -166,7 +167,7 @@ export function DriverHome() {
     if (picked) return setPicked(null);
     if (layer !== 'go') return;
     try {
-      setGoTo(await api.maps.reverse(p.lat, p.lng, lang));
+      setGoTo(await reversePlace(p.lat, p.lng, lang));
     } catch (e) {
       setPlanError(errorMessage(e));
     }

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppText, Icon, type IconName } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { api } from '@/lib/api';
+import { searchPlaces, placeDetails } from '@/lib/places';
 import { errorMessage } from '@/lib/use-api';
 import { colors, fonts, radius, space } from '@/theme';
 
@@ -65,7 +65,7 @@ export function PlaceSearchField({
     const timer = setTimeout(async () => {
       setBusy(true);
       try {
-        const r = await api.maps.autocomplete({ input: q, sessionToken: token.current, near: near ?? undefined, lang });
+        const r = await searchPlaces({ input: q, sessionToken: token.current, near: near ?? undefined, lang });
         if (n === seq.current) {
           setItems(r);
           setError(r.length ? undefined : t('noPlaceFound'));
@@ -84,7 +84,7 @@ export function PlaceSearchField({
     setBusy(true);
     setError(undefined);
     try {
-      const p = await api.maps.place(s.id, { sessionToken: token.current, lang });
+      const p = await placeDetails(s.id, { sessionToken: token.current, lang });
       token.current = newToken();
       setText(null);
       setItems([]);

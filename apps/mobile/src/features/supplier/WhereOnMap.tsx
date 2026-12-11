@@ -7,6 +7,7 @@ import { AppText, Button, Icon, StatusPill, TextField } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { etaText } from '@/i18n/labels';
 import { api } from '@/lib/api';
+import { searchPlaces, placeDetails, reversePlace } from '@/lib/places';
 import { useHere } from '@/lib/location';
 import { errorMessage } from '@/lib/use-api';
 import { colors, radius, space } from '@/theme';
@@ -89,8 +90,8 @@ export function WhereOnMap({
     } else {
       // Saved without a map point: search its city, then the user can tap the exact spot.
       try {
-        const [s] = await api.maps.autocomplete({ input: a.city, lang });
-        if (s) apply(side, { ...(await api.maps.place(s.id, { lang })), address: [a.line1, a.line2, a.landmark].filter(Boolean).join(', '), pincode: a.pincode });
+        const [s] = await searchPlaces({ input: a.city, lang });
+        if (s) apply(side, { ...(await placeDetails(s.id, { lang })), address: [a.line1, a.line2, a.landmark].filter(Boolean).join(', '), pincode: a.pincode });
       } catch (e) {
         setNotice(errorMessage(e));
       }
@@ -101,7 +102,7 @@ export function WhereOnMap({
     const p = await me.locate();
     if (!p) return;
     try {
-      apply(side, await api.maps.reverse(p.lat, p.lng, lang));
+      apply(side, await reversePlace(p.lat, p.lng, lang));
     } catch (e) {
       setNotice(errorMessage(e));
     }
@@ -110,7 +111,7 @@ export function WhereOnMap({
   const onMapPress = async (p: { lat: number; lng: number }) => {
     setTapping(true);
     try {
-      apply(active, await api.maps.reverse(p.lat, p.lng, lang));
+      apply(active, await reversePlace(p.lat, p.lng, lang));
     } catch (e) {
       setNotice(errorMessage(e));
     } finally {
