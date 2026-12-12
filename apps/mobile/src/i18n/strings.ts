@@ -631,6 +631,8 @@ export const STRINGS = {
   lowestPrice: ['Lowest price', 'सबसे कम भाड़ा'],
   topRated: ['Top rated', 'सबसे अच्छी रेटिंग'],
   helpSupport: ['Help and support', 'मदद और सपोर्ट'],
+  loadsCountShort: ['{n} nearby', 'पास में {n} लोड'],
+  todayAmount: ['Today {amount}', 'आज {amount}'],
   stepsDone: ['{a} of {b} steps done', '{b} में से {a} काम पूरे'],
 } as const satisfies Record<string, readonly [string, string]>;
 

@@ -2,7 +2,7 @@ import type { LoadForDriver } from '@goodskart/shared-types';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { CityField, FilterChips } from '@/components/domain';
+import { CityField } from '@/components/domain';
 import { AppText, Button, Card, CardSkeleton, EmptyState, ErrorState, Icon, Screen, Segmented, type IconName } from '@/components/ui';
 import { useT } from '@/i18n';
 import { api } from '@/lib/api';
@@ -20,7 +20,6 @@ export function FindLoadsScreen() {
   const avail = useApi(() => api.me.availability());
   const trips = useApi(() => api.me.bookings({ scope: 'active', pageSize: 5 }));
   const [mode, setMode] = useState<Mode>('return');
-  const [sort, setSort] = useState<'newest' | 'nearest' | 'pickup' | 'offer'>('newest');
   const [from, setFrom] = useState({ city: '', state: '' });
   const [to, setTo] = useState({ city: '', state: '' });
   // The From / To boxes are drafts; "Search loads" applies them.
@@ -36,7 +35,7 @@ export function FindLoadsScreen() {
         : avail.data?.currentCity
           ? { radiusKm: '150', sort: 'nearest' }
           : { sort: 'newest' }
-      : { pickupCity: from.city || undefined, pickupState: from.state || undefined, dropCity: to.city || undefined, dropState: to.state || undefined, sort };
+      : { pickupCity: from.city || undefined, pickupState: from.state || undefined, dropCity: to.city || undefined, dropState: to.state || undefined, sort: 'newest' };
   const ready = !avail.loading && !trips.loading;
   const list = usePaged(
     (page) => (ready && (mode === 'return' || mode === 'all') ? api.market.list({ ...q, fitsMyTrucks: 'true', page, pageSize: 10 }) : Promise.resolve({ items: [] as LoadForDriver[], total: 0, page: 1, pageSize: 10, location: null })),
@@ -51,10 +50,8 @@ export function FindLoadsScreen() {
     <Screen refreshing={list.refreshing} onRefresh={() => { void list.refetch(); void side.refetch(); }}>
       <View style={styles.head}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <AppText variant="caption" color="primary" style={styles.eyebrow}>{t('marketplace')}</AppText>
           <AppText variant="h1" accessibilityRole="header">{t('findRightLoad')}</AppText>
         </View>
-        <Button title={t('mapView')} size="sm" variant="secondary" iconLeft="map-pin" fullWidth={false} onPress={() => router.push('/home')} />
       </View>
       <Card style={{ gap: space.sm }}>
         <View style={styles.cities}>
@@ -82,19 +79,6 @@ export function FindLoadsScreen() {
         <ToggleChip icon="bookmark" label={t('savedLoads')} on={mode === 'saved'} onPress={() => setMode(mode === 'saved' ? 'return' : 'saved')} />
         <ToggleChip icon="send" label={t('myOffers')} on={mode === 'offers'} onPress={() => setMode(mode === 'offers' ? 'return' : 'offers')} />
       </View>
-      {mode === 'all' ? (
-        <FilterChips<'newest' | 'nearest' | 'pickup' | 'offer'>
-          required
-          value={sort}
-          onChange={(v) => v && setSort(v)}
-          options={[
-            { value: 'newest', label: t('sortNewest'), icon: 'clock' as const },
-            ...(avail.data?.currentCity ? [{ value: 'nearest' as const, label: t('sortNearest'), icon: 'navigation' as const }] : []),
-            { value: 'pickup', label: t('sortPickup'), icon: 'calendar' as const },
-            { value: 'offer', label: t('sortOffer'), icon: 'trending-up' as const },
-          ]}
-        />
-      ) : null}
       {mode === 'return' ? (
         <View style={styles.hint}>
           <Icon name="corner-up-left" size={16} color="primary" />

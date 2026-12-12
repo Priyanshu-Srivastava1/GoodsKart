@@ -57,8 +57,8 @@ export function SimpleLoadCard({ load, onPress, onOffer, tag, tagTint = 'green',
             <AppText variant="h2" numberOfLines={1}>{formatINR(load.offer)}</AppText>
           </View>
           <View style={styles.btnRow}>
-            <View style={{ flex: 1 }}><Button title={t('details')} size="md" variant="secondary" onPress={onPress} /></View>
-            <View style={{ flex: 1 }}><Button title={t('sendOfferShort')} size="md" iconLeft="send" onPress={onOffer} /></View>
+            {/* One clear button; tapping the card opens the details. */}
+            <View style={{ flex: 1 }}><Button title={t('sendOfferShort')} size="lg" iconLeft="send" onPress={onOffer} /></View>
           </View>
         </>
       ) : (

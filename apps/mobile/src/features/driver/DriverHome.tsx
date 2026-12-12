@@ -283,17 +283,17 @@ export function DriverHome() {
               <AppText variant="h3">{online ? t('youAreOnline') : t('youAreOffline')}</AppText>
               <AppText variant="caption" color="textMuted" numberOfLines={1}>{online ? t('onlineSub') : t('offlineSub')}</AppText>
             </View>
-            <Button
-              title={online ? t('goOffline') : t('goOnline')}
-              variant={online ? 'secondary' : 'primary'}
-              size="sm"
-              fullWidth={false}
-              iconLeft="power"
-              loading={toggling}
-              disabled={home.loading || !data}
-              onPress={() => void toggle(!online)}
-            />
           </View>
+          {/* One big duty switch: the main action on this screen. */}
+          <Button
+            title={online ? t('goOffline') : t('goOnline')}
+            variant={online ? 'secondary' : 'success'}
+            size="lg"
+            iconLeft="power"
+            loading={toggling}
+            disabled={home.loading || !data}
+            onPress={() => void toggle(!online)}
+          />
           {toggleError ? <Banner icon="alert-circle" tint="red" title={toggleError} /> : null}
           {sel ? (
             <Card tone="highlight" style={{ gap: space.xs }} onPress={() => router.push(`/market/load/${sel.id}`)}>
@@ -357,63 +357,6 @@ export function DriverHome() {
         </>
       }
     >
-      {home.loading ? (
-        <CardSkeleton lines={2} />
-      ) : home.error ? (
-        <ErrorState message={home.error} onRetry={home.refetch} />
-      ) : data ? (
-        <>
-          {/* Today at a glance: one surface, two numbers. */}
-          <View style={styles.stats}>
-            <View style={styles.stat}>
-              <AppText variant="caption" color="textMuted" numberOfLines={1}>{t('todaysEarnings')}</AppText>
-              <AppText variant="h2" numberOfLines={1} adjustsFontSizeToFit>{formatINR(data.earnings.today)}</AppText>
-              <AppText variant="caption" color="success" numberOfLines={1}>{t('thisMonth', { amount: formatINR(data.earnings.thisMonth, { compact: true }) })}</AppText>
-            </View>
-            <View style={styles.statLine} />
-            <Pressable style={styles.stat} onPress={() => { setLayer('near'); setPicked(null); }} accessibilityRole="button">
-              <AppText variant="caption" color="textMuted" numberOfLines={1}>{t('loadsNearby')}</AppText>
-              <AppText variant="h2" numberOfLines={1} adjustsFontSizeToFit>{near.data ? String(near.data.items.length) : '—'}</AppText>
-              <AppText variant="caption" color="textMuted" numberOfLines={1}>{fix ? t('withinKm', { n: 150 }) : t('loadsNearYou')}</AppText>
-            </Pressable>
-          </View>
-          {/* Dark strip: the first suggested load and the way into the marketplace. */}
-          <Pressable style={({ pressed }) => [styles.strip, pressed && styles.pressed]} onPress={() => router.push(suggestions[0] ? `/market/load/${suggestions[0].id}` : '/loads')} accessibilityRole="button">
-            <View style={{ flex: 1, gap: 6, minWidth: 0 }}>
-              <View style={styles.stripTag}>
-                <AppText variant="caption" color="success" style={{ fontWeight: '700' }} numberOfLines={1}>{trip ? t('returnLoadsForYou') : t('loadsNearYou')}</AppText>
-              </View>
-              <AppText variant="bodyStrong" color="textInverse" numberOfLines={1}>
-                {suggestions[0] ? `${suggestions[0].pickup.city} → ${suggestions[0].drop.city}` : t('findLoads')}
-              </AppText>
-            </View>
-            {suggestions[0] ? <AppText variant="h3" color="textInverse">{formatINR(suggestions[0].offer, { compact: true })}</AppText> : null}
-            <View style={styles.stripGo}><Icon name="arrow-right" size={18} color="textInverse" /></View>
-          </Pressable>
-          {/* Quick actions: real places in the app, one tap each. */}
-          <View style={styles.quick}>
-            {[
-              { icon: 'search' as const, label: t('tabFindLoads'), to: '/loads' },
-              { icon: 'truck' as const, label: t('tabMyTrips'), to: '/trips' },
-              { icon: 'clipboard' as const, label: t('myTruck'), to: '/account/vehicles' },
-              { icon: 'map-pin' as const, label: t('myRoutesShort'), to: '/account/availability' },
-            ].map((q) => (
-              <Pressable key={q.to} onPress={() => router.push(q.to as never)} style={({ pressed }) => [styles.quickItem, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={q.label}>
-                <View style={styles.quickIcon}><Icon name={q.icon} size={20} color="text" /></View>
-                <AppText variant="caption" color="text" numberOfLines={1} align="center">{q.label}</AppText>
-              </Pressable>
-            ))}
-          </View>
-        </>
-      ) : null}
-      <KycBanner status={user?.kycStatus} role="DRIVER" />
-
-      {requests.length ? (
-        <Pressable onPress={() => router.push(`/market/load/${requests[0]!.loadId}`)} accessibilityRole="button">
-          <Banner icon="star" tint="blue" title={requests.length === 1 ? t('oneRequestForYou') : t('requestsForYou', { n: requests.length })} />
-        </Pressable>
-      ) : null}
-
       {trip ? (
         <Card style={styles.trip} onPress={() => router.push(`/market/trip/${trip.id}`)}>
           <View style={styles.rowBetween}>
@@ -431,11 +374,40 @@ export function DriverHome() {
           <Button
             title={trip.tripStage === 'NOT_STARTED' ? t('startTripBtn') : t('openTrip')}
             iconLeft={trip.tripStage === 'NOT_STARTED' ? 'play' : 'navigation'}
-            size="md"
+            size="lg"
             onPress={() => router.push(`/market/trip/${trip.id}`)}
           />
         </Card>
       ) : null}
+      {home.loading ? (
+        <CardSkeleton lines={2} />
+      ) : home.error ? (
+        <ErrorState message={home.error} onRetry={home.refetch} />
+      ) : data ? (
+        <>
+          {/* Two big buttons, icon first, short words. */}
+          <View style={styles.bigRow}>
+            <Pressable onPress={() => router.push('/loads')} style={({ pressed }) => [styles.big, styles.bigMain, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={t('tabFindLoads')}>
+              <View style={styles.bigIconMain}><Icon name="package" size={26} color="textInverse" /></View>
+              <AppText variant="h3" color="textInverse" numberOfLines={1}>{t('tabFindLoads')}</AppText>
+              {near.data ? <AppText variant="small" color="textInverseMuted" numberOfLines={1}>{t('loadsCountShort', { n: near.data.items.length })}</AppText> : null}
+            </Pressable>
+            <Pressable onPress={() => router.push('/trips')} style={({ pressed }) => [styles.big, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={t('tabMyTrips')}>
+              <View style={styles.bigIcon}><Icon name="truck" size={26} color="primary" /></View>
+              <AppText variant="h3" numberOfLines={1}>{t('tabMyTrips')}</AppText>
+              <AppText variant="small" color="textMuted" numberOfLines={1}>{t('todayAmount', { amount: formatINR(data.earnings.today) })}</AppText>
+            </Pressable>
+          </View>
+        </>
+      ) : null}
+      <KycBanner status={user?.kycStatus} role="DRIVER" />
+
+      {requests.length ? (
+        <Pressable onPress={() => router.push(`/market/load/${requests[0]!.loadId}`)} accessibilityRole="button">
+          <Banner icon="star" tint="blue" title={requests.length === 1 ? t('oneRequestForYou') : t('requestsForYou', { n: requests.length })} />
+        </Pressable>
+      ) : null}
+
 
       {data ? (
         <>
@@ -464,6 +436,11 @@ const styles = StyleSheet.create({
   statLine: { width: 1, backgroundColor: colors.border, marginVertical: 4 },
   stripGo: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.9, transform: [{ scale: 0.98 }] },
+  bigRow: { flexDirection: 'row', gap: space.md },
+  big: { flex: 1, minHeight: 128, borderRadius: radius.xl, padding: space.lg, gap: 6, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, justifyContent: 'flex-end' },
+  bigMain: { backgroundColor: colors.navy, borderColor: colors.navy },
+  bigIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 'auto' },
+  bigIconMain: { width: 48, height: 48, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: 'auto' },
   quick: { flexDirection: 'row', gap: space.sm },
   quickItem: { flex: 1, alignItems: 'center', gap: 6, minWidth: 0 },
   quickIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
