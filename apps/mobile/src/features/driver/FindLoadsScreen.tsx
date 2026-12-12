@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { CityField } from '@/components/domain';
-import { AppText, Button, Card, CardSkeleton, EmptyState, ErrorState, Icon, PageTitle, Screen, Segmented, type IconName } from '@/components/ui';
+import { AppText, Button, Card, CardSkeleton, EmptyState, ErrorState, Icon, Screen, Segmented, type IconName } from '@/components/ui';
 import { useT } from '@/i18n';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/use-api';
@@ -22,6 +22,9 @@ export function FindLoadsScreen() {
   const [mode, setMode] = useState<Mode>('return');
   const [from, setFrom] = useState({ city: '', state: '' });
   const [to, setTo] = useState({ city: '', state: '' });
+  // The From / To boxes are drafts; "Search loads" applies them.
+  const [dFrom, setDFrom] = useState({ city: '', state: '' });
+  const [dTo, setDTo] = useState({ city: '', state: '' });
 
   const trip = trips.data?.items.find((b) => b.status === 'IN_TRANSIT') ?? trips.data?.items[0];
   // Return loads start where the current trip ends; without a trip, near the driver.
@@ -45,18 +48,34 @@ export function FindLoadsScreen() {
 
   return (
     <Screen refreshing={list.refreshing} onRefresh={() => { void list.refetch(); void side.refetch(); }}>
-      <PageTitle title={t('tabFindLoads')} />
-      {mode === 'all' ? (
-        <Card style={{ gap: space.md }}>
-          <CityField label={t('from')} city={from.city} state={from.state} placeholder={t('anyCity')} onChange={setFrom} />
-          <CityField label={t('to')} city={to.city} state={to.state} placeholder={t('anyCity')} onChange={setTo} />
-          {from.city || to.city ? <Button title={t('clear')} size="sm" variant="ghost" iconLeft="x" onPress={() => { setFrom({ city: '', state: '' }); setTo({ city: '', state: '' }); }} /> : null}
-        </Card>
-      ) : null}
+      <View style={styles.head}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <AppText variant="caption" color="primary" style={styles.eyebrow}>{t('marketplace')}</AppText>
+          <AppText variant="h1" accessibilityRole="header">{t('findRightLoad')}</AppText>
+        </View>
+        <Button title={t('mapView')} size="sm" variant="secondary" iconLeft="map" fullWidth={false} onPress={() => router.push('/home')} />
+      </View>
+      <Card style={{ gap: space.md }}>
+        <View style={styles.cities}>
+          <View style={styles.city}><CityField label={t('from')} city={dFrom.city} state={dFrom.state} placeholder={t('anyCity')} onChange={setDFrom} /></View>
+          <View style={styles.city}><CityField label={t('to')} city={dTo.city} state={dTo.state} placeholder={t('anyCity')} onChange={setDTo} /></View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
+          {dFrom.city || dTo.city ? (
+            <Button title={t('clear')} size="md" variant="secondary" iconLeft="x" fullWidth={false} onPress={() => { setDFrom({ city: '', state: '' }); setDTo({ city: '', state: '' }); setFrom({ city: '', state: '' }); setTo({ city: '', state: '' }); }} />
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <Button title={t('searchLoads')} size="md" iconLeft="search" onPress={() => { setFrom(dFrom); setTo(dTo); setMode('all'); }} />
+          </View>
+        </View>
+      </Card>
       <Segmented<Mode>
-        value={mode === 'saved' || mode === 'offers' ? mode : mode}
+        value={mode}
         onChange={setMode}
-        options={[{ value: 'return', label: t('returnLoads') }, { value: 'all', label: t('allLoads') }]}
+        options={[
+          { value: 'return', label: t('returnLoads'), count: mode === 'return' && !loading ? list.total : undefined },
+          { value: 'all', label: t('allLoads'), count: mode === 'all' && !loading ? list.total : undefined },
+        ]}
       />
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <ToggleChip icon="bookmark" label={t('savedLoads')} on={mode === 'saved'} onPress={() => setMode(mode === 'saved' ? 'return' : 'saved')} />
@@ -67,6 +86,9 @@ export function FindLoadsScreen() {
           <Icon name="corner-up-left" size={16} color="primary" />
           <AppText variant="small" color="text" style={{ flex: 1 }}>{trip ? t('returnLoadsSub', { city: trip.drop.city }) : avail.data?.currentCity ? t('returnLoadsNoTrip') : t('setLocation')}</AppText>
         </View>
+      ) : null}
+      {(mode === 'return' || mode === 'all') && !loading && !error && list.total > 0 ? (
+        <AppText variant="smallStrong" color="textMuted">{list.total === 1 ? t('loadMatchingOne') : t('loadsMatching', { n: list.total })}</AppText>
       ) : null}
       {loading ? (
         <CardSkeleton />
@@ -80,7 +102,7 @@ export function FindLoadsScreen() {
           <EmptyState icon="search" title={t('noLoads')} message={mode === 'all' ? t('noLoadsSub') : t('noLoadsHere')} />
         )
       ) : (
-        items.map((l) => <SimpleLoadCard key={l.id} load={l} tag={mode === 'return' && trip ? t('nearDrop') : undefined} onPress={() => router.push(`/market/load/${l.id}`)} />)
+        items.map((l) => <SimpleLoadCard key={l.id} load={l} tag={mode === 'return' && trip ? t('nearDrop') : undefined} onPress={() => router.push(`/market/load/${l.id}`)} onOffer={l.status === 'OPEN' ? () => router.push(`/market/load/${l.id}?offer=1`) : undefined} />)
       )}
       {(mode === 'return' || mode === 'all') && list.hasMore ? <Button title={t('loadMore')} variant="secondary" size="md" loading={list.loadingMore} onPress={list.loadMore} /> : null}
     </Screen>
@@ -98,6 +120,10 @@ function ToggleChip({ icon, label, on, onPress }: { icon: IconName; label: strin
 }
 
 const styles = StyleSheet.create({
+  cities: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  city: { flexGrow: 1, flexBasis: 220, minWidth: 0 },
+  head: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md },
+  eyebrow: { fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   chipOn: { backgroundColor: colors.navy, borderColor: colors.navy },
   hint: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.primarySoft },

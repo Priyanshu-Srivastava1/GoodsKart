@@ -19,14 +19,19 @@ export function StepBar({ step, total, label }: { step: number; total: number; l
 }
 
 /** Two or three big tabs inside a grey track (Active / Past). */
-export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
+export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[] }) {
   return (
     <View style={styles.track} accessibilityRole="tablist">
       {options.map((o) => {
         const on = o.value === value;
         return (
           <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={o.label} style={[styles.segBtn, on && styles.segBtnOn]}>
-            <AppText variant="bodyStrong" color={on ? 'text' : 'textMuted'} numberOfLines={1}>{o.label}</AppText>
+            <AppText variant={options.length > 2 ? 'smallStrong' : 'bodyStrong'} color={on ? 'text' : 'textMuted'} numberOfLines={1} style={{ flexShrink: 1 }}>{o.label}</AppText>
+            {o.count != null ? (
+              <View style={[styles.segCount, on && styles.segCountOn]}>
+                <AppText variant="caption" color={on ? 'textInverse' : 'textMuted'} style={{ fontWeight: '700' }}>{o.count > 99 ? '99+' : String(o.count)}</AppText>
+              </View>
+            ) : null}
           </Pressable>
         );
       })}
@@ -130,6 +135,8 @@ export function RouteStack({ from, to, fromSub, toSub }: { from: string; to: str
 }
 
 const styles = StyleSheet.create({
+  segCount: { minWidth: 22, height: 20, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.canvas },
+  segCountOn: { backgroundColor: colors.primary },
   hero: { backgroundColor: colors.navy, borderRadius: radius.xl, padding: space.xl, gap: space.md, overflow: 'hidden', ...shadow.float },
   heroGlow: { position: 'absolute', width: 240, height: 240, borderRadius: 120, backgroundColor: colors.primary, opacity: 0.3, right: -100, top: -120 },
   heroChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', maxWidth: '100%' },
@@ -137,7 +144,7 @@ const styles = StyleSheet.create({
   seg: { flex: 1, height: 5, borderRadius: 3, backgroundColor: colors.border },
   segOn: { backgroundColor: colors.primary },
   track: { flexDirection: 'row', backgroundColor: colors.canvas, borderRadius: radius.lg, padding: 4, gap: 4 },
-  segBtn: { flex: 1, minHeight: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm },
+  segBtn: { flex: 1, minHeight: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, paddingHorizontal: 6 },
   segBtnOn: { backgroundColor: colors.surface, shadowColor: '#0C1B3D', shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, alignSelf: 'flex-start' },
   tile: { flex: 1, minHeight: 132, borderRadius: radius.xl, padding: space.lg, justifyContent: 'space-between', gap: space.md },

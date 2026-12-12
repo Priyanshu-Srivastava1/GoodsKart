@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '@/i18n';
 import { colors, radius, space } from '@/theme';
+import { useUnderTopBar } from '@/components/ui';
 import type { MapInsets } from './types';
 
 const WIDE = 900;
@@ -31,7 +32,9 @@ export function MapShell({
   footer?: ReactNode;
 }) {
   const t = useT();
-  const safe = useSafeAreaInsets();
+  const rawSafe = useSafeAreaInsets();
+  const underBar = useUnderTopBar();
+  const safe = underBar ? { ...rawSafe, top: 0 } : rawSafe;
   const { width, height } = useWindowDimensions();
   const wide = width >= WIDE;
   const [topH, setTopH] = useState(0);

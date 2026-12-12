@@ -1,7 +1,7 @@
 import { formatIndianPhone, type DocumentRecord, type DocumentType, type KycStatus } from '@goodskart/shared-types';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { AppText, Avatar, Button, Card, CardSkeleton, ErrorState, Icon, IconTile, ListRow, PageTitle, Screen, SectionHeader, StatusPill } from '@/components/ui';
+import { AppText, Avatar, Button, Card, CardSkeleton, ErrorState, Icon, IconTile, ListRow, Screen, SectionHeader, StatusPill } from '@/components/ui';
 import { LangToggle, useI18n } from '@/i18n';
 import { kycText } from '@/i18n/labels';
 import { api } from '@/lib/api';
@@ -37,6 +37,8 @@ export function ProfileScreen() {
   const isDriver = user?.role === 'DRIVER';
   const role = isDriver ? 'DRIVER' : 'SUPPLIER';
   const docs = useApi(() => api.me.documents());
+  // Drivers: rating and trip count, shown only when there is something to show.
+  const stats = useApi(async () => (isDriver ? await api.me.driverHome() : null), [isDriver]);
   const extra = useApi(async () => (isDriver ? { trucks: (await api.me.vehicles()).length, addresses: 0 } : { trucks: 0, addresses: (await api.me.addresses()).length }), [isDriver]);
   if (!user) return null;
 
@@ -50,24 +52,37 @@ export function ProfileScreen() {
   const docsLeft = isDriver ? states.filter((d) => !d.optional && !added(d.state)).length : checks[2] ? 0 : 1;
 
   return (
-    <Screen refreshing={docs.refreshing} onRefresh={() => { void docs.refetch(); void extra.refetch(); }}>
-      <PageTitle title={t('tabProfile')} />
-      <Card tone="dark" style={styles.identity}>
-        <View style={styles.glow} />
-        <View style={styles.avatarRing}>
-          <Avatar name={user.name} size={64} tone="blue" />
-          {user.kycStatus === 'VERIFIED' ? (
-            <View style={styles.tick}><Icon name="check" size={12} color="textInverse" /></View>
-          ) : null}
-        </View>
-        <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
-          <AppText variant="h2" color="textInverse" numberOfLines={1}>{user.name ?? '—'}</AppText>
-          <AppText variant="small" color="textInverseMuted">{user.phone ? formatIndianPhone(user.phone) : user.email}</AppText>
-          <View style={styles.pills}>
-            <StatusPill label={isDriver ? t('driver') : t('supplier')} tint="navy" />
-            <StatusPill label={kycText(t, user.kycStatus)} tint={kycTint[user.kycStatus]} />
+    <Screen refreshing={docs.refreshing} onRefresh={() => { void docs.refetch(); void extra.refetch(); void stats.refetch(); }}>
+      <View>
+        <AppText variant="caption" color="primary" style={styles.eyebrow}>{t('account')}</AppText>
+        <AppText variant="h1" accessibilityRole="header">{isDriver ? t('driverProfile') : t('myProfile')}</AppText>
+      </View>
+      <Card style={{ gap: space.lg }}>
+        <View style={styles.identity}>
+          <View>
+            <Avatar name={user.name} size={76} square />
+            {user.kycStatus === 'VERIFIED' ? (
+              <View style={styles.tick}><Icon name="check" size={12} color="textInverse" /></View>
+            ) : null}
+          </View>
+          <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
+            <AppText variant="h2" numberOfLines={2}>{user.name ?? '—'}</AppText>
+            <View style={styles.pills}>
+              <StatusPill label={isDriver ? t('driver') : t('supplier')} tint="blue" />
+              <StatusPill label={kycText(t, user.kycStatus)} tint={kycTint[user.kycStatus]} />
+            </View>
+            <AppText variant="small" color="textMuted">{user.phone ? formatIndianPhone(user.phone) : user.email}</AppText>
+            {stats.data && (stats.data.completedTrips > 0 || stats.data.rating != null) ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Icon name="star" size={14} color="textMuted" />
+                <AppText variant="small" color="textMuted">
+                  {stats.data.rating != null ? t('ratingTrips', { r: stats.data.rating.toFixed(1), n: stats.data.completedTrips }) : t('tripsDoneCount', { n: stats.data.completedTrips })}
+                </AppText>
+              </View>
+            ) : null}
           </View>
         </View>
+        <Button title={t('editProfile')} variant="secondary" size="md" onPress={() => router.push('/account/details')} />
       </Card>
 
       {docs.loading || extra.loading ? (
@@ -76,33 +91,39 @@ export function ProfileScreen() {
         <ErrorState message={docs.error} onRetry={docs.refetch} />
       ) : (
         <Card style={{ gap: space.md }} onPress={() => router.push('/account/documents')}>
-          <View style={styles.between}>
-            <IconTile name={percent === 100 ? 'shield' : 'clipboard'} tint={percent === 100 ? 'green' : 'blue'} size={38} />
-            <AppText variant="h3" style={{ flex: 1 }}>{t('profilePercent', { n: percent })}</AppText>
-            <Icon name="chevron-right" color="textMuted" />
+          <View style={styles.progHead}>
+            <AppText variant="h3" style={{ flex: 1, minWidth: 120 }}>{t('profilePercent', { n: percent })}</AppText>
+            <AppText variant="small" color="textMuted" style={{ flex: 1, minWidth: 140 }}>
+              {user.kycStatus === 'VERIFIED' ? (isDriver ? t('verifiedCanTake') : t('verifiedCanBook')) : docsLeft === 0 ? t('allDocsDone') : docsLeft === 1 ? t('oneDocLeft') : t('docsLeft', { n: docsLeft })}
+            </AppText>
           </View>
           <View style={styles.bar}><View style={[styles.barFill, { width: `${percent}%` }]} /></View>
-          <AppText variant="small" color="textMuted">
-            {user.kycStatus === 'VERIFIED' ? (isDriver ? t('verifiedCanTake') : t('verifiedCanBook')) : docsLeft === 0 ? t('allDocsDone') : docsLeft === 1 ? t('oneDocLeft') : t('docsLeft', { n: docsLeft })}
-          </AppText>
         </Card>
       )}
 
       <SectionHeader title={t('myDocuments')} />
-      <Card padded={false}>
-        {states.map((d, i) => (
-          <ListRow
-            key={d.type}
-            icon="file-text"
-            tint={docTint[d.state]}
-            title={t(`d_${d.type}`)}
-            subtitle={!isDriver && d.type !== 'OTHER' ? t('gstOrPan') : d.optional ? t('optional') : undefined}
-            right={<StatusPill label={t(`doc_${d.state}`)} tint={docTint[d.state]} />}
-            onPress={() => router.push(docRoute(d.type))}
-            last={i === states.length - 1}
-          />
-        ))}
-      </Card>
+      {states.map((d) => (
+        <Card key={d.type} style={styles.docCard} onPress={() => router.push(docRoute(d.type))}>
+          <IconTile name="file-text" tint={docTint[d.state]} size={44} />
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <AppText variant="bodyStrong" numberOfLines={1}>{t(`d_${d.type}`)}</AppText>
+            {!isDriver && d.type !== 'OTHER' ? <AppText variant="caption" color="textMuted">{t('gstOrPan')}</AppText> : d.optional ? <AppText variant="caption" color="textMuted">{t('optional')}</AppText> : null}
+          </View>
+          {d.state === 'APPROVED' ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Icon name="check" size={16} color="success" />
+              <AppText variant="smallStrong" color="success">{t('doc_APPROVED')}</AppText>
+            </View>
+          ) : d.state === 'MISSING' ? (
+            <View style={styles.uploadPill}>
+              <Icon name="upload" size={14} color="primary" />
+              <AppText variant="smallStrong" color="primary">{t('doc_MISSING')}</AppText>
+            </View>
+          ) : (
+            <View style={{ alignSelf: 'center' }}><StatusPill label={t(`doc_${d.state}`)} tint={docTint[d.state]} /></View>
+          )}
+        </Card>
+      ))}
 
       <Card padded={false}>
         {isDriver ? (
@@ -137,12 +158,13 @@ export function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  identity: { flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.xl, overflow: 'hidden' },
-  glow: { position: 'absolute', width: 220, height: 220, borderRadius: 110, backgroundColor: colors.primary, opacity: 0.28, right: -90, top: -110 },
-  avatarRing: { padding: 3, borderRadius: 40, borderWidth: 2, borderColor: 'rgba(255,255,255,0.18)' },
-  tick: { position: 'absolute', right: -2, bottom: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.success, borderWidth: 2, borderColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
+  eyebrow: { fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
+  identity: { flexDirection: 'row', alignItems: 'flex-start', gap: space.lg },
+  tick: { position: 'absolute', right: -4, bottom: -4, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.success, borderWidth: 2, borderColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  progHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: space.md },
+  docCard: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  uploadPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, minHeight: 34, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.primaryTint, backgroundColor: colors.primarySoft },
   pills: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 2 },
-  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
   bar: { height: 8, borderRadius: radius.pill, backgroundColor: colors.canvas, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: radius.pill, backgroundColor: colors.success },
 });

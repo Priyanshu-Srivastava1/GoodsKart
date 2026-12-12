@@ -9,7 +9,7 @@ export const bookingTint: Record<BookingStatus, Tint> = { REQUESTED: 'amber', AC
 export const loadTint: Record<LoadStatus, Tint> = { OPEN: 'amber', BOOKED: 'green', CANCELLED: 'red', EXPIRED: 'navy' };
 
 /** A load in a list: route and price large, one line of details, one button. */
-export function SimpleLoadCard({ load, onPress, tag, tagTint = 'green', action }: { load: Load | LoadForDriver; onPress: () => void; tag?: string; tagTint?: Tint; action?: string }) {
+export function SimpleLoadCard({ load, onPress, onOffer, tag, tagTint = 'green', action }: { load: Load | LoadForDriver; onPress: () => void; onOffer?: () => void; tag?: string; tagTint?: Tint; action?: string }) {
   const { t, lang } = useI18n();
   const d = 'saved' in load ? load : null;
   return (
@@ -30,10 +30,12 @@ export function SimpleLoadCard({ load, onPress, tag, tagTint = 'green', action }
           <View>
             <AppText variant="caption" color="textSubtle">{t('pickup')}</AppText>
             <AppText variant="h3" numberOfLines={1}>{load.pickup.city}</AppText>
+            {load.pickup.state ? <AppText variant="caption" color="textMuted" numberOfLines={1}>{load.pickup.state}</AppText> : null}
           </View>
           <View>
             <AppText variant="caption" color="textSubtle">{t('drop')}</AppText>
             <AppText variant="h3" numberOfLines={1}>{load.drop.city}</AppText>
+            {load.drop.state ? <AppText variant="caption" color="textMuted" numberOfLines={1}>{load.drop.state}</AppText> : null}
           </View>
         </View>
         <View style={styles.kmBadge}>
@@ -45,16 +47,30 @@ export function SimpleLoadCard({ load, onPress, tag, tagTint = 'green', action }
       </View>
       <View style={styles.facts}>
         <Fact icon="package" text={categoryText(t, load.goodsCategory)} />
+        {load.truckType ? <Fact icon="truck" text={truckLabel(t, load.truckType)} /> : null}
         <Fact icon="box" text={tonnes(t, load.weightTonnes)} />
         <Fact icon="calendar" text={shortDate(lang, load.pickupDate)} />
       </View>
-      <View style={styles.foot}>
-        <View style={{ flex: 1 }}>
-          <AppText variant="caption" color="textMuted">{t('price')}</AppText>
-          <AppText variant="h2" numberOfLines={1}>{formatINR(load.offer)}</AppText>
+      {onOffer ? (
+        <>
+          <View style={styles.payRow}>
+            <AppText variant="small" color="textMuted">{t('expectedPayment')}</AppText>
+            <AppText variant="h2" numberOfLines={1}>{formatINR(load.offer)}</AppText>
+          </View>
+          <View style={styles.btnRow}>
+            <View style={{ flex: 1 }}><Button title={t('details')} size="md" variant="secondary" onPress={onPress} /></View>
+            <View style={{ flex: 1 }}><Button title={t('sendOfferShort')} size="md" iconLeft="send" onPress={onOffer} /></View>
+          </View>
+        </>
+      ) : (
+        <View style={styles.foot}>
+          <View style={{ flex: 1 }}>
+            <AppText variant="caption" color="textMuted">{t('price')}</AppText>
+            <AppText variant="h2" numberOfLines={1}>{formatINR(load.offer)}</AppText>
+          </View>
+          <Button title={action ?? t('view')} size="sm" fullWidth={false} iconRight="arrow-right" onPress={onPress} />
         </View>
-        <Button title={action ?? t('view')} size="sm" fullWidth={false} iconRight="arrow-right" onPress={onPress} />
-      </View>
+      )}
     </Card>
   );
 }
@@ -135,6 +151,8 @@ export function SupplierLoadLine({ load, onPress }: { load: Load; onPress: () =>
 }
 
 const styles = StyleSheet.create({
+  payRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.border },
+  btnRow: { flexDirection: 'row', gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   load: { gap: space.md },
   tags: { flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' },

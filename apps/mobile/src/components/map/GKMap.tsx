@@ -69,6 +69,16 @@ export function GKMap(props: GKMapProps) {
           <Polyline key={l.key} coordinates={coords} strokeColor={lineStyle[l.kind].color} strokeWidth={lineStyle[l.kind].weight - 1} lineDashPattern={lineStyle[l.kind].dashed || !l.encoded ? [12, 8] : undefined} tappable={!!l.onPress} onPress={l.onPress} zIndex={l.kind === 'main' ? 2 : 1} />
         ))}
         {points.map((p) => {
+          if ((p.kind === 'load' || p.kind === 'returnLoad') && p.label) {
+            // Price pill (₹12.8k), navy when selected. Key includes the selection so the static marker redraws.
+            return (
+              <Marker key={`${p.key}:${p.selected ? 1 : 0}`} coordinate={{ latitude: p.lat, longitude: p.lng }} title={p.title} onPress={p.onPress} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} zIndex={p.selected ? 25 : 10}>
+                <View style={[styles.pill, { backgroundColor: p.selected ? colors.navy : p.kind === 'load' ? colors.primary : colors.violet }]}>
+                  <AppText variant="caption" color="textInverse" style={{ fontWeight: '700' }}>{p.label}</AppText>
+                </View>
+              </Marker>
+            );
+          }
           const r = round[p.kind];
           if (r) {
             return (
@@ -101,5 +111,6 @@ const styles = StyleSheet.create({
   wrap: { borderRadius: radius.xl, overflow: 'hidden', backgroundColor: '#EEF3FF' },
   round: { alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#fff' },
   bubble: { backgroundColor: '#fff', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 3, marginBottom: 4 },
+  pill: { height: 30, paddingHorizontal: 12, borderRadius: 15, borderWidth: 2.5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   me: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#4285F4', borderWidth: 3, borderColor: '#fff' },
 });

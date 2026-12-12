@@ -1,9 +1,12 @@
-import type { BookingStatus } from '@goodskart/shared-types';
+import { formatINR, type BookingStatus } from '@goodskart/shared-types';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Button, CardSkeleton, EmptyState, ErrorState, PageTitle, Screen, Segmented } from '@/components/ui';
+import { AppText, Button, CardSkeleton, EmptyState, ErrorState, IconTile, Screen, Segmented } from '@/components/ui';
 import { useT } from '@/i18n';
 import { api } from '@/lib/api';
+import { useApi } from '@/lib/use-api';
+import { colors, radius, space } from '@/theme';
 import { usePaged } from '../market/usePaged';
 import { TripCard } from '../market/TripCard';
 
@@ -32,11 +35,27 @@ export function MyTripsScreen() {
       })
       .catch(() => undefined);
   }, []);
+  const home = useApi(() => api.me.driverHome());
+  const e = home.data?.earnings;
   const list = usePaged((page) => api.me.bookings({ page, pageSize: 10, ...query[tab] }), tab);
   return (
-    <Screen refreshing={list.refreshing} onRefresh={list.refetch}>
-      <PageTitle title={t('tabMyTrips')} />
-      <Segmented<Tab> value={tab} onChange={setTab} options={[{ value: 'active', label: t('tripsActive') }, { value: 'upcoming', label: t('tripsUpcoming') }, { value: 'done', label: t('tripsDoneTab') }]} />
+    <Screen refreshing={list.refreshing} onRefresh={() => { void list.refetch(); void home.refetch(); }}>
+      <View style={styles.head}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <AppText variant="caption" color="primary" style={styles.eyebrow}>{t('driverWorkspace')}</AppText>
+          <AppText variant="h1" accessibilityRole="header">{t('tabMyTrips')}</AppText>
+        </View>
+        <Button title={t('findALoad')} size="sm" iconLeft="search" fullWidth={false} onPress={() => router.push('/loads')} />
+      </View>
+      <Segmented<Tab>
+        value={tab}
+        onChange={setTab}
+        options={(['active', 'upcoming', 'done'] as Tab[]).map((v) => ({
+          value: v,
+          label: t(v === 'active' ? 'tripsActive' : v === 'upcoming' ? 'tripsUpcoming' : 'tripsDoneTab'),
+          count: v === tab && !list.loading && !list.error ? list.total : undefined,
+        }))}
+      />
       {list.loading ? (
         <CardSkeleton />
       ) : list.error ? (
@@ -55,6 +74,35 @@ export function MyTripsScreen() {
         ))
       )}
       {list.hasMore ? <Button title={t('loadMore')} variant="secondary" size="md" loading={list.loadingMore} onPress={list.loadMore} /> : null}
+      {e ? (
+        <View style={styles.earn}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <IconTile name="credit-card" tint="green" size={44} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <AppText variant="small" color="textMuted">{t('monthEarnings')}</AppText>
+              <AppText variant="h2" numberOfLines={1}>{formatINR(e.thisMonth)}</AppText>
+            </View>
+          </View>
+          <View style={styles.earnRow}>
+            <View style={styles.earnCell}>
+              <AppText variant="caption" color="textMuted">{t('todayEarned')}</AppText>
+              <AppText variant="bodyStrong">{formatINR(e.today)}</AppText>
+            </View>
+            <View style={styles.earnCell}>
+              <AppText variant="caption" color="textMuted">{t('completedTrips')}</AppText>
+              <AppText variant="bodyStrong">{String(home.data?.completedTrips ?? 0)}</AppText>
+            </View>
+          </View>
+        </View>
+      ) : null}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md },
+  eyebrow: { fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
+  earn: { gap: space.md, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  earnRow: { flexDirection: 'row', gap: space.sm },
+  earnCell: { flex: 1, gap: 2, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.background },
+});
