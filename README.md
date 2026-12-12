@@ -104,7 +104,7 @@ npm run export:web -w @goodskart/mobile   # Expo web bundle (catches bundling er
 - No static or mock users: the only built-in account is the admin you create with `db:seed`.
 
 **Next**, per `docs/architecture.md`:
-- MSG91 SMS in production (the code is ready and needs a DLT template).
+- Live SMS OTP with Fast2SMS or MSG91 (the code is ready for both and needs a DLT template).
 - Exact addresses (Places autocomplete). Pickup/drop still pick from a table of 67 Indian cities; freight estimates use assumed per-km rates (`packages/shared-types/src/freight.ts`).
 - Background GPS in your own development build (Expo Go can only share while the app is open).
 - Redis adapter for Socket.IO when there is more than one API server.

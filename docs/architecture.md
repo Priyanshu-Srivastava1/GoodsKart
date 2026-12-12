@@ -28,7 +28,7 @@ Errors always come back as `{ statusCode, message, code }` (see `HttpErrorFilter
 **Mobile: phone + 6-digit OTP.**
 - The endpoints are `/auth/otp/request`, `/auth/register` and `/auth/otp/verify`.
 - OTPs are stored only as an HMAC in `OtpChallenge`, with a resend cooldown, an hourly cap, 5 attempts and an atomic single use.
-- The SMS sender is `SmsSender`: `console` in dev, `msg91` in production.
+- The SMS sender is `SmsSender`: `console` in dev, `fast2sms` or `msg91` in production.
 
 **Tokens.**
 - The access JWT lasts 15 min.

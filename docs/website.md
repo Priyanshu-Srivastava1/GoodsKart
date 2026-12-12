@@ -32,7 +32,7 @@ The phone app (Expo Go, port 8081) is a separate task, **GoodsKart: phone app (E
 
 Only the mobile number. The first screen has two big language buttons (English / हिंदी), the number box, and
 "Get OTP". In development the OTP screen shows the blue "Test code" banner (no SMS is sent). Live SMS needs
-MSG91 (`SMS_PROVIDER=msg91`), unchanged from before.
+Fast2SMS (`SMS_PROVIDER=fast2sms`) or MSG91 (`SMS_PROVIDER=msg91`).
 
 ## What works on the website
 

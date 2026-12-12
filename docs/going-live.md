@@ -51,7 +51,9 @@ Copy the Key Id and Key Secret straight into the server file `deploy/api.env` (C
 
 ## Also needed before real customers
 
-- **SMS OTP**: live sign-in needs MSG91 with a DLT-registered sender and OTP template (TRAI rule).
+- **SMS OTP**: live sign-in needs Fast2SMS (`SMS_PROVIDER=fast2sms`) or MSG91 (`SMS_PROVIDER=msg91`) with a
+  DLT-registered sender and OTP template (TRAI rule). Fast2SMS: ₹50 free credit, then about ₹0.11 to ₹0.25 per OTP;
+  add the sender ID and template in its DLT Manager and copy the message ID into `FAST2SMS_OTP_MESSAGE_ID`.
   Until then `SMS_PROVIDER=console` sends no SMS, so real users can't sign in. DLT registration takes a few days.
 - **Static IP**: a VPS keeps the same IP, which covers Razorpay payouts (RazorpayX) later. Normal payment collection
   only needs your website domain approved.

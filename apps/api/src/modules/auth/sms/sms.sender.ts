@@ -36,7 +36,43 @@ export class Msg91SmsSender extends SmsSender {
   }
 }
 
+/**
+ * Fast2SMS DLT route. Needs FAST2SMS_API_KEY, a DLT sender ID added in Fast2SMS DLT Manager
+ * (FAST2SMS_SENDER_ID) and the message ID of a DLT-approved OTP template with exactly one {#var#},
+ * the code (FAST2SMS_OTP_MESSAGE_ID).
+ */
+@Injectable()
+export class Fast2SmsSender extends SmsSender {
+  private readonly logger = new Logger('SMS');
+  async sendOtp(phone: string, code: string) {
+    const { fast2smsApiKey, fast2smsSenderId, fast2smsMessageId, fast2smsUrl } = config.sms;
+    if (!fast2smsApiKey || !fast2smsSenderId || !fast2smsMessageId) {
+      this.logger.error('Fast2SMS is selected but FAST2SMS_API_KEY, FAST2SMS_SENDER_ID or FAST2SMS_OTP_MESSAGE_ID is empty');
+      throw new Error('SMS delivery failed');
+    }
+    const res = await fetch(fast2smsUrl, {
+      method: 'POST',
+      headers: { authorization: fast2smsApiKey, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        route: 'dlt',
+        sender_id: fast2smsSenderId,
+        message: fast2smsMessageId,
+        variables_values: code,
+        numbers: phone,
+      }),
+    });
+    // Fast2SMS can answer 200 with { return: false } on a bad template or empty wallet, so check both.
+    const body = (await res.json().catch(() => null)) as { return?: boolean; message?: unknown } | null;
+    if (!res.ok || body?.return !== true) {
+      this.logger.error(`Fast2SMS responded ${res.status}: ${JSON.stringify(body?.message ?? body)}`);
+      throw new Error('SMS delivery failed');
+    }
+  }
+}
+
+const senders = { msg91: Msg91SmsSender, fast2sms: Fast2SmsSender } as const;
+
 export const smsSenderProvider = {
   provide: SmsSender,
-  useClass: config.sms.provider === 'msg91' ? Msg91SmsSender : ConsoleSmsSender,
+  useClass: senders[config.sms.provider as keyof typeof senders] ?? ConsoleSmsSender,
 };
