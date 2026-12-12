@@ -50,7 +50,11 @@ export function Button({
       accessibilityLabel={title}
       accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
       disabled={isDisabled}
-      style={({ pressed }) => [
+      style={(state) => {
+        const { pressed } = state;
+        // Web: a light hover; everywhere: a small press-in.
+        const hovered = (state as { hovered?: boolean }).hovered;
+        return [
         styles.base,
         {
           height: heights[size],
@@ -62,8 +66,11 @@ export function Button({
           opacity: isDisabled && !loading ? 0.45 : 1,
         },
         (variant === 'primary' || variant === 'success') && !isDisabled && !pressed && styles.lift,
+        hovered && !pressed && !isDisabled && { opacity: 0.93 },
+        pressed && { transform: [{ scale: 0.97 }] },
         style,
-      ]}
+      ];
+      }}
       {...rest}>
       {loading ? (
         <ActivityIndicator color={variant === 'primary' || variant === 'dark' || variant === 'success' ? '#fff' : colors.primary} />

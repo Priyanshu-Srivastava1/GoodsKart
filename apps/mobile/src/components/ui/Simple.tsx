@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { colors, radius, shadow, space, type Tint, tints } from '@/theme';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
@@ -20,12 +20,26 @@ export function StepBar({ step, total, label }: { step: number; total: number; l
 
 /** Two or three big tabs inside a grey track (Active / Past). */
 export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[] }) {
+  // A white pill slides under the chosen tab.
+  const [w, setW] = useState(0);
+  const idx = Math.max(0, options.findIndex((o) => o.value === value));
+  const x = useRef(new Animated.Value(idx)).current;
+  useEffect(() => {
+    Animated.spring(x, { toValue: idx, useNativeDriver: true, friction: 10, tension: 90 }).start();
+  }, [idx, x]);
+  const seg = w ? (w - 8 - 4 * (options.length - 1)) / options.length : 0;
   return (
-    <View style={styles.track} accessibilityRole="tablist">
+    <View style={styles.track} accessibilityRole="tablist" onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      {seg ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.segPill, { width: seg, transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, seg + 4] }) }] }]}
+        />
+      ) : null}
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={o.label} style={[styles.segBtn, on && styles.segBtnOn]}>
+          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={o.label} style={[styles.segBtn, on && !seg && styles.segBtnOn]}>
             <AppText variant={options.length > 2 ? 'smallStrong' : 'bodyStrong'} color={on ? 'text' : 'textMuted'} numberOfLines={1} style={{ flexShrink: 1 }}>{o.label}</AppText>
             {o.count != null ? (
               <View style={[styles.segCount, on && styles.segCountOn]}>
@@ -145,6 +159,7 @@ const styles = StyleSheet.create({
   segOn: { backgroundColor: colors.primary },
   track: { flexDirection: 'row', backgroundColor: colors.canvas, borderRadius: radius.lg, padding: 4, gap: 4 },
   segBtn: { flex: 1, minHeight: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, paddingHorizontal: 6 },
+  segPill: { position: 'absolute', left: 4, top: 4, bottom: 4, borderRadius: radius.md, backgroundColor: colors.surface, shadowColor: '#0C1B3D', shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   segBtnOn: { backgroundColor: colors.surface, shadowColor: '#0C1B3D', shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, alignSelf: 'flex-start' },
   tile: { flex: 1, minHeight: 132, borderRadius: radius.xl, padding: space.lg, justifyContent: 'space-between', gap: space.md },

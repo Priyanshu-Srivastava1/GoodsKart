@@ -1,6 +1,6 @@
 import { formatIndianPhone, type DocumentRecord, type DocumentType, type KycStatus } from '@goodskart/shared-types';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { AppText, Avatar, Button, Card, CardSkeleton, ErrorState, Icon, IconTile, ListRow, Screen, SectionHeader, StatusPill } from '@/components/ui';
 import { LangToggle, useI18n } from '@/i18n';
 import { kycText } from '@/i18n/labels';
@@ -140,7 +140,15 @@ export function ProfileScreen() {
           </>
         )}
         <ListRow icon="user" tint="blue" title={t('personalDetails')} onPress={() => router.push('/account/details')} />
-        <ListRow icon="globe" tint="sky" title={t('language')} right={<LangToggle />} onPress={() => setLang(lang === 'en' ? 'hi' : 'en')} last />
+        <ListRow icon="globe" tint="sky" title={t('language')} right={<LangToggle />} onPress={() => setLang(lang === 'en' ? 'hi' : 'en')} />
+        <ListRow
+          icon="help-circle"
+          tint="violet"
+          title={t('helpSupport')}
+          // The same Contact page the welcome screen links to (served with the website).
+          onPress={() => void Linking.openURL(`${Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_WEBSITE_URL ?? 'https://goodskart.in')}/contact.html`)}
+          last
+        />
       </Card>
 
       <Button

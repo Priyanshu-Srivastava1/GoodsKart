@@ -45,7 +45,12 @@ export function SupplierLoadScreen() {
   };
 
   const l = q.data;
-  const pending = l?.quotes.filter((x) => x.status === 'PENDING') ?? [];
+  const pending = (l?.quotes.filter((x) => x.status === 'PENDING') ?? []).slice().sort((a, b) => a.amount - b.amount);
+  // Compare offers side by side: only real facts from the offers themselves.
+  const lowest = pending.length > 1 ? pending[0]!.id : undefined;
+  const rated = pending.filter((x) => x.driver.rating != null);
+  const topRated = rated.length > 1 ? rated.reduce((a, b) => ((b.driver.rating ?? 0) > (a.driver.rating ?? 0) ? b : a)).id : undefined;
+  const badgesFor = (id: string) => [id === lowest ? t('lowestPrice') : null, id === topRated ? t('topRated') : null].filter((x): x is string => !!x);
   const closed = l?.quotes.filter((x) => x.status !== 'PENDING') ?? [];
   const closedText = (s: string) => (s === 'ACCEPTED' ? t('offerAccepted') : s === 'DECLINED' ? t('offerDeclined') : t('offerWithdrawn'));
 
@@ -88,6 +93,7 @@ export function SupplierLoadScreen() {
                     <QuoteRow
                       key={x.id}
                       quote={x}
+                      badges={badgesFor(x.id)}
                       right={
                         <View style={{ gap: space.sm }}>
                           <Button title={t('acceptBook')} iconLeft="check" size="md" loading={busy === `a${x.id}`} disabled={!!busy} onPress={() => run(`a${x.id}`, () => api.loads.acceptQuote(l.id, x.id))} />

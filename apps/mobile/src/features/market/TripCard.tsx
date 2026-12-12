@@ -90,7 +90,7 @@ export function TripCard({ booking, role, onChanged }: { booking: Booking; role:
                   <AppText variant="caption" color="textMuted">{`${Math.round(stageProgress(b.tripStage) * 100)}%`}</AppText>
                 </View>
                 <View style={{ height: 6, borderRadius: radius.pill, backgroundColor: colors.canvas, overflow: 'hidden' }}>
-                  <View style={{ height: 6, width: `${Math.round(stageProgress(b.tripStage) * 100)}%`, borderRadius: radius.pill, backgroundColor: colors.primary }} />
+                  <View style={{ height: 6, width: `${Math.round(stageProgress(b.tripStage) * 100)}%`, borderRadius: radius.pill, backgroundColor: colors.success }} />
                 </View>
               </View>
             ) : null}

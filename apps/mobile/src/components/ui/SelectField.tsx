@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,8 +15,14 @@ export function SelectField({
   onChange,
   placeholder = 'Select',
   error,
+  hideLabel = false,
+  lead,
 }: {
   label: string;
+  /** Label only for screen readers and the picker title (compact search boxes). */
+  hideLabel?: boolean;
+  /** Small mark before the value (route dot). */
+  lead?: React.ReactNode;
   value: string | undefined;
   options: readonly string[];
   onChange: (v: string) => void;
@@ -28,13 +35,14 @@ export function SelectField({
   const filtered = useMemo(() => options.filter((o) => o.toLowerCase().includes(q.toLowerCase())), [options, q]);
   return (
     <View style={{ gap: space.sm }}>
-      <AppText variant="smallStrong">{label}</AppText>
+      {hideLabel ? null : <AppText variant="smallStrong">{label}</AppText>}
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={label}
         style={[styles.field, error && { borderColor: colors.danger }]}>
-        <AppText variant="body" color={value ? 'text' : 'textSubtle'} style={{ flex: 1 }}>
+        {lead}
+        <AppText variant="body" color={value ? 'text' : 'textSubtle'} style={{ flex: 1 }} numberOfLines={1}>
           {value || placeholder}
         </AppText>
         <Icon name="chevron-down" size={18} color="textMuted" />
@@ -91,6 +99,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: space.md,
   },
   sheet: { flex: 1, backgroundColor: colors.surface },
   sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: space.xl },
