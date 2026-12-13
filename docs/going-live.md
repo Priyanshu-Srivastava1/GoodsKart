@@ -51,8 +51,7 @@ Copy the Key Id and Key Secret straight into the server file `deploy/api.env` (C
 
 ## Also needed before real customers
 
-- **SMS OTP**: live sign-in needs MSG91 with a DLT-registered sender and OTP template (TRAI rule).
-  Until then `SMS_PROVIDER=console` sends no SMS, so real users can't sign in. DLT registration takes a few days.
+- Enable Firebase Phone sign-in, SMS delivery to India and the live website domain. [Firebase setup](website.md#sign-in)
 - **Static IP**: a VPS keeps the same IP, which covers Razorpay payouts (RazorpayX) later. Normal payment collection
   only needs your website domain approved.
 - **Google Maps**: optional. With `MAPS_PROVIDER=none` the site uses free maps. Switch on when Google billing is approved.

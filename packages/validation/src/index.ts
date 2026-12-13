@@ -43,6 +43,7 @@ export const drivingLicenceSchema = z
 export const pincodeSchema = z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a valid 6-digit PIN code');
 
 export const requestOtpSchema = z.object({ phone: indianPhoneSchema });
+export const firebasePhoneSchema = z.object({ idToken: z.string().min(1).max(16384) }).strict();
 export const verifyOtpSchema = z.object({ phone: indianPhoneSchema, code: otpSchema });
 
 export const registerSchema = z.object({

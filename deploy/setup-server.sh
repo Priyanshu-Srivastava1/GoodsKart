@@ -20,7 +20,7 @@ fi
 if [ ! -f api.env ]; then
   cp api.env.example api.env
   sed -i "s/^JWT_ACCESS_SECRET=.*/JWT_ACCESS_SECRET=$(openssl rand -hex 32)/; s/^OTP_SECRET=.*/OTP_SECRET=$(openssl rand -hex 32)/" api.env
-  echo "Created deploy/api.env: fill in ADMIN_EMAIL, ADMIN_PASSWORD, MSG91 and Razorpay keys, then run this script again."
+  echo "Created deploy/api.env: fill in ADMIN_EMAIL, ADMIN_PASSWORD and Razorpay keys, then run this script again."
   exit 0
 fi
 

@@ -15,6 +15,7 @@ function secret(name: string): string {
 const websiteUrl = (process.env.WEBSITE_URL ?? '').trim().replace(/\/+$/, '');
 
 export const config = {
+  firebaseProjectId: process.env.FIREBASE_PROJECT_ID?.trim() || 'gokart-d488c',
   isProd: process.env.NODE_ENV === 'production',
   port: Number(process.env.PORT ?? 4000),
   corsOrigins: (process.env.CORS_ORIGINS ?? '')
@@ -34,14 +35,7 @@ export const config = {
     resendAfterSeconds: Number(process.env.OTP_RESEND_SECONDS ?? 30),
     maxPerHour: Number(process.env.OTP_MAX_PER_HOUR ?? 5),
     maxAttempts: 5,
-    /**
-     * Print codes to the API console and return them to the app ("Test code" banner). Off in production,
-     * unless OTP_TEST_MODE_IN_PRODUCTION=true: a pre-launch test server with no SMS provider. Anyone can
-     * then sign in as any phone number, so turn it off before real users arrive.
-     */
-    devLog:
-      process.env.OTP_DEV_LOG === 'true' &&
-      (process.env.NODE_ENV !== 'production' || process.env.OTP_TEST_MODE_IN_PRODUCTION === 'true'),
+    devLog: process.env.OTP_DEV_LOG === 'true' && process.env.NODE_ENV !== 'production',
   },
   sms: {
     provider: (process.env.SMS_PROVIDER ?? 'console') as 'console' | 'msg91',

@@ -1,7 +1,8 @@
-import { Body, Controller, HttpCode, Post, Req } from '@nestjs/common';
+import { Body, Controller, HttpCode, NotFoundException, Post, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import {
   adminLoginSchema,
+  firebasePhoneSchema,
   refreshSchema,
   registerSchema,
   requestOtpSchema,
@@ -18,6 +19,14 @@ import { TokenService, type ClientInfo } from './token.service';
 
 export const clientInfo = (req: Request): ClientInfo => ({ ip: req.ip, userAgent: req.headers['user-agent'] });
 
+// Kept for the integration suite and local GPS simulator. Never issue local OTPs on a deployed API.
+const localOtpGuard = {
+  canActivate() {
+    if (process.env.NODE_ENV === 'test' || (process.env.NODE_ENV !== 'production' && process.env.LOCAL_OTP_TOOLS === 'true')) return true;
+    throw new NotFoundException();
+  },
+};
+
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -26,7 +35,15 @@ export class AuthController {
   ) {}
 
   @Public()
+  @Post('firebase/phone')
+  @HttpCode(200)
+  firebasePhone(@Body(new ZodPipe(firebasePhoneSchema)) body: { idToken: string }, @Req() req: Request) {
+    return this.auth.firebaseLogin(body.idToken, clientInfo(req));
+  }
+
+  @Public()
   @Post('otp/request')
+  @UseGuards(localOtpGuard)
   @HttpCode(200)
   requestOtp(@Body(new ZodPipe(requestOtpSchema)) body: RequestOtpInput, @Req() req: Request) {
     return this.auth.requestOtp(body.phone, clientInfo(req));
@@ -34,6 +51,7 @@ export class AuthController {
 
   @Public()
   @Post('register')
+  @UseGuards(localOtpGuard)
   @HttpCode(200)
   register(@Body(new ZodPipe(registerSchema)) body: RegisterInput, @Req() req: Request) {
     return this.auth.register({ name: body.name, phone: body.phone, email: body.email || undefined }, clientInfo(req));
@@ -41,6 +59,7 @@ export class AuthController {
 
   @Public()
   @Post('otp/verify')
+  @UseGuards(localOtpGuard)
   @HttpCode(200)
   verifyOtp(@Body(new ZodPipe(verifyOtpSchema)) body: VerifyOtpInput, @Req() req: Request) {
     return this.auth.verifyOtp(body.phone, body.code, clientInfo(req));

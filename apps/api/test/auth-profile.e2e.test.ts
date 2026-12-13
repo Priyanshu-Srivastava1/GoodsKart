@@ -2,6 +2,7 @@ import { after, before, describe, it } from 'node:test';
 import type { INestApplication } from '@nestjs/common';
 import { bootApp, expect, fresh, PNG, type CapturingSms } from './helpers';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { FirebasePhoneService } from '../src/modules/auth/firebase-phone.service';
 
 const P = '/api/v1';
 let app: INestApplication;
@@ -25,6 +26,30 @@ async function otpLogin(phone: string) {
 }
 
 describe('registration + OTP login', () => {
+  it('disables all local OTP routes in production', async () => {
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      for (const path of ['otp/request', 'otp/verify', 'register']) {
+        await http().post(`${P}/auth/${path}`).send({}).expect(404);
+      }
+    } finally {
+      process.env.NODE_ENV = previous;
+    }
+  });
+
+  it('opens the same GoodsKart account on repeated Firebase phone sign-ins', async (t) => {
+    const phone = fresh.phone();
+    t.mock.method(app.get(FirebasePhoneService), 'verify', async () => phone);
+    const login = () => http().post(`${P}/auth/firebase/phone`).send({ idToken: 'firebase-test-token' }).expect(200);
+    const first = (await login()).body;
+    expect(first.user.phone).toBe(phone);
+    expect(first.needsOnboarding).toBe(true);
+    expect((await login()).body.user.id).toBe(first.user.id);
+    await http().get(`${P}/me`).set(bearer(first.accessToken)).expect(200);
+    await http().post(`${P}/auth/firebase/phone`).send({ idToken: 'firebase-test-token', phone: fresh.phone() }).expect(400);
+  });
+
   it('registers a new user only after the OTP is verified', async () => {
     const phone = fresh.phone();
     const email = `e2e+${phone}@example.com`;

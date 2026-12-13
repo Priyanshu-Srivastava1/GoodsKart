@@ -17,7 +17,7 @@
     "db:seed:demo": "tsx prisma/seed-demo.ts",
     "db:studio": "prisma studio",
     "gps:simulate": "node scripts/simulate-gps.mjs",
-    "test:e2e": "tsc -p tsconfig.e2e.json && node --test --test-concurrency=1 dist-e2e/test/auth-profile.e2e.test.js dist-e2e/test/marketplace.e2e.test.js dist-e2e/test/verification-manual.e2e.test.js dist-e2e/test/verification-digilocker.e2e.test.js dist-e2e/test/trip-tracking.e2e.test.js dist-e2e/test/maps-google.e2e.test.js dist-e2e/test/maps-module.e2e.test.js dist-e2e/test/payments.e2e.test.js"
+    "test:e2e": "tsc -p tsconfig.e2e.json && node --test --test-concurrency=1 dist-e2e/test/firebase-phone.test.js dist-e2e/test/auth-profile.e2e.test.js dist-e2e/test/marketplace.e2e.test.js dist-e2e/test/verification-manual.e2e.test.js dist-e2e/test/verification-digilocker.e2e.test.js dist-e2e/test/trip-tracking.e2e.test.js dist-e2e/test/maps-google.e2e.test.js dist-e2e/test/maps-module.e2e.test.js dist-e2e/test/payments.e2e.test.js"
   },
   "dependencies": {
     "@goodskart/shared-types": "0.1.0",
@@ -31,6 +31,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "fast-xml-parser": "^5.12.1",
+    "firebase-admin": "^13.10.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",

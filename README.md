@@ -14,10 +14,10 @@ India-wide truck logistics marketplace that connects truck drivers with supplier
 
 ## Requirements
 
-- **Node.js 22 LTS** (22.13+) recommended. The API and admin also run on Node 20.19+, but Expo SDK 58 / React Native 0.88 need 22.13+.
+- **Node.js 24 LTS** (24.15+ recommended for the Firebase-enabled workspace).
 - npm 10+
 - **PostgreSQL 16 + PostGIS 3**: run `docker compose up -d` (see `docker-compose.yml`) or use a native install. Windows steps for both are in [docs/setup-windows.md](docs/setup-windows.md).
-- For devices: Expo Go (SDK 58) on your phone, or Android Studio / Xcode for simulators.
+- For native phone sign-in, use an Android or iOS development build with the Firebase config for that platform.
 
 ## First run
 
@@ -35,25 +35,23 @@ npm run db:seed             # create the admin account from ADMIN_EMAIL / ADMIN_
 Open three terminals (or VS Code: Terminal > Run Task > "GoodsKart: start all"):
 
 ```bash
-npm run dev:api      # http://localhost:4000/api/v1    (OTP codes are printed in this terminal in dev)
+npm run dev:api      # http://localhost:4000/api/v1
 npm run dev:web      # http://localhost:3000           WEBSITE for drivers and suppliers, mobile number + OTP only
 npm run dev:admin    # http://localhost:3001/admin     admin console for staff (ADMIN_EMAIL / ADMIN_PASSWORD)
 ```
 
 The website is the product for now; the phone app comes later from the same `apps/mobile` code
-(`npm run dev:mobile` still starts Expo Go on 8081). Website details, GPS/https rules and going live: [docs/website.md](docs/website.md).
+(`npm run dev:mobile` starts Metro on 8081). Website details, GPS/https rules and going live: [docs/website.md](docs/website.md).
 
-Still on Node 20? Expo SDK 58 needs `Promise.withResolvers` (Node 22). `npm run dev:web`, `npm run build:web` and `npm run dev:mobile` already load the small polyfill in `apps/mobile/scripts/node20-polyfill.cjs`, so they work on Node 20 too.
+Enable the Firebase Phone provider, authorize the website domain and configure a fictional test number before trying sign-in. [Firebase setup](docs/website.md#sign-in)
 
-In development (`OTP_DEV_LOG=true`) the OTP screen also shows a blue "Test code" banner, so you can sign in on a phone without looking at the API terminal. It never appears when `OTP_DEV_LOG` is off.
-
-Website on a phone: open `http://<your computer's LAN IP>:3000`; it finds the API on port 4000 of the same address. (Phone GPS sharing needs https; see docs/website.md.) Expo Go app on a phone: set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to your computer's LAN IP, for example `http://192.168.1.20:4000/api/v1`.
+For phone browser testing, open the website over HTTPS on an authorized domain. For a native development build, set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to an API address reachable from the device.
 
 ### Try the whole flow
 
 The app opens with an **EN | हि** switch; every screen works in English and Hindi.
 
-1. **Sign up (4 short steps):** mobile number → OTP (printed in the API terminal) → "I drive a truck" or "I send goods" plus your name → a short setup (driver: truck number, type, capacity, then licence number and home city; supplier: business name and what you usually send). Documents are added later from Profile.
+1. **Sign up (4 short steps):** mobile number → Firebase SMS code → "I drive a truck" or "I send goods" plus your name → a short setup (driver: truck number, type, capacity, then licence number and home city; supplier: business name and what you usually send). Documents are added later from Profile.
 2. **Driver Profile** shows "Profile N% complete" and a status chip for each document. Upload them there.
 3. **Driver truck and licence:** Profile → My trucks → **Verify truck** (check with the government record if switched on, upload the RC, fix details) and Profile → Driving licence. With `VERIFICATION_PROVIDER=none` (the default) the app says the online check is off and the admin reviews the uploads.
    **Admin:** Verification → Pending trucks → open the RC → Approve or Reject with a reason. Drivers → open the driver → approve the documents → Verify. A truck is only approved with an RC upload or a matched record. See [docs/verification.md](docs/verification.md).
@@ -87,7 +85,7 @@ npm run export:web -w @goodskart/mobile   # Expo web bundle (catches bundling er
 ## What is real and what is next
 
 **Real today**
-- Phone OTP registration and login with hashed, rate-limited codes.
+- Firebase phone OTP registration and login for drivers and suppliers.
 - 15-minute access tokens and rotating 30-day refresh tokens, with reuse detection and server-side logout.
 - Role-based access control (supplier, driver, admin).
 - Supplier and driver profiles, vehicles, addresses with PostGIS points, and KYC document upload.
@@ -104,7 +102,6 @@ npm run export:web -w @goodskart/mobile   # Expo web bundle (catches bundling er
 - No static or mock users: the only built-in account is the admin you create with `db:seed`.
 
 **Next**, per `docs/architecture.md`:
-- MSG91 SMS in production (the code is ready and needs a DLT template).
 - Exact addresses (Places autocomplete). Pickup/drop still pick from a table of 67 Indian cities; freight estimates use assumed per-km rates (`packages/shared-types/src/freight.ts`).
 - Background GPS in your own development build (Expo Go can only share while the app is open).
 - Redis adapter for Socket.IO when there is more than one API server.

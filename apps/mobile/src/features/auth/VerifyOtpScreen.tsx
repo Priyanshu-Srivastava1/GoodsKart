@@ -1,25 +1,27 @@
 import { formatIndianPhone } from '@goodskart/shared-types';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Banner, Button, OtpInput, Screen, StepBar, TopRow } from '@/components/ui';
 import { useT } from '@/i18n';
 import { api } from '@/lib/api';
 import { homeRouteFor, useAuth } from '@/lib/auth';
-import { errorMessage } from '@/lib/use-api';
 import { space } from '@/theme';
+import { requestPhoneCode } from './firebase-phone';
+import { getChallenge, phoneError, setChallenge } from './phone-challenge';
 
 /** Sign-up step 2: the 6-digit code. Existing users go straight to Home. */
 export function VerifyOtpScreen() {
   const t = useT();
-  const { phone = '', devCode: initialDevCode } = useLocalSearchParams<{ phone: string; devCode?: string }>();
-  // Development only: the API returns the code when OTP_DEV_LOG=true, since no SMS is sent.
-  const [devCode, setDevCode] = useState(initialDevCode);
+  const { phone = '' } = useLocalSearchParams<{ phone: string }>();
+  const [challenge, updateChallenge] = useState(() => getChallenge(phone));
+  const busy = useRef(false);
   const { signIn } = useAuth();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(false);
-  const [seconds, setSeconds] = useState(30);
+  const [confirmed, setConfirmed] = useState(false);
+  const [seconds, setSeconds] = useState(challenge ? 30 : 0);
 
   useEffect(() => {
     if (seconds <= 0) return;
@@ -27,34 +29,50 @@ export function VerifyOtpScreen() {
     return () => clearTimeout(id);
   }, [seconds]);
 
-  const verify = async (value = code) => {
-    if (value.length !== 6) return;
+  const verify = useCallback(async (value?: string) => {
+    if (!challenge || busy.current) return;
+    busy.current = true;
     setLoading(true);
     setError(undefined);
     try {
-      const session = await api.auth.verifyOtp(phone, value);
+      const token = await challenge.token(value);
+      setConfirmed(true);
+      const session = await api.auth.firebasePhone(token);
       await signIn(session);
+      setChallenge();
       router.replace(homeRouteFor(session.user, session.needsOnboarding));
     } catch (e) {
-      setError(errorMessage(e));
+      setError(phoneError(e, t));
       setCode('');
     } finally {
+      busy.current = false;
+      setLoading(false);
+    }
+  }, [challenge, signIn, t]);
+
+  useEffect(() => challenge?.onAutomaticVerification?.(() => void verify()), [challenge, verify]);
+
+  const resend = async () => {
+    if (busy.current || seconds > 0) return;
+    busy.current = true;
+    setLoading(true);
+    setError(undefined);
+    try {
+      await requestPhoneCode(phone);
+      updateChallenge(getChallenge(phone));
+      setConfirmed(false);
+      setCode('');
+      setSeconds(30);
+    } catch (e) {
+      setError(phoneError(e, t));
+    } finally {
+      busy.current = false;
       setLoading(false);
     }
   };
 
-  const resend = async () => {
-    try {
-      const r = await api.auth.requestOtp(phone);
-      setSeconds(r.retryAfterSeconds);
-      setDevCode(r.devCode);
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  };
-
   return (
-    <Screen footer={<Button title={t('verify')} loading={loading} disabled={code.length !== 6} onPress={() => verify()} />}>
+    <Screen footer={<Button title={t(confirmed ? 'retry' : 'verify')} loading={loading} disabled={!challenge || (!confirmed && code.length !== 6)} onPress={() => verify(code)} />}>
       <TopRow back />
       <StepBar step={2} total={4} />
       <View style={{ gap: space.xs }}>
@@ -70,7 +88,6 @@ export function VerifyOtpScreen() {
           if (v.length === 6) void verify(v);
         }}
       />
-      {devCode ? <Banner icon="info" tint="blue" title={`Test code: ${devCode}`} message="Test mode. No SMS is sent." /> : null}
       {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
       {seconds > 0 ? (
         <AppText variant="small" color="textMuted">{t('resendIn', { s: `0:${String(seconds).padStart(2, '0')}` })}</AppText>

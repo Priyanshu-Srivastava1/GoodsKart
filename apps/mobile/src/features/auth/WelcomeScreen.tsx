@@ -1,11 +1,11 @@
 import { indianPhoneSchema } from '@goodskart/validation';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Linking, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText, Banner, Button, Icon, Screen, TextField } from '@/components/ui';
 import { LangChooser, useT } from '@/i18n';
-import { api } from '@/lib/api';
-import { errorMessage } from '@/lib/use-api';
+import { requestPhoneCode } from './firebase-phone';
+import { phoneError } from './phone-challenge';
 import { colors, radius, space } from '@/theme';
 
 /**
@@ -20,19 +20,23 @@ export function WelcomeScreen() {
   const [error, setError] = useState<string>();
   const [serverError, setServerError] = useState<string>();
   const [loading, setLoading] = useState(false);
+  const sending = useRef(false);
 
   const submit = async () => {
+    if (sending.current) return;
     setServerError(undefined);
     const parsed = indianPhoneSchema.safeParse(phone);
     if (!parsed.success) return setError(t('phoneInvalid'));
     setError(undefined);
+    sending.current = true;
     setLoading(true);
     try {
-      const r = await api.auth.requestOtp(parsed.data);
-      router.push({ pathname: '/verify', params: { phone: parsed.data, ...(r.devCode ? { devCode: r.devCode } : {}) } });
+      await requestPhoneCode(parsed.data);
+      router.push({ pathname: '/verify', params: { phone: parsed.data } });
     } catch (e) {
-      setServerError(errorMessage(e));
+      setServerError(phoneError(e, t));
     } finally {
+      sending.current = false;
       setLoading(false);
     }
   };

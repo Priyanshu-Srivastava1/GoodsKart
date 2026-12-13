@@ -13,10 +13,7 @@ Base URL: `http://localhost:4000/api/v1`. JSON in, JSON out.
   - Only its SHA-256 hash is stored, in `RefreshToken`.
   - Each `/auth/refresh` call returns a **new pair** and revokes the old refresh token.
   - Presenting a revoked token again is treated as theft, and the server revokes the **whole session family**.
-- **OTP:**
-  - 6 digits, valid for 5 minutes, stored as an HMAC.
-  - Resend is allowed after 30 s, with at most 5 codes per hour per phone.
-  - Each code gets 5 attempts and can be used once.
+- **Phone sign-in:** Firebase verifies the SMS code. The API verifies the Firebase ID token and uses its signed phone number to create or resume a GoodsKart account.
 - **Roles:** `SUPPLIER`, `DRIVER`, `ADMIN`.
   - Every route needs a valid access token unless it is marked public.
   - Role-restricted routes return **403** to other roles.
@@ -38,9 +35,7 @@ Base URL: `http://localhost:4000/api/v1`. JSON in, JSON out.
 | Method | Path | Auth | Body / query | Returns |
 | --- | --- | --- | --- | --- |
 | GET | `/health` | public | | `{ status, database, uptimeSeconds }` |
-| POST | `/auth/otp/request` | public | `{ phone }` | `{ retryAfterSeconds, expiresInSeconds }` |
-| POST | `/auth/register` | public | `{ name, phone, email?, acceptTerms: true }` | `{ retryAfterSeconds, expiresInSeconds }` (the account is created on verify) |
-| POST | `/auth/otp/verify` | public | `{ phone, code }` | `AuthSession` (tokens + user + needsOnboarding) |
+| POST | `/auth/firebase/phone` | public | `{ idToken }` | `AuthSession` (tokens + user + needsOnboarding) |
 | POST | `/auth/admin/login` | public | `{ email, password }` | `AuthSession` |
 | POST | `/auth/refresh` | public | `{ refreshToken }` | `TokenPair` (rotated) |
 | POST | `/auth/logout` | public | `{ refreshToken }` | 204 |

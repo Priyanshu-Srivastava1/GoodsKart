@@ -132,6 +132,7 @@ export function createEndpoints(http: HttpClient) {
 
     auth: {
       requestOtp: (phone: string) => http.post<OtpRequestResponse>('/auth/otp/request', { phone }),
+      firebasePhone: (idToken: string) => http.post<AuthSession>('/auth/firebase/phone', { idToken }),
       verifyOtp: (phone: string, code: string) => http.post<AuthSession>('/auth/otp/verify', { phone, code }),
       register: (body: { name: string; phone: string; email?: string }) =>
         http.post<OtpRequestResponse>('/auth/register', { ...body, acceptTerms: true }),

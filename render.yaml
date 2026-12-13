@@ -16,7 +16,7 @@ services:
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_VERSION
-        value: "20"
+        value: "24"
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
@@ -29,13 +29,8 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
-      # Pre-launch: no SMS provider, so the code shows on screen. Turn off before real users.
-      - key: SMS_PROVIDER
-        value: console
-      - key: OTP_DEV_LOG
-        value: "true"
-      - key: OTP_TEST_MODE_IN_PRODUCTION
-        value: "true"
+      - key: FIREBASE_PROJECT_ID
+        value: gokart-d488c
       - key: WEBSITE_URL
         value: https://goodskart-mobile.vercel.app
       - key: CORS_ORIGINS

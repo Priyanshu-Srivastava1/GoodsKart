@@ -121,7 +121,7 @@ Live keys (`rzp_live_...`) are refused until `PAYMENTS_ALLOW_LIVE=true`.
    or open the site over https (for example a `cloudflared` tunnel) to test on the phone.
 
 **B. Supplier watching a booked truck (GPS simulator, development only)**
-1. In `apps/api/.env` set `OTP_DEV_LOG=true` (development only; it never works with NODE_ENV=production). Restart dev:api.
+1. In the local `apps/api/.env`, set `LOCAL_OTP_TOOLS=true` and `OTP_DEV_LOG=true` for the simulator. Restart dev:api.
 2. Book a load and let a driver accept it. As the driver, open the trip and press **Start Trip** (and later Goods Loaded / Start Delivery).
 3. In a new terminal: `npm run gps:simulate -- --phone <driver mobile number>`
    It signs in as that driver with the dev code and sends a GPS point every 2 seconds along the route
