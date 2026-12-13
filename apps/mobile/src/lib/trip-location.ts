@@ -95,7 +95,23 @@ if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.addE
 }
 
 /** Start (or resume) sharing for a live trip. Returns false if location permission was refused. */
-export async function startSharing(bookingId: string): Promise<boolean> {
+let starting: Promise<boolean> | null = null;
+export function startSharing(bookingId: string): Promise<boolean> {
+  // Start Trip and the screen's "trip is live" effect both ask at once: run one start at a time, so two GPS
+  // watchers never run side by side and a late stop can't switch off the one that just started.
+  const run = async () => {
+    if (starting) await starting.catch(() => undefined);
+    return startSharingNow(bookingId);
+  };
+  const p = run();
+  starting = p;
+  void p.finally(() => {
+    if (starting === p) starting = null;
+  });
+  return p;
+}
+
+async function startSharingNow(bookingId: string): Promise<boolean> {
   if (state.bookingId === bookingId && state.mode !== 'off') return true;
   await stopSharing();
   if (Platform.OS === 'web') return startWeb(bookingId);
@@ -136,6 +152,33 @@ export async function startSharing(bookingId: string): Promise<boolean> {
 }
 
 /**
+ * Browsers report a new position every second or so while moving. Send at most one fix every WEB_SEND_MS
+ * (always the newest), which keeps the truck moving smoothly for the supplier without flooding the free server.
+ */
+const WEB_SEND_MS = 4000;
+let lastWebSend = 0;
+let queuedFix: TrackingLocationInput | null = null;
+let queuedTimer: ReturnType<typeof setTimeout> | null = null;
+function throttledSend(fix: TrackingLocationInput) {
+  const wait = lastWebSend + WEB_SEND_MS - Date.now();
+  if (wait <= 0) {
+    lastWebSend = Date.now();
+    void send(fix);
+    return;
+  }
+  queuedFix = fix;
+  queuedTimer ??= setTimeout(() => {
+    queuedTimer = null;
+    const f = queuedFix;
+    queuedFix = null;
+    if (f && state.bookingId === f.bookingId && state.mode !== 'off') {
+      lastWebSend = Date.now();
+      void send(f);
+    }
+  }, wait);
+}
+
+/**
  * Website: navigator.geolocation while the page is open, plus a screen wake lock so the phone does not go to
  * sleep (a sleeping phone stops sending). Browsers give GPS only to https pages and to localhost.
  */
@@ -152,8 +195,10 @@ function startWeb(bookingId: string): boolean {
   set({ bookingId, mode: 'foreground', problem: null });
   void keepScreenOn(true);
   webWatch = geo.watchPosition(
-    (p) => void send({ bookingId, lat: p.coords.latitude, lng: p.coords.longitude, accuracyM: p.coords.accuracy, heading: p.coords.heading, speedKmph: p.coords.speed != null ? Math.round(p.coords.speed * 3.6) : null, at: new Date(p.timestamp).toISOString() }),
-    () => set({ problem: 'denied', mode: 'off' }),
+    (p) => throttledSend({ bookingId, lat: p.coords.latitude, lng: p.coords.longitude, accuracyM: p.coords.accuracy, heading: p.coords.heading, speedKmph: p.coords.speed != null ? Math.round(p.coords.speed * 3.6) : null, at: new Date(p.timestamp).toISOString() }),
+    // Only a refused permission stops sharing. "Position unavailable" / timeout are normal on a moving phone
+    // (tunnels, flyovers, indoors): keep the watch running, the next good fix goes out by itself.
+    (e) => (e.code === 1 ? set({ problem: 'denied', mode: 'off' }) : set({ problem: 'error' })),
     { enableHighAccuracy: true, maximumAge: 15_000 },
   );
   return true;
@@ -209,6 +254,8 @@ export function useSharing(): SharingState {
   const [s, setS] = useState(state);
   useEffect(() => {
     listeners.add(setS);
+    // Catch up on any change made between the first render and this subscription (e.g. Start Trip turning sharing on).
+    setS(state);
     return () => void listeners.delete(setS);
   }, []);
   return s;

@@ -105,7 +105,12 @@ export const lineStyle = {
 /** Apply the art's rotation to a marker element (both engines). */
 export function applyRotation(root: HTMLElement | null | undefined, rotate?: number) {
   const r = root?.querySelector<HTMLElement>('[data-rot]');
-  if (r && rotate != null) r.style.transform = `rotate(${Math.round(rotate)}deg)`;
+  if (!r || rotate == null) return;
+  // Turn the short way round (350° → 10° is +20°, not -340°): keep a running angle on the element.
+  const prev = Number(r.dataset.deg ?? rotate);
+  const next = prev + ((((rotate - prev) % 360) + 540) % 360) - 180;
+  r.dataset.deg = String(next);
+  r.style.transform = `rotate(${Math.round(next)}deg)`;
 }
 
 /** Compass bearing a → b in degrees (0 = north). Used when the GPS gives no heading. */

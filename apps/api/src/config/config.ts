@@ -88,6 +88,13 @@ export const config = {
     /** Free address search when Google is not set up: photon (OpenStreetMap, no key) or none (built-in city list only). */
     freeGeocoder: ((process.env.FREE_GEOCODER ?? 'photon').trim().toLowerCase() === 'photon' ? 'photon' : 'none') as 'photon' | 'none',
     photonUrl: (process.env.PHOTON_URL ?? 'https://photon.komoot.io').trim().replace(/\/$/, ''),
+    /**
+     * Free road routes when Google is not set up (road line on the map + road km/ETA): Ola Maps Directions when
+     * OLA_MAPS_API_KEY is set, else OSRM (OpenStreetMap). FREE_ROUTING=off turns it off (straight-line estimates).
+     * The public OSRM server is a shared demo (about 1 request a second): set OSRM_URL to your own server if traffic grows.
+     */
+    freeRouting: (process.env.FREE_ROUTING ?? 'on').trim().toLowerCase() !== 'off',
+    osrmUrl: (process.env.OSRM_URL ?? 'https://router.project-osrm.org').trim().replace(/\/$/, ''),
     googleGeocodeUrl: (process.env.GOOGLE_GEOCODE_URL ?? 'https://maps.googleapis.com/maps/api/geocode/json').trim(),
     /** Per signed-in user, per minute: address searches + route requests (protects the Google bill). */
     userRequestsPerMinute: Number(process.env.MAPS_USER_REQUESTS_PER_MINUTE ?? 60),

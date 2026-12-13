@@ -583,11 +583,13 @@ export interface TrackInfo {
   distanceLeftKm: number | null;
   /** Minutes to the next stop. */
   etaMinutes: number | null;
-  /** google = Google Routes (car traffic, trucks are usually slower); estimate = straight line x1.3 at an assumed speed. */
+  /** google = Google Routes (car traffic, trucks are usually slower); road = free road route; estimate = straight line x1.3 at an assumed speed. */
   etaSource: RouteSource | null;
   /** Pickup → drop road route. */
   route: TripRoute;
-  driver: { name: string | null; phone: string | null; vehicleNumber: string | null };
+  /** Road line from the truck to the next stop (pickup or drop), encoded like `route.polyline`. Null = draw a straight line. */
+  legPolyline: string | null;
+  driver: { name: string | null; phone: string | null; vehicleNumber: string | null; truckType: TruckType | null };
   /** Shown to the driver (Call supplier). */
   supplier: { name: string; phone: string | null };
   tracking: {
@@ -599,7 +601,8 @@ export interface TrackInfo {
   timeline: { startedAt: ISODateString | null; loadedAt: ISODateString | null; deliveryStartedAt: ISODateString | null; deliveredAt: ISODateString | null };
 }
 
-export type RouteSource = 'google' | 'estimate';
+/** google = Google Routes; road = free road route (Ola Maps or OpenStreetMap/OSRM, no live traffic); estimate = straight line x1.3. */
+export type RouteSource = 'google' | 'road' | 'estimate';
 
 export interface TripRoute {
   distanceKm: number;

@@ -55,7 +55,7 @@ export function PostGoodsWizard({ inTab = false }: { inTab?: boolean }) {
   const [saving, setSaving] = useState(false);
   const [serverError, setServerError] = useState<string>();
   /** Road route from the map step (Google, or a labelled estimate). */
-  const [routeInfo, setRouteInfo] = useState<{ distanceKm: number; durationMinutes: number; source: 'google' | 'estimate' } | null>(null);
+  const [routeInfo, setRouteInfo] = useState<{ distanceKm: number; durationMinutes: number; source: import('@goodskart/shared-types').RouteSource } | null>(null);
 
   const set = <K extends Field>(k: K, v: Form[K]) => {
     setF((x) => ({ ...x, [k]: v }));

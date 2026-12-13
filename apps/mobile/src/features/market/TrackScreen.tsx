@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { GKMap, MapShell, useHeading, type MapPoint } from '@/components/map';
+import { GKMap, MapShell, useHeading, type MapLine, type MapPoint } from '@/components/map';
 import { AppText, Banner, Button, Card, CardSkeleton, ErrorState, Icon, Screen, StatusPill, TopRow } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { etaText, timeAgo } from '@/i18n/labels';
+import { etaText, timeAgo, truckLabel } from '@/i18n/labels';
 import { useAuth } from '@/lib/auth';
 import { useLiveTrack } from '@/lib/live';
 import { colors, radius, space } from '@/theme';
@@ -37,8 +37,25 @@ export function TrackScreen() {
   const points = useMemo<MapPoint[]>(() => {
     if (!d) return [];
     const eta = d.etaMinutes != null && d.tracking.live ? etaText(t, d.etaMinutes) : undefined;
-    return mapPoints(t, d).map((p) => (p.kind === 'truck' ? { ...p, label: eta, heading } : p));
+    // Going to pickup: hide the far-away drop pin so the view stays on truck → pickup.
+    const hideDrop = !!d.truck && d.tracking.live && d.phase === 'TO_PICKUP';
+    return mapPoints(t, d)
+      .filter((p) => !(hideDrop && p.kind === 'drop'))
+      .map((p) => (p.kind === 'truck' ? { ...p, label: eta, heading } : p));
   }, [d, t, heading]);
+
+  // Ola-style: once the truck is live, only the road from the truck to its next stop (pickup, then drop), so the
+  // map zooms in on the truck and you see it move. Before that (or without a position), the whole trip.
+  const lines = useMemo<MapLine[]>(() => {
+    if (!d) return [];
+    const trip: MapLine = { key: 'trip', kind: 'main', encoded: d.route.polyline, from: d.pickup, to: d.drop };
+    if (!active || !d.truck || !d.tracking.live) return [trip];
+    const toPickup = d.phase === 'TO_PICKUP';
+    const leg: MapLine = { key: 'leg', kind: 'main', encoded: d.legPolyline, from: d.truck, to: toPickup ? d.pickup : d.drop };
+    return [leg];
+  }, [d, active]);
+  // Re-fit only when the phase changes or the truck first appears, never on every GPS fix (that would yank the map).
+  const fitKey = d ? `${d.bookingId}:${d.phase}:${d.truck ? 1 : 0}` : '';
 
   if (!d) {
     return (
@@ -53,13 +70,22 @@ export function TrackScreen() {
   const updated = d.truck?.updatedAt ? new Date(d.truck.updatedAt) : null;
   const stale = updated ? Date.now() - updated.getTime() > 5 * 60_000 : false;
   const clock = updated ? updated.toLocaleTimeString(lang === 'hi' ? 'hi-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' }) : null;
+  const liveOk = live.connected && live.online;
+  const headline =
+    !active ? shipmentText(t, d)
+    : d.stage === 'TO_PICKUP' ? t('truckComing')
+    : d.stage === 'LOADED' ? t('truckAtPickup')
+    : d.stage === 'TO_DROP' ? t('truckOnWay')
+    : shipmentText(t, d);
+  const etaNote = d.etaSource === 'google' ? t('etaGoogle') : d.etaSource === 'road' ? t('etaRoad') : t('etaEstimateShort');
 
   return (
     <MapShell
       map={(insets) => <GKMap
           fill
           points={points}
-          polyline={d.route.polyline}
+          lines={lines}
+          fitKey={fitKey}
           insets={insets}
           traffic={active}
           onLocate={d.truck ? () => setFollowTruck((f) => !f) : undefined}
@@ -76,31 +102,51 @@ export function TrackScreen() {
             <AppText variant="bodyStrong" numberOfLines={1}>{`${d.pickup.city} → ${d.drop.city}`}</AppText>
             <AppText variant="caption" color="textMuted">{d.code}</AppText>
           </View>
-          {active && d.tracking.live ? <StatusPill label={live.connected && live.online ? t('liveNow') : t('reconnecting')} tint={live.connected && live.online ? 'green' : 'amber'} /> : null}
+          {active && d.tracking.live ? <StatusPill label={liveOk ? t('liveNow') : t('reconnecting')} tint={liveOk ? 'green' : 'amber'} /> : null}
         </View>
       }
       summary={
-        <View style={{ gap: space.sm }}>
-          <View style={styles.rowBetween}>
-            <StatusPill label={shipmentText(t, d)} tint={d.status === 'CANCELLED' ? 'red' : stageTint[d.stage]} />
-            {clock && d.tracking.live ? <AppText variant="caption" color={stale ? 'warning' : 'textMuted'}>{t('updatedAt', { time: clock, ago: timeAgo(t, d.truck?.updatedAt) })}</AppText> : null}
-          </View>
-          {active && d.tracking.live && d.etaMinutes != null && d.distanceLeftKm != null ? (
-            <View style={{ gap: 4 }}>
-              <AppText variant="small" color="textMuted">{d.phase === 'TO_PICKUP' ? t('reachesPickupIn') : t('reachesIn')}</AppText>
-              <View style={styles.rowBetween}>
-                <AppText variant="display">{etaText(t, d.etaMinutes)}</AppText>
-                <AppText variant="h3" color="primary">{t('kmToGoShort', { n: d.distanceLeftKm })}</AppText>
-              </View>
-              {progress != null ? (
-                <View style={styles.bar}><View style={[styles.barFill, { width: `${Math.round(progress * 100)}%` }]} /></View>
-              ) : null}
-              <AppText variant="caption" color="textSubtle">{d.etaSource === 'google' ? t('etaGoogle') : t('etaEstimateShort')}</AppText>
+        <View style={{ gap: space.md }}>
+          {/* Ola-style: what is happening + when it arrives, then the driver with a call button. */}
+          <View style={{ gap: 2 }}>
+            <View style={styles.rowBetween}>
+              <AppText variant="h3" style={{ flex: 1 }} numberOfLines={1}>{headline}</AppText>
+              {!active ? <StatusPill label={shipmentText(t, d)} tint={d.status === 'CANCELLED' ? 'red' : stageTint[d.stage]} /> : null}
             </View>
-          ) : null}
+            {active && d.tracking.live && d.etaMinutes != null && d.distanceLeftKm != null ? (
+              <View style={{ gap: 6 }}>
+                <View style={styles.etaRow}>
+                  <AppText variant="display" color="primary">{etaText(t, d.etaMinutes)}</AppText>
+                  <AppText variant="bodyStrong" color="textMuted">{`· ${t('kmToGoShort', { n: d.distanceLeftKm })}`}</AppText>
+                </View>
+                {progress != null ? (
+                  <View style={styles.bar}><View style={[styles.barFill, { width: `${Math.round(progress * 100)}%` }]} /></View>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.driver}>
+            <View style={styles.avatar}>
+              <AppText variant="bodyStrong" color="primary">{initials(d.driver.name)}</AppText>
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <AppText variant="bodyStrong" numberOfLines={1}>{d.driver.name ?? t('driver')}</AppText>
+              <View style={styles.plateRow}>
+                {d.driver.vehicleNumber ? (
+                  <View style={styles.plate}><AppText variant="smallStrong" style={styles.plateText}>{d.driver.vehicleNumber}</AppText></View>
+                ) : null}
+                {d.driver.truckType ? <AppText variant="caption" color="textMuted" numberOfLines={1}>{truckLabel(t, d.driver.truckType)}</AppText> : null}
+              </View>
+            </View>
+            {active && d.driver.phone ? (
+              <Pressable onPress={() => callPhone(d.driver.phone)} style={styles.call} accessibilityRole="button" accessibilityLabel={t('callDriver')}>
+                <Icon name="phone" color="textInverse" />
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       }
-      footer={active && d.driver.phone ? <Button title={t('callDriver')} variant="success" iconLeft="phone" onPress={() => callPhone(d.driver.phone)} /> : undefined}
     >
       {!live.online ? <Banner icon="wifi-off" tint="amber" title={t('offlineShowingLast')} /> : null}
       {d.status === 'CANCELLED' ? (
@@ -115,23 +161,41 @@ export function TrackScreen() {
         <Banner icon="alert-triangle" tint="amber" title={t('gpsStale')} />
       ) : null}
 
-      <Card style={styles.driver}>
-        <View style={styles.avatar}><Icon name="truck" color="primary" /></View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <AppText variant="bodyStrong">{d.driver.name ?? t('driver')}</AppText>
-          {d.driver.vehicleNumber ? <AppText variant="small" color="textMuted">{t('truckNo', { no: d.driver.vehicleNumber })}</AppText> : null}
-          {d.truck?.nearCity && d.tracking.live ? <AppText variant="caption" color="textMuted">{t('nearCity', { city: d.truck.nearCity })}</AppText> : null}
+      {active && d.tracking.live && (clock || d.truck?.nearCity) ? (
+        <View style={{ gap: 2 }}>
+          {clock ? <AppText variant="small" color={stale ? 'warning' : 'textMuted'}>{t('updatedAt', { time: clock, ago: timeAgo(t, d.truck?.updatedAt) })}</AppText> : null}
+          {d.truck?.nearCity ? <AppText variant="small" color="textMuted">{t('nearCity', { city: d.truck.nearCity })}</AppText> : null}
+          {d.etaMinutes != null ? <AppText variant="caption" color="textSubtle">{etaNote}</AppText> : null}
         </View>
-        {active && d.driver.phone ? (
-          <Pressable onPress={() => callPhone(d.driver.phone)} style={styles.call} accessibilityRole="button" accessibilityLabel={t('callDriver')}>
-            <Icon name="phone" color="success" />
-          </Pressable>
-        ) : null}
-      </Card>
+      ) : null}
+
+      {active && d.driver.phone ? <Button title={t('callDriver')} variant="success" iconLeft="phone" onPress={() => callPhone(d.driver.phone)} /> : null}
 
       {d.status !== 'CANCELLED' ? <TripSteps stage={d.stage} /> : null}
+      <Card style={{ gap: space.sm }}>
+        <Stop color={colors.success} label={t('pickup')} place={d.pickup} />
+        <Stop color={colors.danger} label={t('destination')} place={d.drop} />
+      </Card>
       <PaymentCard bookingId={d.bookingId} />
     </MapShell>
+  );
+}
+
+function initials(name: string | null) {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  return (parts.length ? parts.slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') : '?');
+}
+
+function Stop({ color, label, place }: { color: string; label: string; place: { city: string; address: string } }) {
+  return (
+    <View style={styles.stop}>
+      <View style={[styles.stopDot, { backgroundColor: color }]} />
+      <View style={{ flex: 1 }}>
+        <AppText variant="caption" color="textMuted">{label}</AppText>
+        <AppText variant="bodyStrong" numberOfLines={1}>{place.city}</AppText>
+        {place.address && place.address !== place.city ? <AppText variant="small" color="textMuted" numberOfLines={2}>{place.address}</AppText> : null}
+      </View>
+    </View>
   );
 }
 
@@ -141,7 +205,14 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   bar: { height: 8, borderRadius: 4, backgroundColor: colors.canvas, overflow: 'hidden' },
   barFill: { height: 8, borderRadius: 4, backgroundColor: colors.primary },
-  driver: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  etaRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm, flexWrap: 'wrap' },
+  driver: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.border },
   avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  call: { width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.successSoft, alignItems: 'center', justifyContent: 'center' },
+  plateRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
+  // Looks like an Indian number plate: white, black border, bold letters.
+  plate: { borderWidth: 1.5, borderColor: colors.text, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 1, backgroundColor: '#FFFFFF' },
+  plateText: { letterSpacing: 1 },
+  call: { width: 52, height: 52, borderRadius: radius.pill, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center' },
+  stop: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
+  stopDot: { width: 12, height: 12, borderRadius: 6, marginTop: 4 },
 });

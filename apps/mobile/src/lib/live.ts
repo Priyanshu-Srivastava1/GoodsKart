@@ -12,7 +12,9 @@ let socket: Socket | null = null;
 export function trackingSocket(): Socket {
   if (socket) return socket;
   const s = io(`${apiOrigin()}/tracking`, {
-    transports: ['websocket'],
+    // WebSocket first; if a network blocks it (some office/mobile proxies), fall back to HTTP long-polling.
+    transports: ['websocket', 'polling'],
+    tryAllTransports: true,
     auth: (cb) => cb({ token: accessToken() }),
     reconnectionDelay: 2000,
     reconnectionDelayMax: 30_000,
@@ -52,7 +54,7 @@ const POLL_MS = 20_000;
 
 /**
  * Live trip state for the supplier or the driver: first loaded over HTTP, then pushed over Socket.IO
- * (`track:update`, `track:ended`). If the socket is down it polls every minute instead.
+ * (`track:update`, `track:ended`). If the socket is down it re-reads over HTTP every 20 s instead.
  */
 export function useLiveTrack(bookingId: string | undefined) {
   const [track, setTrack] = useState<TrackInfo | null>(null);

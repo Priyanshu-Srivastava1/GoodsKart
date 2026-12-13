@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { colors, radius } from '@/theme';
 import { GOOGLE_MAP_ID, INDIA_CENTER } from './config';
 import { loadGoogleMaps, onGoogleAuthFailure } from './google-loader';
-import { defaultFitKey, fullInsets, linesFor, squeeze } from './lines';
+import { defaultFitKey, fullInsets, glideMs, linesFor, squeeze } from './lines';
 import { MapControls } from './MapControls';
 import { applyRotation, lineStyle, markerArt } from './markers';
 import type { GKMapProps, MapPoint } from './types';
@@ -16,6 +16,8 @@ interface Kept {
   html: string;
   pos: google.maps.LatLngLiteral;
   anim?: number;
+  /** When the marker last got a new position (for the glide time). */
+  movedAt?: number;
   click?: () => void;
 }
 
@@ -28,14 +30,18 @@ function content(p: MapPoint) {
   return { el, art };
 }
 
-/** Slide a marker to its new position over ~1 s, so the live truck moves instead of jumping. */
+/**
+ * Slide a marker to its new position. The live truck glides for about as long as the gap since its last
+ * update (0.8 to 6 s), so with a fix every few seconds it keeps rolling like a cab on Ola instead of jumping.
+ */
 function slide(k: Kept, to: google.maps.LatLngLiteral) {
   const from = k.pos;
   k.pos = to;
   if (k.anim) cancelAnimationFrame(k.anim);
+  const ms = glideMs(k);
   const start = performance.now();
   const step = (now: number) => {
-    const t = Math.min(1, (now - start) / 1000);
+    const t = Math.min(1, (now - start) / ms);
     k.marker.position = { lat: from.lat + (to.lat - from.lat) * t, lng: from.lng + (to.lng - from.lng) * t };
     if (t < 1) k.anim = requestAnimationFrame(step);
   };
@@ -143,7 +149,9 @@ export function GoogleMapWeb(props: GKMapProps & { onFail: (why: string) => void
         }
         k.marker.zIndex = art.z;
         k.marker.title = p.title ?? '';
-        if (p.kind === 'truck') slide(k, pos);
+        if (p.kind === 'truck') {
+          if (k.pos.lat !== pos.lat || k.pos.lng !== pos.lng) slide(k, pos);
+        }
         else {
           k.marker.position = pos;
           k.pos = pos;

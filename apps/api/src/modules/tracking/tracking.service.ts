@@ -53,6 +53,8 @@ export class TrackingService {
   private broadcaster: TrackingBroadcaster | null = null;
   /** Last traffic-aware ETA per booking (Google is asked again after MAPS_ETA_REFRESH_SECONDS or 1 km of movement). */
   private readonly legs = new Map<string, { at: number; from: LatLng; target: 'pickup' | 'drop'; r: RouteResult }>();
+  /** When each live trip last pushed a position to the supplier (TRACKING_MIN_INTERVAL_SECONDS apart). */
+  private readonly lastBroadcast = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -79,14 +81,16 @@ export class TrackingService {
 
   /** Pickup → drop route: from the maps provider once (stored), or an estimate. */
   private async mainRoute(row: TrackRow): Promise<TripRoute> {
-    if (row.routeSource === 'google' && row.routeDistanceM != null && row.routeDurationS != null) {
-      return { distanceKm: Math.round(row.routeDistanceM / 1000), durationMinutes: Math.round(row.routeDurationS / 60), polyline: row.routePolyline, source: 'google' };
+    // A stored road route is reused; a stored free route is upgraded once Google is switched on.
+    const stored = row.routeSource === 'google' || (row.routeSource === 'road' && this.maps.config.provider !== 'google');
+    if (stored && row.routeDistanceM != null && row.routeDurationS != null) {
+      return { distanceKm: Math.round(row.routeDistanceM / 1000), durationMinutes: Math.round(row.routeDurationS / 60), polyline: row.routePolyline, source: row.routeSource as 'google' | 'road' };
     }
     const r = await this.maps.route({ lat: row.pickupLat, lng: row.pickupLng }, { lat: row.dropLat, lng: row.dropLng }, { polyline: true });
-    if (r.source === 'google') {
+    if (r.source !== 'estimate') {
       await this.prisma.booking.update({
         where: { id: row.id },
-        data: { routeSource: 'google', routeDistanceM: r.distanceKm * 1000, routeDurationS: r.durationMinutes * 60, routePolyline: r.polyline, routeComputedAt: new Date() },
+        data: { routeSource: r.source, routeDistanceM: r.distanceKm * 1000, routeDurationS: r.durationMinutes * 60, routePolyline: r.polyline, routeComputedAt: new Date() },
       });
     }
     return r;
@@ -97,7 +101,7 @@ export class TrackingService {
     const fresh = prev && prev.target === target && Date.now() - prev.at < config.maps.etaRefreshSeconds * 1000 && haversineKm(prev.from, from) < 1;
     if (fresh) return prev.r;
     const to = target === 'pickup' ? { lat: row.pickupLat, lng: row.pickupLng } : { lat: row.dropLat, lng: row.dropLng };
-    const r = await this.maps.route(from, to, { live: true });
+    const r = await this.maps.route(from, to, { live: true, polyline: true });
     this.legs.set(row.id, { at: Date.now(), from, target, r });
     return r;
   }
@@ -127,7 +131,9 @@ export class TrackingService {
       etaMinutes: left?.durationMinutes ?? null,
       etaSource: left?.source ?? null,
       route,
-      driver: { name: row.driver?.user.name ?? null, phone: row.driver?.user.phone ?? null, vehicleNumber: base.vehicleNumber },
+      // Truck → next stop. Once loaded with no fix yet, the whole route is the line left.
+      legPolyline: pos ? (left?.polyline ?? null) : row.tripStage === 'LOADED' ? route.polyline : null,
+      driver: { name: row.driver?.user.name ?? null, phone: row.driver?.user.phone ?? null, vehicleNumber: base.vehicleNumber, truckType: base.truckType ?? null },
       supplier: { name: row.supplier.businessName, phone: row.supplier.user.phone },
       tracking: { live, startedAt: iso(row.tripStartedAt), endedAt: row.tripStage === 'COMPLETED' ? iso(row.deliveredAt) : null },
       timeline: { startedAt: iso(row.tripStartedAt), loadedAt: iso(row.pickedUpAt), deliveryStartedAt: iso(row.deliveryStartedAt), deliveredAt: iso(row.deliveredAt) },
@@ -144,6 +150,7 @@ export class TrackingService {
     if (!finished) this.broadcaster.update(bookingId, info);
     else {
       this.legs.delete(bookingId);
+      this.lastBroadcast.delete(bookingId);
       this.broadcaster.ended(bookingId, info);
     }
   }
@@ -222,13 +229,19 @@ export class TrackingService {
         return { stale: true };
       }
     }
-    const broadcast = !row.lastLocationAt || when.getTime() - row.lastLocationAt.getTime() >= config.tracking.minIntervalSeconds * 1000;
+    // Compare with the last *broadcast*, not the last stored fix: a browser sends a fix every second or two, so
+    // "time since the previous fix" was always under the limit and the supplier's map never moved.
+    const lastSent = this.lastBroadcast.get(row.id) ?? 0;
+    const broadcast = now - lastSent >= config.tracking.minIntervalSeconds * 1000;
     const data = { lastLat: p.lat, lastLng: p.lng, lastAccuracyM: p.accuracyM ?? null, lastHeading: p.heading != null && p.heading >= 0 ? p.heading : null, lastSpeedKmph: p.speedKmph ?? null, lastLocationAt: when };
     const n = await this.prisma.booking.updateMany({ where: { id: row.id, OR: [{ lastLocationAt: null }, { lastLocationAt: { lt: when } }] }, data });
     if (n.count !== 1) return { stale: true };
     await setDriverLocation(this.prisma, row.driver.id, { lat: p.lat, lng: p.lng });
     const info = await this.info({ ...row, ...data });
-    if (broadcast) this.broadcaster?.update(row.id, info);
+    if (broadcast) {
+      this.lastBroadcast.set(row.id, now);
+      this.broadcaster?.update(row.id, info);
+    }
     return { info, broadcast };
   }
 

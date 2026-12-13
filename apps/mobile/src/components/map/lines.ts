@@ -26,3 +26,14 @@ export function squeeze(a: number, b: number, size: number, min = 140): [number,
   const k = Math.max(0, room) / (a + b);
   return [Math.round(a * k), Math.round(b * k)];
 }
+
+/**
+ * How long the live truck should glide to its new position: about the time since its previous update,
+ * between 0.8 s and 6 s (a long gap = the phone was asleep; don't crawl for minutes). Updates `movedAt`.
+ */
+export function glideMs(k: { movedAt?: number }) {
+  const now = Date.now();
+  const gap = k.movedAt ? now - k.movedAt : 1000;
+  k.movedAt = now;
+  return Math.min(6000, Math.max(800, gap * 0.9));
+}

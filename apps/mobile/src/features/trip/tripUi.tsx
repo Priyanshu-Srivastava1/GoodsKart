@@ -75,7 +75,7 @@ export function EtaCard({ tr, forDriver }: { tr: TrackInfo; forDriver?: boolean 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs }}>
         <HeroChip icon="navigation" label={t('kmToGo', { n: tr.distanceLeftKm, place: toPickup ? tr.pickup.city : tr.drop.city })} />
       </View>
-      <AppText variant="caption" color="textInverseMuted" style={{ marginTop: space.xs }}>{tr.etaSource === 'google' ? t('etaGoogle') : t('etaEstimateShort')}</AppText>
+      <AppText variant="caption" color="textInverseMuted" style={{ marginTop: space.xs }}>{tr.etaSource === 'google' ? t('etaGoogle') : tr.etaSource === 'road' ? t('etaRoad') : t('etaEstimateShort')}</AppText>
     </HeroCard>
   );
 }

@@ -4,6 +4,7 @@ import {
   ASSUMED_TRUCK_SPEED_KMPH,
   cityLabel,
   findCity,
+  haversineKm,
   INDIAN_CITIES,
   nearestCity,
   roadDistanceKm,
@@ -41,6 +42,8 @@ export interface RouteResult {
 const TIMEOUT_MS = 8000;
 const CACHE_MS = 10 * 60_000;
 const CACHE_MAX = 500;
+/** Free routes give car times; a loaded truck on Indian roads is slower. Assumption, not measured. */
+const TRUCK_TIME_FACTOR = 1.3;
 
 /** Straight line x1.3 at the assumed truck speed. What every screen shows when maps are not configured. */
 export function estimateRoute(from: LatLng, to: LatLng): RouteResult {
@@ -338,7 +341,7 @@ export class MapsService {
    * Never throws: falls back to an estimate.
    */
   async route(from: LatLng, to: LatLng, opts: { live?: boolean; polyline?: boolean } = {}): Promise<RouteResult> {
-    if (config.maps.provider !== 'google') return estimateRoute(from, to);
+    if (config.maps.provider !== 'google') return this.freeRoute(from, to);
     const key = [from.lat.toFixed(3), from.lng.toFixed(3), to.lat.toFixed(3), to.lng.toFixed(3), opts.live ? 1 : 0, opts.polyline ? 1 : 0].join(',');
     const hit = this.cache.get(key);
     if (hit && Date.now() - hit.at < CACHE_MS) return hit.r;
@@ -351,6 +354,59 @@ export class MapsService {
       this.log.warn(`Google Routes failed, using an estimate: ${(e as Error).message}`);
       return estimateRoute(from, to);
     }
+  }
+
+  /** Last free routing call (the public OSRM server allows about one request a second). */
+  private freeAt = 0;
+
+  /**
+   * Free road route (no Google): Ola Maps Directions if OLA_MAPS_API_KEY is set, else OSRM (OpenStreetMap).
+   * Both give car times without live traffic, so the time is stretched by TRUCK_TIME_FACTOR for a loaded truck.
+   * Cached like Google; on any failure (or more than one call a second) it falls back to the labelled estimate.
+   */
+  private async freeRoute(from: LatLng, to: LatLng): Promise<RouteResult> {
+    if (!config.maps.freeRouting) return estimateRoute(from, to);
+    const key = ['free', from.lat.toFixed(3), from.lng.toFixed(3), to.lat.toFixed(3), to.lng.toFixed(3)].join(',');
+    const hit = this.cache.get(key);
+    if (hit && Date.now() - hit.at < CACHE_MS) return hit.r;
+    if (!config.maps.olaKey && Date.now() - this.freeAt < 1000) return estimateRoute(from, to);
+    this.freeAt = Date.now();
+    try {
+      const raw = config.maps.olaKey ? await this.olaRoute(from, to) : await this.osrmRoute(from, to);
+      const r: RouteResult = {
+        distanceKm: Math.max(1, Math.round(raw.meters / 1000)),
+        durationMinutes: Math.max(1, Math.round((raw.seconds * TRUCK_TIME_FACTOR) / 60)),
+        polyline: raw.polyline,
+        source: 'road',
+      };
+      if (this.cache.size >= CACHE_MAX) this.cache.delete(this.cache.keys().next().value!);
+      this.cache.set(key, { at: Date.now(), r });
+      return r;
+    } catch (e) {
+      this.log.warn(`Free road route failed, using an estimate: ${(e as Error).message}`);
+      return estimateRoute(from, to);
+    }
+  }
+
+  private async osrmRoute(from: LatLng, to: LatLng): Promise<{ meters: number; seconds: number; polyline: string | null }> {
+    // Full detail for short legs (street level near the truck); simplified for long trips (smaller answer).
+    const overview = haversineKm(from, to) < 60 ? 'full' : 'simplified';
+    const url = `${config.maps.osrmUrl}/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=${overview}&geometries=polyline&alternatives=false&steps=false`;
+    const res = await fetch(url, { headers: { 'User-Agent': 'GoodsKart/1.0' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const b = (await res.json().catch(() => ({}))) as { code?: string; message?: string; routes?: { distance?: number; duration?: number; geometry?: string }[] };
+    const r = b.routes?.[0];
+    if (!res.ok || b.code !== 'Ok' || !r || r.distance == null || r.duration == null) throw new Error(`OSRM HTTP ${res.status} ${b.code ?? ''} ${b.message ?? ''}`.trim());
+    return { meters: r.distance, seconds: r.duration, polyline: r.geometry ?? null };
+  }
+
+  private async olaRoute(from: LatLng, to: LatLng): Promise<{ meters: number; seconds: number; polyline: string | null }> {
+    const qs = new URLSearchParams({ origin: `${from.lat},${from.lng}`, destination: `${to.lat},${to.lng}`, alternatives: 'false', steps: 'false', overview: 'full', api_key: config.maps.olaKey });
+    const res = await fetch(`${config.maps.olaUrl}/routing/v1/directions?${qs}`, { method: 'POST', headers: { 'X-Request-Id': randomUUID() }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const b = (await res.json().catch(() => ({}))) as { routes?: { overview_polyline?: string; legs?: { distance?: number; duration?: number }[] }[]; error_message?: string };
+    const r = b.routes?.[0];
+    const legs = r?.legs ?? [];
+    if (!res.ok || !r || !legs.length) throw new Error(`Ola directions HTTP ${res.status} ${b.error_message ?? ''}`.trim());
+    return { meters: legs.reduce((s, l) => s + (l.distance ?? 0), 0), seconds: legs.reduce((s, l) => s + (l.duration ?? 0), 0), polyline: r.overview_polyline ?? null };
   }
 
   private async google(from: LatLng, to: LatLng, opts: { live?: boolean; polyline?: boolean }): Promise<RouteResult> {

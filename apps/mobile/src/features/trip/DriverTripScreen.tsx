@@ -83,7 +83,14 @@ export function DriverTripScreen() {
       <TopRow back onBack={() => (router.canGoBack() ? router.back() : router.replace('/trips'))} />
       <PageTitle eyebrow={tr.code} title={title} right={<StatusPill label={shipmentText(t, tr)} tint={cancelled ? 'red' : stageTint[stage]} />} />
 
-      <GKMap points={mapPoints(t, tr)} polyline={tr.route.polyline} height={220} />
+      <GKMap
+        points={mapPoints(t, tr)}
+        height={220}
+        fitKey={`${tr.phase}:${tr.truck ? 1 : 0}`}
+        lines={tr.tracking.live && tr.truck
+          ? [{ key: 'leg', kind: 'main', encoded: tr.legPolyline, from: tr.truck, to: target }]
+          : [{ key: 'trip', kind: 'main', encoded: tr.route.polyline, from: tr.pickup, to: tr.drop }]}
+      />
       {stage !== 'COMPLETED' && !cancelled ? <TripSteps stage={stage} /> : null}
 
       {stage === 'COMPLETED' ? (
@@ -99,11 +106,11 @@ export function DriverTripScreen() {
             {stage === 'NOT_STARTED' ? <AppText variant="small" color="textMuted">{t('routeKmTime', { km: tr.route.distanceKm, time: `${Math.floor(tr.route.durationMinutes / 60)}h ${tr.route.durationMinutes % 60}m` })}</AppText> : null}
           </Card>
           {tr.tracking.live ? <EtaCard tr={tr} forDriver /> : null}
+          {tr.tracking.live ? <SharingLine bookingId={id} /> : <AppText variant="caption" color="textMuted" align="center">{t('startShares')}</AppText>}
           {primary}
           {/* Driver-friendly: one full-width button per job, never two squeezed side by side. */}
           <Button title={stage === 'NOT_STARTED' || stage === 'TO_PICKUP' ? t('navigatePickup') : t('navigateDrop')} variant="outline" iconLeft="navigation" onPress={() => openNavigation(target)} />
           {tr.supplier.phone ? <Button title={t('callSupplier')} variant="secondary" iconLeft="phone" onPress={() => callPhone(tr.supplier.phone)} /> : null}
-          {tr.tracking.live ? <SharingLine bookingId={id} /> : <AppText variant="caption" color="textMuted" align="center">{t('startShares')}</AppText>}
           {stage === 'NOT_STARTED' || stage === 'TO_PICKUP' ? <ConfirmButton title={t('cancelTrip')} variant="ghost" iconLeft="x" loading={busy === 'CANCEL'} onConfirm={cancel} /> : null}
         </>
       )}
@@ -128,19 +135,25 @@ function SharingLine({ bookingId }: { bookingId: string }) {
     );
   }
   const on = s.bookingId === bookingId && s.mode !== 'off';
+  // One clear thing for the driver: a green "live" strip when it works, one big button when it doesn't.
+  if (!on) return <Button title={t('shareLocationBtn')} variant="success" iconLeft="map-pin" onPress={() => void startSharing(bookingId)} />;
   return (
-    <View style={{ gap: 4 }}>
+    <View style={styles.liveBox}>
       <View style={styles.row}>
-        <View style={[styles.liveDot, { backgroundColor: on ? colors.success : colors.borderStrong }]} />
-        <AppText variant="smallStrong" style={{ flex: 1 }}>{on ? (s.lastSentAt ? t('sharingOnSent', { time: timeAgo(t, s.lastSentAt) }) : t('sharingOn')) : t('sharingOff')}</AppText>
-        <Icon name="radio" size={16} color={on ? 'success' : 'textSubtle'} />
+        <View style={[styles.liveDot, { backgroundColor: colors.success }]} />
+        <View style={{ flex: 1 }}>
+          <AppText variant="bodyStrong" color="success">{t('sharingBigOn')}</AppText>
+          {s.lastSentAt ? <AppText variant="caption" color="textMuted">{t('sharingOnSent', { time: timeAgo(t, s.lastSentAt) })}</AppText> : null}
+        </View>
+        <Icon name="radio" size={20} color="success" />
       </View>
-      {on && s.mode !== 'background' ? <AppText variant="caption" color="textMuted">{Platform.OS === 'web' ? t('keepOpenWeb') : backgroundSupported ? t('keepOpenNoBg') : t('keepOpenExpoGo')}</AppText> : null}
+      {s.mode !== 'background' ? <AppText variant="caption" color="textMuted">{Platform.OS === 'web' ? t('keepOpenWeb') : backgroundSupported ? t('keepOpenNoBg') : t('keepOpenExpoGo')}</AppText> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  liveDot: { width: 10, height: 10, borderRadius: 5 },
+  liveDot: { width: 12, height: 12, borderRadius: 6 },
+  liveBox: { gap: space.xs, padding: space.md, borderRadius: 14, backgroundColor: colors.successSoft },
 });

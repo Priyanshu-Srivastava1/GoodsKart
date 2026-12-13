@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { colors, radius } from '@/theme';
 import { INDIA_CENTER } from './config';
-import { defaultFitKey, fullInsets, linesFor, squeeze } from './lines';
+import { defaultFitKey, glideMs, fullInsets, linesFor, squeeze } from './lines';
 import { MapControls } from './MapControls';
 import { applyRotation, lineStyle, markerArt } from './markers';
 import type { GKMapProps } from './types';
@@ -29,7 +29,7 @@ export function LeafletMapWeb(props: GKMapProps) {
   const moveRef = useRef(props.onUserMove);
   moveRef.current = props.onUserMove;
   /** Markers kept by key so a moving truck slides and turns instead of being redrawn. */
-  const kept = useRef(new Map<string, { mk: L.Marker; html: string; pos: L.LatLngTuple; anim?: number; z: number }>());
+  const kept = useRef(new Map<string, { mk: L.Marker; html: string; pos: L.LatLngTuple; anim?: number; movedAt?: number; z: number }>());
   const lines = linesFor(props);
   /** Bumped when the map box changes size, so the view is fitted again for the real size. */
   const [sizeTick, setSizeTick] = useState(0);
@@ -105,7 +105,7 @@ export function LeafletMapWeb(props: GKMapProps) {
         }
         const icon = L.divIcon({ className: '', html: art.html, iconSize: [art.width, art.height], iconAnchor: art.anchor === 'center' ? [art.width / 2, art.height / 2] : [art.width / 2, art.height] });
         const mk = L.marker(k ? k.pos : pos, { icon, title: p.title, keyboard: !!p.onPress, zIndexOffset: art.z * 10 }).addTo(m);
-        k = { mk, html: art.html, pos: k ? k.pos : pos, z: art.z };
+        k = { mk, html: art.html, pos: k ? k.pos : pos, z: art.z, movedAt: k?.movedAt };
         kept.current.set(p.key, k);
       }
       k.mk.off('click');
@@ -119,11 +119,12 @@ export function LeafletMapWeb(props: GKMapProps) {
         k.pos = pos;
         if (k.anim) cancelAnimationFrame(k.anim);
         if (p.kind === 'truck') {
-          // Slide the live truck over ~1 s between GPS updates.
+          // Glide the live truck for about the gap between GPS updates, so it keeps moving instead of jumping.
+          const ms = glideMs(k);
           const start = performance.now();
           const kk = k;
           const step = (now: number) => {
-            const t = Math.min(1, (now - start) / 1000);
+            const t = Math.min(1, (now - start) / ms);
             kk.mk.setLatLng([from[0] + (pos[0] - from[0]) * t, from[1] + (pos[1] - from[1]) * t]);
             if (t < 1) kk.anim = requestAnimationFrame(step);
           };
