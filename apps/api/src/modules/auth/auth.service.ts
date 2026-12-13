@@ -4,6 +4,7 @@ import { verifyPassword } from '../../common/crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { meInclude, needsOnboarding, toUser, type UserWithAll } from '../users/mappers';
 import { OtpService } from './otp.service';
+import { FirebasePhoneService } from './firebase-phone.service';
 import { TokenService, type ClientInfo } from './token.service';
 
 @Injectable()
@@ -12,6 +13,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly otp: OtpService,
     private readonly tokens: TokenService,
+    private readonly firebase: FirebasePhoneService,
   ) {}
 
   requestOtp(phone: string, client: ClientInfo): Promise<OtpRequestResponse> {
@@ -29,6 +31,14 @@ export class AuthService {
   /** Verify the OTP, then find or create the account. The phone number is the identity. */
   async verifyOtp(phone: string, code: string, client: ClientInfo): Promise<AuthSession> {
     const pending = await this.otp.verify(phone, code);
+    return this.phoneSession(phone, client, pending);
+  }
+
+  async firebaseLogin(idToken: string, client: ClientInfo): Promise<AuthSession> {
+    return this.phoneSession(await this.firebase.verify(idToken), client);
+  }
+
+  private async phoneSession(phone: string, client: ClientInfo, pending: { name?: string; email?: string } = {}): Promise<AuthSession> {
     const existing = await this.prisma.user.findUnique({ where: { phone }, include: meInclude });
     let user: UserWithAll;
     if (existing) {

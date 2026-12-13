@@ -26,9 +26,8 @@ Errors always come back as `{ statusCode, message, code }` (see `HttpErrorFilter
 ## Auth
 
 **Mobile: phone + 6-digit OTP.**
-- The endpoints are `/auth/otp/request`, `/auth/register` and `/auth/otp/verify`.
-- OTPs are stored only as an HMAC in `OtpChallenge`, with a resend cooldown, an hourly cap, 5 attempts and an atomic single use.
-- The SMS sender is `SmsSender`: `console` in dev, `fast2sms` or `msg91` in production.
+- Firebase sends and verifies the code. The app exchanges its ID token at `/auth/firebase/phone`. The API verifies the project, phone provider and Indian number before issuing a GoodsKart session.
+- The local OTP tools support console, Fast2SMS and MSG91 senders. Their endpoints are enabled for the test suite or with `LOCAL_OTP_TOOLS=true` in development.
 
 **Tokens.**
 - The access JWT lasts 15 min.
@@ -97,7 +96,6 @@ There is no mock data. `npm run db:seed:demo` adds rows tagged "(sample)" on a d
 | Firebase Cloud Messaging | `fcmTokens` on User; notify on booking/KYC/payment events alongside in-app notifications |
 | Razorpay | **Built (Day 5B), test mode**: orders, hosted checkout, signature check, webhook, refunds, admin page. Next: driver payouts (Route/RazorpayX), invoices |
 | Google Maps / Mappls | **Built (Day 5B)**: Google Routes API road distance + traffic ETA behind `MAPS_PROVIDER`, estimate fallback; react-native-maps on the phone. Next: Places autocomplete for exact addresses, Mappls provider |
-| SMS OTP | MSG91 or Twilio Verify behind `AuthService.requestOtp` |
 
 ## Mobile UI (redesign)
 

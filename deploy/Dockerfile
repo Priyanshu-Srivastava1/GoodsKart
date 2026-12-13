@@ -1,6 +1,6 @@
 # One image builds the whole GoodsKart monorepo: API (NestJS), admin (Next.js) and the website (Expo web export).
 # docker-compose.prod.yml runs the API and admin from it, and Caddy serves the website files from it.
-FROM node:22-bookworm-slim AS build
+FROM node:24-bookworm-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY . .
