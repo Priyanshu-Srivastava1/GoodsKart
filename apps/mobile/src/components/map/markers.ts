@@ -33,7 +33,21 @@ export interface MarkerArt {
   z: number;
 }
 
+/** Price pill used for load pins (Figma: "₹12.8k" chips on the map). */
+const pricePill = (text: string, bg: string, selected?: boolean) =>
+  `<div style="display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 12px;border-radius:15px;background:${selected ? colors.navy : bg};color:#fff;font:700 13px/1 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;border:2.5px solid #fff;box-shadow:0 4px 12px rgba(12,27,61,.28)${selected ? `,0 0 0 4px ${bg}40` : ''};white-space:nowrap;box-sizing:border-box">${esc(text)}</div>`;
+
 export function markerArt(p: MapPoint): MarkerArt {
+  if ((p.kind === 'load' || p.kind === 'returnLoad') && p.label) {
+    const w = Math.max(56, Math.round(p.label.length * 8.2 + 30));
+    return {
+      html: `<div style="position:relative;width:${w}px;height:30px;display:flex;justify-content:center;cursor:${p.onPress ? 'pointer' : 'default'}">${pricePill(p.label, p.kind === 'load' ? colors.primary : colors.violet, p.selected)}</div>`,
+      width: w,
+      height: 30,
+      anchor: 'center',
+      z: p.selected ? 25 : 10,
+    };
+  }
   const label = p.label ? bubble(p.label, p.kind === 'truck') : '';
   const wrap = (inner: string, w: number, h: number, anchor: MarkerArt['anchor'], z: number): MarkerArt => ({
     html: `<div style="position:relative;width:${w}px;height:${h}px;cursor:${p.onPress ? 'pointer' : 'default'}">${label}${inner}</div>`,

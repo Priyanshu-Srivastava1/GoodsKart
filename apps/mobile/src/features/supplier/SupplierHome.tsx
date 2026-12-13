@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Banner, BigTile, Button, CardSkeleton, EmptyState, ErrorState, Screen, SectionHeader } from '@/components/ui';
+import { formatINR } from '@goodskart/shared-types';
+import { AppText, Banner, BigTile, Button, CardSkeleton, EmptyState, ErrorState, Screen, SectionHeader } from '@/components/ui';
 import { useT } from '@/i18n';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApi } from '@/lib/use-api';
-import { space } from '@/theme';
+import { colors, radius, space } from '@/theme';
 import { HomeHeader } from '../HomeHeader';
 import { KycBanner } from '../KycBanner';
 import { BookingLine, BookingSummary } from '../market/SimpleCards';
@@ -28,6 +29,25 @@ export function SupplierHome() {
     <Screen refreshing={home.refreshing || active.refreshing} onRefresh={() => { void reload(); void home.refetch(); void active.refetch(); }}>
       <HomeHeader name={user?.name} />
       <KycBanner status={user?.kycStatus} role="SUPPLIER" />
+
+      {data ? (
+        <View style={styles.stats}>
+          <Pressable style={styles.stat} onPress={() => router.push('/bookings')} accessibilityRole="button">
+            <AppText variant="caption" color="textMuted" numberOfLines={1}>{t('statOnTheWay')}</AppText>
+            <AppText variant="h2">{String(data.activeBookings)}</AppText>
+          </Pressable>
+          <View style={styles.statLine} />
+          <Pressable style={styles.stat} onPress={() => router.push('/bookings')} accessibilityRole="button">
+            <AppText variant="caption" color="textMuted" numberOfLines={1}>{t('statOpenLoads')}</AppText>
+            <AppText variant="h2">{String(data.openLoads)}</AppText>
+          </Pressable>
+          <View style={styles.statLine} />
+          <View style={styles.stat}>
+            <AppText variant="caption" color="textMuted" numberOfLines={1}>{t('statSpentMonth')}</AppText>
+            <AppText variant="h2" numberOfLines={1} adjustsFontSizeToFit>{formatINR(data.spendThisMonth, { compact: true })}</AppText>
+          </View>
+        </View>
+      ) : null}
 
       <View style={styles.tiles}>
         <BigTile icon="truck" label={t('bookATruck')} onPress={() => router.push('/market/post?mode=book')} />
@@ -74,5 +94,8 @@ export function SupplierHome() {
 
 const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', gap: space.md },
+  stats: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.xl, borderWidth: 1, borderColor: '#E6EAF0', paddingVertical: space.md },
+  stat: { flex: 1, paddingHorizontal: space.md, gap: 2, minWidth: 0 },
+  statLine: { width: 1, backgroundColor: colors.border, marginVertical: 4 },
   actions: { flexDirection: 'row', gap: space.sm },
 });

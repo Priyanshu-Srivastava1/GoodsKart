@@ -27,6 +27,7 @@ Errors always come back as `{ statusCode, message, code }` (see `HttpErrorFilter
 
 **Mobile: phone + 6-digit OTP.**
 - Firebase sends and verifies the code. The app exchanges its ID token at `/auth/firebase/phone`. The API verifies the project, phone provider and Indian number before issuing a GoodsKart session.
+- The local OTP tools support console, Fast2SMS and MSG91 senders. Their endpoints are enabled for the test suite or with `LOCAL_OTP_TOOLS=true` in development.
 
 **Tokens.**
 - The access JWT lasts 15 min.

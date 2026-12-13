@@ -38,9 +38,15 @@ export const config = {
     devLog: process.env.OTP_DEV_LOG === 'true' && process.env.NODE_ENV !== 'production',
   },
   sms: {
-    provider: (process.env.SMS_PROVIDER ?? 'console') as 'console' | 'msg91',
+    provider: (process.env.SMS_PROVIDER ?? 'console').trim().toLowerCase() as 'console' | 'msg91' | 'fast2sms',
     msg91AuthKey: process.env.MSG91_AUTH_KEY ?? '',
     msg91TemplateId: process.env.MSG91_OTP_TEMPLATE_ID ?? '',
+    /** Fast2SMS DLT route: API key, DLT sender ID (e.g. GDSKRT) and the DLT Manager message ID of the OTP template. */
+    fast2smsApiKey: (process.env.FAST2SMS_API_KEY ?? '').trim(),
+    fast2smsSenderId: (process.env.FAST2SMS_SENDER_ID ?? '').trim(),
+    fast2smsMessageId: (process.env.FAST2SMS_OTP_MESSAGE_ID ?? '').trim(),
+    /** Overridable for tests (local stub). */
+    fast2smsUrl: (process.env.FAST2SMS_URL ?? 'https://www.fast2sms.com/dev/bulkV2').trim(),
   },
   uploads: {
     dir: process.env.UPLOAD_DIR ?? 'uploads',

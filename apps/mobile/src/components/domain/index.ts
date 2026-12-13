@@ -7,3 +7,4 @@ export * from './FilterChips';
 export * from './LoadCard';
 export * from './PhotoStrip';
 export * from './TruckCard';
+export * from './AppTopBar';

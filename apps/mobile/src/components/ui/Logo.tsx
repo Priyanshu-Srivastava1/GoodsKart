@@ -27,7 +27,7 @@ export function Logo({ size = 40, inverse, light, showTagline }: { size?: number
         </AppText>
         {showTagline ? (
           <AppText variant="eyebrow" color={onDark ? 'textInverse' : 'textMuted'} style={{ fontSize: 10, opacity: 0.7 }}>
-            Move goods. Move India.
+            Move Goods. Move India.
           </AppText>
         ) : null}
       </View>

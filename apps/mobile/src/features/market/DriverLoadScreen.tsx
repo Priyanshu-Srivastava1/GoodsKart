@@ -1,7 +1,7 @@
 import { formatINR, type LoadForDriver } from '@goodskart/shared-types';
 import { fieldErrors, quoteSchema } from '@goodskart/validation';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { PhotoStrip } from '@/components/domain';
 import { AppText, Banner, Button, Card, CardSkeleton, ChoiceRow, ErrorState, HeroCard, HeroChip, Screen, SectionHeader, StatusPill, TextField, TopRow } from '@/components/ui';
@@ -17,7 +17,7 @@ import { callPhone, ConfirmButton } from './TripCard';
 /** Driver: one load. One big Accept button; Offer my price, Call supplier, Save and Not interested are secondary. */
 export function DriverLoadScreen() {
   const { t, lang } = useI18n();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, offer } = useLocalSearchParams<{ id: string; offer?: string }>();
   const { user } = useAuth();
   const q = useApi(() => api.market.detail(id), [id]);
   const vehicles = useApi(() => api.me.vehicles());
@@ -77,6 +77,15 @@ export function DriverLoadScreen() {
   const bookedByMe = l?.status === 'BOOKED' && mine?.status === 'ACCEPTED';
   const quoteLabel = mine ? { PENDING: t('offerWaiting'), ACCEPTED: t('offerAccepted'), DECLINED: t('offerDeclined'), WITHDRAWN: t('offerWithdrawn') }[mine.status] : '';
   const canAct = l?.status === 'OPEN' && verified && fits.length > 0;
+  // "Send offer" on a list card opens this page with the price form already open.
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (offer === '1' && canAct && l && !autoOpened.current) {
+      autoOpened.current = true;
+      setQuoting(true);
+      setAmount(String((l.myQuote?.amount ?? l.offer) / 100));
+    }
+  }, [offer, canAct, l]);
 
   return (
     <Screen

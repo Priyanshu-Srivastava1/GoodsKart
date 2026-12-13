@@ -64,6 +64,7 @@ export function WelcomeScreen() {
           </View>
           <View style={styles.logo}><Icon name="truck" size={28} color="textInverse" /></View>
           <View style={{ gap: space.xs }}>
+            <AppText variant="eyebrow" color="accent">{t('tagline')}</AppText>
             <AppText variant="h1" color="textInverse">{t('welcomeTitle')}</AppText>
             <AppText variant="body" color="textInverseMuted">{t('welcomeSub')}</AppText>
           </View>
@@ -100,6 +101,7 @@ export function WelcomeScreen() {
           <View style={styles.logoSm}><Icon name="truck" size={22} color="textInverse" /></View>
           <AppText variant="h3" color="textInverse">GoodsKart</AppText>
         </View>
+        <AppText variant="eyebrow" color="accent">{t('tagline')}</AppText>
         <AppText variant="display" color="textInverse" style={{ maxWidth: 460 }}>{t('webHeroTitle')}</AppText>
         <View style={{ gap: space.lg, maxWidth: 460 }}>
           <SidePoint icon="truck" title={t('iDrive')} text={t('webHeroDriver')} />

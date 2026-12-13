@@ -20,7 +20,7 @@ export function Card({ tone = 'default', padded = true, onPress, style, children
   const content = [styles.base, toneStyle, padded && styles.padded, style];
   if (onPress) {
     return (
-      <Pressable onPress={onPress} style={({ pressed }) => [content, pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] }]} {...rest}>
+      <Pressable onPress={onPress} style={({ pressed }) => [content, pressed && { opacity: 0.94, transform: [{ scale: 0.985 }] }]} {...rest}>
         {children}
       </Pressable>
     );
@@ -35,7 +35,7 @@ export function Card({ tone = 'default', padded = true, onPress, style, children
 const styles = StyleSheet.create({
   base: { borderRadius: radius.xl, borderWidth: 1 },
   padded: { padding: space.lg },
-  default: { backgroundColor: colors.surface, borderColor: '#EDF1F6', ...shadow.card },
+  default: { backgroundColor: colors.surface, borderColor: '#E6EAF0' },
   highlight: { backgroundColor: colors.surface, borderColor: colors.primary, borderWidth: 1.5, ...shadow.card },
   dark: { backgroundColor: colors.navy, borderColor: colors.navy },
   primary: { backgroundColor: colors.primary, borderColor: colors.primary, ...shadow.raised },

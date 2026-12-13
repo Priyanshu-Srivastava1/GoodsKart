@@ -24,9 +24,9 @@ export const colors = {
   textInverse: '#FFFFFF',
   textInverseMuted: 'rgba(255,255,255,0.68)',
   /** Page background: cool off-white so white cards stand out. */
-  background: '#F8FAFC',
+  background: '#F5F7FA',
   /** Grey tracks, pressed rows and input wells. */
-  canvas: '#EEF2F7',
+  canvas: '#ECEFF4',
   surface: '#FFFFFF',
   border: '#E2E8F0',
   borderStrong: '#CBD5E1',
@@ -61,9 +61,9 @@ export const space = {
 export const radius = {
   sm: 8,
   md: 12,
-  lg: 14,
-  xl: 18,
-  xxl: 26,
+  lg: 12,
+  xl: 16,
+  xxl: 24,
   pill: 999,
 } as const;
 
@@ -78,7 +78,7 @@ export const fonts = {
 /** Large, readable type (many users read on small phones outdoors). */
 export const type = {
   display: { fontFamily: fonts.extrabold, fontSize: 32, lineHeight: 38, letterSpacing: -0.8 },
-  h1: { fontFamily: fonts.extrabold, fontSize: 27, lineHeight: 33, letterSpacing: -0.6 },
+  h1: { fontFamily: fonts.semibold, fontSize: 26, lineHeight: 32, letterSpacing: -0.5 },
   h2: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 27, letterSpacing: -0.3 },
   h3: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },
   body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 23 },

@@ -49,11 +49,16 @@ export function LoadDetails({ load }: { load: Load }) {
 }
 
 /** A driver's offer as the supplier sees it. */
-export function QuoteRow({ quote, right }: { quote: LoadQuote; right?: ReactNode }) {
+export function QuoteRow({ quote, right, badges = [] }: { quote: LoadQuote; right?: ReactNode; /** Comparison tags worked out from the real offers (Lowest price, Top rated). */ badges?: string[] }) {
   const { t } = useI18n();
   const q = quote;
   return (
-    <Card style={{ gap: space.md }}>
+    <Card style={{ gap: space.md }} tone={badges.length ? 'highlight' : 'default'}>
+      {badges.length ? (
+        <View style={{ flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' }}>
+          {badges.map((b) => <StatusPill key={b} label={b} tint="blue" />)}
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', gap: space.md, alignItems: 'center' }}>
         <TruckPhoto url={q.vehicle.photoUrl} size={64} />
         <View style={{ flex: 1, gap: 2 }}>

@@ -34,8 +34,19 @@ export function BookingsScreen() {
 
   return (
     <Screen refreshing={bookings.refreshing} onRefresh={refresh}>
-      <PageTitle title={t('tabBookings')} />
-      <Segmented<Tab> value={tab} onChange={setTab} options={[{ value: 'active', label: t('bookingsActive') }, { value: 'past', label: t('bookingsPast') }]} />
+      <PageTitle
+        eyebrow={t('shipments')}
+        title={t('tabBookings')}
+        right={<Button title={t('postGoods')} size="sm" iconLeft="plus" fullWidth={false} onPress={() => router.push('/post')} />}
+      />
+      <Segmented<Tab>
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'active', label: t('bookingsActive'), count: tab === 'active' && !loading && !error ? bookings.total + openLoads.length : undefined },
+          { value: 'past', label: t('bookingsPast') },
+        ]}
+      />
 
       {loading ? (
         <CardSkeleton />
