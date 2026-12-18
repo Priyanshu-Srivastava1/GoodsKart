@@ -80,7 +80,7 @@ export function WhereOnMap({
 
   const apply = (side: Side, p: PlaceResult) => {
     onChange({ [`${side}Address`]: p.address, [`${side}City`]: p.city, [`${side}State`]: p.state, [`${side}Pincode`]: p.pincode ?? '', [`${side}Lat`]: p.lat, [`${side}Lng`]: p.lng } as Partial<WhereValue>);
-    setNotice(p.approximate ? t('approxPlace', { city: p.city }) : undefined);
+    setNotice(p.approximate ? t(p.source === 'places' ? 'approxArea' : 'approxPlace', { city: p.city }) : undefined);
     if (side === 'pickup' && drop == null) setActive('drop');
   };
   const applySaved = async (side: Side, a: Address) => {

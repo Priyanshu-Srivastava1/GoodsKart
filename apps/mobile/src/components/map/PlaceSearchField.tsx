@@ -19,7 +19,7 @@ export interface ExtraOption {
 
 /**
  * Address search box (Ola-style): type a city, area, address or PIN code and pick from the list.
- * Google Places through our API when the server key is set; otherwise the built-in city list.
+ * Google Places or Ola Maps through our API when the server key is set; otherwise our own list of places.
  * One session token per search, so Google bills one session instead of every keystroke.
  */
 export function PlaceSearchField({
@@ -57,11 +57,14 @@ export function PlaceSearchField({
   useEffect(() => {
     const q = text?.trim() ?? '';
     if (q.length < 2) {
+      seq.current++; // ignore an answer still on its way
+      setBusy(false);
       setItems([]);
       setError(undefined);
       return;
     }
     const n = ++seq.current;
+    setError(undefined);
     const timer = setTimeout(async () => {
       setBusy(true);
       try {
@@ -75,7 +78,7 @@ export function PlaceSearchField({
       } finally {
         if (n === seq.current) setBusy(false);
       }
-    }, 250);
+    }, 180);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
@@ -142,17 +145,32 @@ export function PlaceSearchField({
             <Pressable key={s.id} style={styles.item} onPress={() => pick(s)} accessibilityRole="button">
               <Icon name="map-pin" size={18} color="textMuted" />
               <View style={{ flex: 1 }}>
-                <AppText variant="bodyStrong" numberOfLines={1}>{s.main}</AppText>
+                <PlaceName name={s.main} typed={text ?? ''} />
                 {s.secondary ? <AppText variant="caption" color="textMuted" numberOfLines={1}>{s.secondary}</AppText> : null}
               </View>
             </Pressable>
           ))}
           {error ? <AppText variant="small" color="danger" style={{ padding: space.sm }}>{error}</AppText> : null}
           {items[0]?.source === 'cities' ? <AppText variant="caption" color="textSubtle" style={{ paddingHorizontal: space.sm, paddingBottom: space.xs }}>{t('cityListOnly')}</AppText> : null}
+          {items[0]?.source === 'places' ? <AppText variant="caption" color="textSubtle" style={{ paddingHorizontal: space.sm, paddingBottom: space.xs }}>{t('placesAttribution')}</AppText> : null}
           {items[0]?.source === 'osm' ? <AppText variant="caption" color="textSubtle" style={{ paddingHorizontal: space.sm, paddingBottom: space.xs }}>{t('osmAttribution')}</AppText> : null}
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** The typed letters in bold, the rest lighter, so the right row is quick to spot. */
+function PlaceName({ name, typed }: { name: string; typed: string }) {
+  const q = typed.trim().toLowerCase();
+  const at = q ? name.toLowerCase().indexOf(q) : -1;
+  if (at < 0) return <AppText variant="bodyStrong" numberOfLines={1}>{name}</AppText>;
+  return (
+    <AppText variant="body" numberOfLines={1}>
+      {name.slice(0, at)}
+      <AppText variant="bodyStrong">{name.slice(at, at + q.length)}</AppText>
+      {name.slice(at + q.length)}
+    </AppText>
   );
 }
 

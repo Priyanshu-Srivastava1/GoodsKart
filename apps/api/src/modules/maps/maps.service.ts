@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Body, Controller, Get, Global, HttpException, HttpStatus, Injectable, Logger, Module, Param, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Global, HttpException, HttpStatus, Injectable, Logger, Module, type OnModuleInit, Param, Post, Query } from '@nestjs/common';
 import {
   ASSUMED_TRUCK_SPEED_KMPH,
   cityLabel,
@@ -30,6 +30,7 @@ import { ZodPipe } from '../../common/zod.pipe';
 import { config } from '../../config/config';
 import type { LatLng } from '../../common/geo';
 import { photonAutocomplete, photonDetails, photonReverse } from './photon';
+import { decodeIndexId, placeIndex, rowToPlace } from './place-index';
 
 export interface RouteResult {
   distanceKm: number;
@@ -56,13 +57,18 @@ export function estimateRoute(from: LatLng, to: LatLng): RouteResult {
  * are set; otherwise, or when Google fails, an estimate that is labelled as one. The key stays on the server.
  */
 @Injectable()
-export class MapsService {
+export class MapsService implements OnModuleInit {
   private readonly log = new Logger('Maps');
   private readonly cache = new Map<string, { at: number; r: RouteResult }>();
 
   get config(): MapsConfig {
     const on = config.maps.provider === 'google';
     return { provider: config.maps.provider, routing: on, places: on || !!config.maps.olaKey };
+  }
+
+  /** Read our own place list at start, so the first person to search does not wait for it. */
+  onModuleInit() {
+    if (config.maps.provider !== 'google' && !config.maps.olaKey && config.maps.freeGeocoder === 'photon' && !placeIndex()) this.log.warn('Place list is missing: address search knows only the main cities');
   }
 
   private readonly usage = new Map<string, { at: number; n: number }>();
@@ -233,9 +239,11 @@ export class MapsService {
     return { ...toPlace(p.lat, p.lng, r.formatted_address ?? '', (r.address_components ?? []).map((c) => ({ long: c.long_name, short: c.short_name, types: c.types }))), source: 'ola' };
   }
 
-  /** OpenStreetMap search (villages, areas, PIN codes) when Google is off; the city list if that is off or fails. */
+  /** No Google or Ola: our own place list first (instant), then OpenStreetMap for what it lacks, then the city list. */
   private async freeSuggestions(input: PlaceAutocompleteInput): Promise<PlaceSuggestion[]> {
     if (config.maps.freeGeocoder === 'photon') {
+      const own = placeIndex()?.search(input.input, input.near);
+      if (own?.length) return own;
       try {
         const out = await photonAutocomplete(input.input, input.near);
         if (out.length) return out;
@@ -252,6 +260,11 @@ export class MapsService {
     if (id.startsWith('osm:')) {
       if (id.length > 900) throw new BadRequestException({ message: 'Bad place id', code: 'BAD_PLACE' });
       return photonDetails(id);
+    }
+    if (id.startsWith('in:')) {
+      const place = decodeIndexId(id);
+      if (!place) throw new BadRequestException({ message: 'Bad place id', code: 'BAD_PLACE' });
+      return place;
     }
     if (id.length > 320) throw new BadRequestException({ message: 'Bad place id', code: 'BAD_PLACE' });
     if (id.startsWith('city:')) {
@@ -309,6 +322,8 @@ export class MapsService {
         this.log.warn(`Ola reverse geocoding failed, using the nearest city: ${(e as Error).message}`);
       }
     } else if (config.maps.freeGeocoder === 'photon') {
+      const own = placeIndex()?.nearest(p);
+      if (own) return { ...rowToPlace(own), lat: p.lat, lng: p.lng };
       try {
         const r = await photonReverse(p.lat, p.lng);
         if (r) return r;
@@ -489,7 +504,8 @@ export class MapsController {
 
   @Post('places/autocomplete')
   autocomplete(@CurrentUser() u: AuthUser, @Body(new ZodPipe(placeAutocompleteSchema)) body: PlaceAutocompleteInput) {
-    if (this.maps.config.places || config.maps.freeGeocoder === 'photon') this.maps.limit(u.sub);
+    // Our own place list costs nothing, and someone typing two addresses easily passes the limit.
+    if (this.maps.config.places || (config.maps.freeGeocoder === 'photon' && !placeIndex())) this.maps.limit(u.sub);
     return this.maps.autocomplete(body);
   }
 

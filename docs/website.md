@@ -41,6 +41,7 @@ For an Android or iOS build, register `in.goodskart.app` in the same Firebase pr
 
 ## What works on the website
 
+- **Address search**: Google or Ola Maps when a server key is set, otherwise our own list (`apps/api/data/in-places.tsv.gz`: 540,000 Indian places, 13,000 PIN codes; [GeoNames](https://www.geonames.org/), CC BY 4.0). To refresh it, see `apps/api/scripts/build-places.mjs`.
 - **Maps**: Google Maps when `EXPO_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` is set (see docs/google-maps-razorpay-keys.md), otherwise a Leaflet map with OpenStreetMap tiles: pickup/drop pins, the route line and the live truck.
   OpenStreetMap's free tiles are fine for testing and light use. For a busy live site, use a paid tile provider and
   set `EXPO_PUBLIC_MAP_TILE_URL` and `EXPO_PUBLIC_MAP_TILE_ATTRIBUTION` in `apps/mobile/.env`.

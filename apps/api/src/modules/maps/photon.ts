@@ -8,13 +8,24 @@ import { config } from '../../config/config';
  */
 const TTL_MS = 24 * 60 * 60_000;
 const MAX_ENTRIES = 3000;
-const opts = () => ({ baseUrl: config.maps.photonUrl, headers: { 'User-Agent': 'GoodsKart/0.1 (logistics app; https://goodskart-mobile.vercel.app)' } });
+const opts = () => ({ baseUrl: config.maps.photonUrl, headers: { 'User-Agent': 'GoodsKart/0.1 (logistics app; https://goodskart-mobile.vercel.app)' }, timeoutMs: 2500 });
+
+/** After a failure, leave the service alone for a while: each try would keep someone typing waiting for seconds. */
+const PAUSE_MS = 60_000;
+let downUntil = 0;
 
 const cache = new Map<string, { at: number; v: unknown }>();
 async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.v as T;
-  const v = await load();
+  if (Date.now() < downUntil) throw new Error('Photon did not answer a moment ago');
+  let v: T;
+  try {
+    v = await load();
+  } catch (e) {
+    downUntil = Date.now() + PAUSE_MS;
+    throw e;
+  }
   if (cache.size >= MAX_ENTRIES) cache.delete(cache.keys().next().value!);
   cache.set(key, { at: Date.now(), v });
   return v;

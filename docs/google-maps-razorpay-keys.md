@@ -98,7 +98,7 @@ Live keys (`rzp_live_...`) are refused until `PAYMENTS_ALLOW_LIVE=true`.
 | Missing | What you see instead |
 |---|---|
 | Browser key | OpenStreetMap map (still works: pins, route line, live truck) |
-| Server key | City list search, "rough estimate" distance and time (straight line × 1.3 at 40 km/h), no tolls, no traffic |
+| Server key | Search over our own list of towns, villages and PIN codes (no shops or house numbers), "rough estimate" distance and time (straight line × 1.3 at 40 km/h), no tolls, no traffic |
 | Razorpay keys | "Online payment is not switched on yet" (no fake Pay button) |
 
 ## Safety rules
