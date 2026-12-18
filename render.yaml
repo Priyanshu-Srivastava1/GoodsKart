@@ -34,7 +34,7 @@ services:
       - key: ADMIN_PASSWORD
         sync: false
       - key: FIREBASE_PROJECT_ID
-        value: gokart-d488c
+        value: goodskart-33e44
       - key: WEBSITE_URL
         value: https://goodskart-mobile.vercel.app
       - key: CORS_ORIGINS

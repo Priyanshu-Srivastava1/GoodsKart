@@ -5,10 +5,10 @@ import { setChallenge } from './phone-challenge';
 function initializePhoneAuth() {
   const name = 'goodskart-phone';
   const app = getApps().find((item) => item.name === name) ?? initializeApp({
-    apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || 'AIzaSyAyec_nXQbMCOOMA8SZafnh80l1raiZPs0',
-    authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || 'gokart-d488c.firebaseapp.com',
-    projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || 'gokart-d488c',
-    appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID || '1:439598120764:web:a50378f6b24d4891206839',
+    apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || 'AIzaSyCr4E5Q2GZsqA7ns1h81AnLvC8RwIM5Alc',
+    authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || 'goodskart-33e44.firebaseapp.com',
+    projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || 'goodskart-33e44',
+    appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID || '1:1068171853714:web:b3c1007bea510efcee8b4b',
   }, name);
   return initializeAuth(app, { persistence: inMemoryPersistence });
 }

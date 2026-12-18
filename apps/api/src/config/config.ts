@@ -15,7 +15,7 @@ function secret(name: string): string {
 const websiteUrl = (process.env.WEBSITE_URL ?? '').trim().replace(/\/+$/, '');
 
 export const config = {
-  firebaseProjectId: process.env.FIREBASE_PROJECT_ID?.trim() || 'gokart-d488c',
+  firebaseProjectId: process.env.FIREBASE_PROJECT_ID?.trim() || 'goodskart-33e44',
   isProd: process.env.NODE_ENV === 'production',
   port: Number(process.env.PORT ?? 4000),
   corsOrigins: (process.env.CORS_ORIGINS ?? '')
