@@ -35,9 +35,14 @@ export function VerifyOtpScreen() {
     setLoading(true);
     setError(undefined);
     try {
-      const token = await challenge.token(value);
-      setConfirmed(true);
-      const session = await api.auth.firebasePhone(token);
+      let session;
+      if (challenge.localSignIn) {
+        session = await challenge.localSignIn(value ?? '');
+      } else {
+        const token = await challenge.token!(value);
+        setConfirmed(true);
+        session = await api.auth.firebasePhone(token);
+      }
       await signIn(session);
       setChallenge();
       router.replace(homeRouteFor(session.user, session.needsOnboarding));
@@ -79,6 +84,7 @@ export function VerifyOtpScreen() {
         <AppText variant="h1">{t('enterCode')}</AppText>
         <AppText variant="body" color="textMuted">{t('sentTo', { phone: formatIndianPhone(phone) })}</AppText>
       </View>
+      {challenge?.testCode ? <Banner icon="info" tint="amber" title={t('testCode', { code: challenge.testCode })} /> : null}
       <OtpInput
         value={code}
         error={!!error}

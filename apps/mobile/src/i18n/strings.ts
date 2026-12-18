@@ -13,6 +13,8 @@ export const STRINGS = {
   saved: ['Saved', 'सेव हो गया'],
   cancel: ['Cancel', 'रद्द करें'],
   retry: ['Try again', 'फिर से कोशिश करें'],
+  waitingForServer: ['Can’t reach GoodsKart. Still trying…', 'GoodsKart से संपर्क नहीं हो रहा। फिर से कोशिश हो रही है…'],
+  testCode: ['Test code: {code}', 'टेस्ट कोड: {code}'],
   otpWrong: ['That code is incorrect. Check the SMS and try again.', 'कोड गलत है। SMS देखकर फिर कोशिश करें।'],
   otpExpired: ['This code has expired. Request a new one.', 'इस कोड की अवधि समाप्त हो गई है। नया कोड माँगें।'],
   otpLimited: ['Too many SMS requests. Try again later.', 'SMS के लिए बहुत अधिक अनुरोध हुए हैं। थोड़ी देर बाद फिर कोशिश करें।'],

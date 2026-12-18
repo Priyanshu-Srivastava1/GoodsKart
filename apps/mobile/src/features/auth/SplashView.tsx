@@ -3,13 +3,15 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText, Logo } from '@/components/ui';
+import { useT } from '@/i18n';
 import { homeRouteFor, useAuth } from '@/lib/auth';
 import { colors, space } from '@/theme';
 
 const MIN_SPLASH_MS = 1200;
 
 export function SplashView() {
-  const { status, user, needsOnboarding } = useAuth();
+  const t = useT();
+  const { status, waiting, user, needsOnboarding } = useAuth();
   const scale = useRef(new Animated.Value(0.85)).current;
   const fade = useRef(new Animated.Value(0)).current;
   const truckX = useRef(new Animated.Value(-1)).current;
@@ -28,8 +30,8 @@ export function SplashView() {
   useEffect(() => {
     if (status === 'loading') return;
     const wait = Math.max(0, MIN_SPLASH_MS - (Date.now() - startedAt));
-    const t = setTimeout(() => router.replace(homeRouteFor(user, needsOnboarding)), wait);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => router.replace(homeRouteFor(user, needsOnboarding)), wait);
+    return () => clearTimeout(timer);
   }, [status, user, needsOnboarding, startedAt]);
 
   return (
@@ -48,7 +50,7 @@ export function SplashView() {
           />
         </View>
         <AppText variant="caption" color="textInverse" style={{ opacity: 0.7 }}>
-          Connecting suppliers and truckers across India
+          {waiting ? t('waitingForServer') : 'Connecting suppliers and truckers across India'}
         </AppText>
       </View>
     </SafeAreaView>

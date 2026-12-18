@@ -155,13 +155,14 @@ export class DocumentsController {
   @Get('documents/:id/file')
   async file(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: Response) {
     const doc = await this.docs.file(u, id);
+    const stream = await this.storage.stream(doc.storageKey);
     res.set({
       'Content-Type': doc.mimeType,
       'Content-Disposition': `inline; filename="${doc.fileName}"`,
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
     });
-    return new StreamableFile(this.storage.stream(doc.storageKey));
+    return new StreamableFile(stream);
   }
 }
 

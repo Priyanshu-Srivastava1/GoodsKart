@@ -1,6 +1,6 @@
-# Render's free plan sleeps after 15 minutes with no visits. This visits the API's health check
-# every 10 minutes so the first real visitor (or a Razorpay webhook) doesn't wait a minute.
-# GitHub can start scheduled runs a few minutes late, and turns them off after 60 days with no commits.
+# Backup for apps/api/src/keep-awake.ts, which keeps the API awake while it runs. This one wakes it if it ever stopped,
+# and shows up red in GitHub when the API or its database is down. GitHub runs "every 10 minutes" only a few times
+# a day in practice, and turns scheduled runs off after 60 days with no commits.
 name: Keep API awake
 on:
   schedule:

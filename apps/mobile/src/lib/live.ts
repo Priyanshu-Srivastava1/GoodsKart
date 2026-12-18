@@ -19,15 +19,22 @@ export function trackingSocket(): Socket {
     reconnectionDelay: 2000,
     reconnectionDelayMax: 30_000,
   });
-  s.on('connect_error', async (err) => {
-    if (err.message === 'TOKEN_EXPIRED' && (await refreshAccessToken())) s.connect();
-  });
-  s.on('auth:error', async () => {
-    if (await refreshAccessToken()) {
+  const renew = async () => {
+    try {
+      if (!(await refreshAccessToken()) || socket !== s) return;
       s.disconnect();
       s.connect();
+    } catch {
+      // Server not reachable right now: try again shortly (screens keep polling over HTTP meanwhile).
+      setTimeout(() => {
+        if (socket === s) void renew();
+      }, 15_000);
     }
+  };
+  s.on('connect_error', (err) => {
+    if (err.message === 'TOKEN_EXPIRED') void renew();
   });
+  s.on('auth:error', () => void renew());
   socket = s;
   return s;
 }

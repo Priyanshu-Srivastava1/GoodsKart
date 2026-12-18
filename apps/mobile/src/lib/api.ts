@@ -1,4 +1,4 @@
-import { createApiClient } from '@goodskart/api-client';
+import { ApiError, createApiClient } from '@goodskart/api-client';
 import type { TokenPair } from '@goodskart/shared-types';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
@@ -63,21 +63,36 @@ export const onApiUnauthorized = (fn: () => void) => {
 /** Current access token (for the live-tracking socket). */
 export const accessToken = () => tokens?.accessToken ?? null;
 
-/** Exchange the refresh token for a new pair now (socket reconnects after "TOKEN_EXPIRED"). */
+/** Website: tabs share one sign-in, so only one tab may swap the refresh token at a time. */
+const oneTabAtATime = <T>(fn: () => Promise<T>): Promise<T> => {
+  const locks = Platform.OS === 'web' ? globalThis.navigator?.locks : undefined;
+  return locks ? (locks.request('gk.session.refresh', fn) as Promise<T>) : fn();
+};
+
+/**
+ * Exchange the refresh token for a new pair now (also used when the socket says "TOKEN_EXPIRED").
+ * Resolves false only when the sign-in is really over. Throws when the server could not be reached, so a bad
+ * connection never signs anyone out.
+ */
 let refreshing: Promise<boolean> | null = null;
 export function refreshAccessToken(): Promise<boolean> {
   if (!refreshing) {
-    refreshing = (async () => {
-      if (!tokens) await session.load();
-      const refreshToken = tokens?.refreshToken;
-      if (!refreshToken) return false;
+    refreshing = oneTabAtATime(async () => {
+      const mine = tokens?.refreshToken;
+      // Another tab may have swapped the token (or signed out) since this tab last looked. Using the old one again
+      // would look like a stolen token to the server, which then signs out every tab.
+      if (!tokens || Platform.OS === 'web') await session.load();
+      const current = tokens as TokenPair | null;
+      if (!current) return false;
+      if (mine && current.refreshToken !== mine && Date.parse(current.accessTokenExpiresAt) > Date.now() + 30_000) return true;
       try {
-        await session.save(await api.auth.refresh(refreshToken));
+        await session.save(await api.auth.refresh(current.refreshToken));
         return true;
-      } catch {
-        return false;
+      } catch (e) {
+        if (e instanceof ApiError && e.isRefusal) return false;
+        throw e;
       }
-    })().finally(() => (refreshing = null));
+    }).finally(() => (refreshing = null));
   }
   return refreshing;
 }

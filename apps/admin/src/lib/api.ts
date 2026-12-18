@@ -1,4 +1,4 @@
-import { createApiClient } from '@goodskart/api-client';
+import { ApiError, createApiClient } from '@goodskart/api-client';
 import type { TokenPair } from '@goodskart/shared-types';
 
 const SESSION_KEY = 'gk.admin.session.v2';
@@ -27,20 +27,39 @@ export const onUnauthorized = (fn: () => void) => {
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
 
+let refreshing: Promise<boolean> | null = null;
+
+/**
+ * Swap the refresh token for a new pair. Tabs share one sign-in, so one tab does it at a time and the others use its
+ * result. Resolves false only when the sign-in is really over; throws when the server can't be reached.
+ */
+function refreshSession(): Promise<boolean> {
+  const run = async (mine: string | undefined) => {
+    const current = adminSession.get()?.refreshToken;
+    if (!current) return false;
+    if (current !== mine) return true; // another tab just did it
+    try {
+      adminSession.set(await api.auth.refresh(current));
+      return true;
+    } catch (e) {
+      if (e instanceof ApiError && e.isRefusal) return false;
+      throw e;
+    }
+  };
+  refreshing ??= (async () => {
+    const mine = adminSession.get()?.refreshToken;
+    return navigator.locks ? ((await navigator.locks.request('gk.admin.refresh', () => run(mine))) as boolean) : run(mine);
+  })().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
 /** Typed client for the NestJS API. Set NEXT_PUBLIC_API_URL in apps/admin/.env.local. */
 export const api = createApiClient({
   baseUrl: API_URL,
   getToken: () => adminSession.get()?.accessToken ?? null,
-  refreshSession: async () => {
-    const refreshToken = adminSession.get()?.refreshToken;
-    if (!refreshToken) return false;
-    try {
-      adminSession.set(await api.auth.refresh(refreshToken));
-      return true;
-    } catch {
-      return false;
-    }
-  },
+  refreshSession,
   onUnauthorized: () => unauthorized?.(),
 });
 
@@ -48,13 +67,7 @@ export const api = createApiClient({
 export async function fetchProtectedFile(path: string): Promise<string> {
   const go = () => fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${adminSession.get()?.accessToken ?? ''}` } });
   let res = await go();
-  if (res.status === 401) {
-    const refreshToken = adminSession.get()?.refreshToken;
-    if (refreshToken) {
-      adminSession.set(await api.auth.refresh(refreshToken));
-      res = await go();
-    }
-  }
+  if (res.status === 401 && (await refreshSession())) res = await go();
   if (!res.ok) throw new Error(res.status === 404 ? 'File not found' : `Could not open the file (${res.status})`);
   return URL.createObjectURL(await res.blob());
 }

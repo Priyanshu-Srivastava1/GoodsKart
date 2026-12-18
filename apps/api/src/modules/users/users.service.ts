@@ -10,7 +10,7 @@ export class UsersService {
 
   async load(userId: string): Promise<UserWithAll> {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, include: meInclude });
-    if (!user) throw new NotFoundException('Account not found');
+    if (!user) throw new NotFoundException({ message: 'Account not found', code: 'NOT_FOUND' });
     if (user.status !== 'ACTIVE') throw new ForbiddenException({ message: 'This account is suspended', code: 'SUSPENDED' });
     return user;
   }

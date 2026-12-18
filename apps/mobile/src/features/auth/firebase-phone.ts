@@ -1,6 +1,24 @@
+import { ApiError } from '@goodskart/api-client';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { api } from '@/lib/api';
 import { setChallenge } from './phone-challenge';
 
+/**
+ * Expo Go can't load Firebase's native phone sign-in. While developing, use the API's local test codes instead.
+ * They exist only when the API runs with LOCAL_OTP_TOOLS=true and never in production.
+ */
+async function requestLocalCode(phone: string) {
+  try {
+    const { devCode } = await api.auth.requestOtp(phone);
+    setChallenge({ phone, testCode: devCode, localSignIn: (code) => api.auth.verifyOtp(phone, code) });
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) throw new Error('Expo Go needs LOCAL_OTP_TOOLS=true in apps/api/.env. Set it and restart the API.');
+    throw e;
+  }
+}
+
 export async function requestPhoneCode(phone: string) {
+  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return requestLocalCode(phone);
   const { getAuth, getIdToken, onAuthStateChanged, signInWithPhoneNumber, signOut } = await import('@react-native-firebase/auth');
   const auth = getAuth();
   if (auth.currentUser) await signOut(auth);

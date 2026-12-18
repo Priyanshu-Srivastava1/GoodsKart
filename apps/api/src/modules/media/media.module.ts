@@ -11,14 +11,14 @@ export class MediaController {
 
   @Public()
   @Get(':key')
-  file(@Param('key') key: string, @Query('e') e: string, @Query('s') s: string, @Res({ passthrough: true }) res: Response) {
+  async file(@Param('key') key: string, @Query('e') e: string, @Query('s') s: string, @Res({ passthrough: true }) res: Response) {
     if (!/^(vehicles|loads)\//.test(key) || !verifyMedia(key, e ?? '', s ?? '')) throw new NotFoundException('Not found');
+    const stream = await this.storage.stream(key);
+    stream.on('error', () => undefined);
     const ext = key.split('.').pop() ?? '';
     res.setHeader('Content-Type', MIME_BY_EXT[ext] ?? 'application/octet-stream');
     res.setHeader('Cache-Control', 'private, max-age=3600');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    const stream = this.storage.stream(key);
-    stream.on('error', () => undefined);
     return new StreamableFile(stream);
   }
 }

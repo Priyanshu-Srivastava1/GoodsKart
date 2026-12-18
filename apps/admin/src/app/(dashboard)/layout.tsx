@@ -8,7 +8,7 @@ import { Topbar } from '@/components/layout/Topbar';
 import { useAuth } from '@/lib/auth';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { status } = useAuth();
+  const { status, waiting } = useAuth();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -27,8 +27,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Always render {children} (Next 16 instant-navigation validation needs the segment);
           cover it until the session check finishes, then redirect if signed out. */}
       {status !== 'signedIn' ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-canvas">
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-canvas">
           <Loader2 className="size-6 animate-spin text-primary" aria-label="Loading" />
+          {waiting ? <p className="text-sm">Can’t reach the server. Still trying…</p> : null}
         </div>
       ) : null}
     </div>

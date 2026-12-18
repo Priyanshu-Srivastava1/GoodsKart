@@ -75,14 +75,16 @@ Rules enforced in the database:
 - One primary vehicle per driver.
 - Unique phone, email, GSTIN, licence and registration number.
 
-Uploaded KYC files are stored on local disk under `UPLOAD_DIR`:
+Uploaded KYC files are stored on local disk under `UPLOAD_DIR`, or in the `StoredFile` table with `UPLOAD_STORE=database` (used on Render, whose free disk is wiped on every restart; capped by `UPLOAD_DB_MAX_MB`):
 - The server chooses each storage key.
 - The file type is checked by magic bytes.
 - Files are served only to their owner or an admin.
 
 Truck and goods photos use the same storage but are served through short-lived HMAC-signed `/media/...` URLs, because `<Image>` on the web can't send an auth header.
 
-Swap `StorageService` for S3 or GCS in production.
+Swap `StorageService` for S3 or GCS when uploads outgrow the database cap.
+
+Admin sign-in allows 5 wrong passwords per address and 50 per account every 15 minutes (`AttemptLimiter`, in memory, so move it to Redis if the API ever runs as more than one process).
 
 Assumptions until Maps is wired in: cities come from a 67-city table (`packages/shared-types/src/cities.ts`), road distance is straight-line × 1.3, and freight estimates use assumed per-km rates and minimum fares per truck type (`packages/shared-types/src/freight.ts`). Drivers can set their own rate.
 

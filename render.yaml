@@ -13,7 +13,8 @@ services:
       npm run db:deploy -w @goodskart/api &&
       npm run db:seed -w @goodskart/api
     startCommand: npm run start -w @goodskart/api
-    healthCheckPath: /api/v1/health
+    # Render asks this every few seconds. It must not touch the database, or Neon's free monthly hours run out.
+    healthCheckPath: /api/v1/health/live
     envVars:
       - key: NODE_VERSION
         value: "24"
@@ -21,6 +22,9 @@ services:
         value: production
       - key: DATABASE_URL
         sync: false
+      # The free plan's disk is wiped on every restart, so uploads are kept in the database.
+      - key: UPLOAD_STORE
+        value: database
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: OTP_SECRET

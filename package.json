@@ -27,6 +27,23 @@
     "gps:simulate": "npm run gps:simulate -w @goodskart/api --",
     "test:api": "npm run test:e2e -w @goodskart/api"
   },
+  "overrides": {
+    "@react-native-firebase/app": {
+      "firebase": "^13.5.0"
+    },
+    "@prisma/config": {
+      "effect": "^3.22.6"
+    },
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.18"
+    },
+    "@nestjs/cli": {
+      "minimatch": "^11.0.18"
+    },
+    "firebase-admin": {
+      "uuid": "^11.1.1"
+    }
+  },
   "engines": {
     "node": "^20.19.0 || >=22.13.0"
   }

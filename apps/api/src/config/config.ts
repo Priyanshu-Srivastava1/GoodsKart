@@ -49,6 +49,10 @@ export const config = {
     fast2smsUrl: (process.env.FAST2SMS_URL ?? 'https://www.fast2sms.com/dev/bulkV2').trim(),
   },
   uploads: {
+    /** disk, or database for hosts whose disk is wiped on restart. Render sets RENDER=true. */
+    store: ((process.env.UPLOAD_STORE ?? '').trim().toLowerCase() || (process.env.RENDER ? 'database' : 'disk')) === 'database' ? ('database' as const) : ('disk' as const),
+    /** Most space uploads may take in the database (Neon's free plan has 512 MB for everything). */
+    dbMaxBytes: Number(process.env.UPLOAD_DB_MAX_MB ?? 300) * 1024 * 1024,
     dir: process.env.UPLOAD_DIR ?? 'uploads',
     maxBytes: Number(process.env.UPLOAD_MAX_MB ?? 8) * 1024 * 1024,
   },

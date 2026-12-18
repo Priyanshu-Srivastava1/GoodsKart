@@ -1,3 +1,4 @@
+import { ApiError } from '@goodskart/api-client';
 import type { AuthSession, Me, User } from '@goodskart/shared-types';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, onApiUnauthorized, session } from './api';
@@ -8,6 +9,8 @@ type Status = 'loading' | 'signedOut' | 'signedIn';
 
 interface AuthContextValue {
   status: Status;
+  /** Signed in before, but the server can't be reached yet: status stays 'loading' and the app keeps trying. */
+  waiting: boolean;
   user: User | null;
   /** True when the signed-in user still has to pick a role or create their profile. */
   needsOnboarding: boolean;
@@ -18,6 +21,9 @@ interface AuthContextValue {
   reload: () => Promise<Me | null>;
 }
 
+/** Pauses between tries while the server can't be reached at launch; the last one repeats. */
+const RETRY_MS = [2_000, 4_000, 8_000, 15_000];
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 /** A user still onboarding has no persona role yet, or no profile for that role. */
@@ -26,6 +32,7 @@ export const meNeedsOnboarding = (me: Me) =>
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
+  const [waiting, setWaiting] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
 
@@ -34,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     closeTrackingSocket();
     await session.clear();
     setUser(null);
+    setWaiting(false);
     setStatus('signedOut');
   }, []);
 
@@ -56,26 +64,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Restore on launch: load the stored token pair, then ask the API who we are.
-  // An expired access token is refreshed automatically by the API client.
+  // An expired access token is refreshed automatically by the API client. Only a refusal from the server signs the
+  // user out; with no network or a sleeping server the sign-in is kept and we try again.
   useEffect(() => {
+    let gone = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     onApiUnauthorized(() => void clearLocal());
-    (async () => {
+    const restore = async (attempt: number): Promise<void> => {
       const stored = await session.load();
       if (!stored) return setStatus('signedOut');
       try {
         const me = await api.me.get();
+        if (gone) return;
         setUser(me);
         setNeedsOnboarding(meNeedsOnboarding(me));
+        setWaiting(false);
         setStatus('signedIn');
-      } catch {
-        await clearLocal();
+      } catch (e) {
+        if (gone) return;
+        if (e instanceof ApiError && e.isRefusal) return clearLocal();
+        setWaiting(true);
+        timer = setTimeout(() => void restore(attempt + 1), RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)]);
       }
-    })();
+    };
+    void restore(0);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
   }, [clearLocal]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
+      waiting,
       user,
       needsOnboarding,
       signIn: async (s) => {
@@ -88,7 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser,
       reload,
     }),
-    [status, user, needsOnboarding, signOut, reload],
+    [status, waiting, user, needsOnboarding, signOut, reload],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

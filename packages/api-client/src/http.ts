@@ -13,6 +13,13 @@ export class ApiError extends Error {
   get isNetworkError(): boolean {
     return this.status === 0;
   }
+  /**
+   * The server looked at the request and refused it (bad or expired sign-in, suspended, deleted). False for "no network",
+   * timeouts, 429 and 5xx: those say nothing about the sign-in, so they must never sign anyone out.
+   */
+  get isRefusal(): boolean {
+    return this.status === 400 || this.status === 401 || this.status === 403 || (this.status === 404 && this.code === 'NOT_FOUND');
+  }
 }
 
 export interface ApiClientConfig {
@@ -22,7 +29,9 @@ export interface ApiClientConfig {
   getToken?: () => string | null | Promise<string | null>;
   /**
    * Called once when a request gets 401 with a token attached. Should exchange the refresh token
-   * for a new pair and resolve true, or resolve false (the request then fails and onUnauthorized fires).
+   * for a new pair and resolve true, or resolve false when the sign-in is really over (the request then fails and
+   * onUnauthorized fires). Throw when it could not find out (no network, server down): the request fails with that
+   * error and the user stays signed in.
    * Concurrent 401s share one refresh.
    */
   refreshSession?: () => Promise<boolean>;
@@ -40,8 +49,8 @@ export class HttpClient {
   get<T>(path: string, query?: Query) {
     return this.request<T>('GET', path, undefined, query);
   }
-  post<T>(path: string, body?: unknown) {
-    return this.request<T>('POST', path, body);
+  post<T>(path: string, body?: unknown, timeoutMs?: number) {
+    return this.request<T>('POST', path, body, undefined, false, timeoutMs);
   }
   patch<T>(path: string, body?: unknown) {
     return this.request<T>('PATCH', path, body);
@@ -66,7 +75,7 @@ export class HttpClient {
 
   private refreshing: Promise<boolean> | null = null;
 
-  private async request<T>(method: string, path: string, body?: unknown, query?: Query, retried = false): Promise<T> {
+  private async request<T>(method: string, path: string, body?: unknown, query?: Query, retried = false, timeoutMs = this.config.timeoutMs ?? 15_000): Promise<T> {
     const url = new URL(this.config.baseUrl.replace(/\/$/, '') + path);
     if (query) {
       for (const [k, v] of Object.entries(query)) {
@@ -80,7 +89,7 @@ export class HttpClient {
     if (token) headers.Authorization = `Bearer ${token}`;
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.config.timeoutMs ?? 15_000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     const doFetch = this.config.fetchImpl ?? fetch;
 
     let res: Response;
@@ -102,7 +111,7 @@ export class HttpClient {
         this.refreshing ??= this.config.refreshSession().finally(() => {
           this.refreshing = null;
         });
-        if (await this.refreshing) return this.request<T>(method, path, body, query, true);
+        if (await this.refreshing) return this.request<T>(method, path, body, query, true, timeoutMs);
       }
       this.config.onUnauthorized?.();
     }

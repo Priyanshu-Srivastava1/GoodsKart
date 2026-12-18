@@ -1,5 +1,6 @@
 import { ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import type { AuthSession, OtpRequestResponse } from '@goodskart/shared-types';
+import { AttemptLimiter } from '../../common/attempt-limiter';
 import { verifyPassword } from '../../common/crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { meInclude, needsOnboarding, toUser, type UserWithAll } from '../users/mappers';
@@ -7,8 +8,14 @@ import { OtpService } from './otp.service';
 import { FirebasePhoneService } from './firebase-phone.service';
 import { TokenService, type ClientInfo } from './token.service';
 
+/** Wrong admin passwords allowed per 15 minutes: from one address, and for one account from everywhere. */
+const ADMIN_TRIES_PER_ADDRESS = 5;
+const ADMIN_TRIES_PER_ACCOUNT = 50;
+
 @Injectable()
 export class AuthService {
+  private readonly adminTries = new AttemptLimiter(15 * 60_000);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly otp: OtpService,
@@ -71,11 +78,17 @@ export class AuthService {
 
   /** Staff sign-in: a real DB user with the ADMIN role and a scrypt password hash (see prisma/seed.ts). */
   async adminLogin(email: string, password: string, client: ClientInfo): Promise<AuthSession> {
-    const user = await this.prisma.user.findUnique({ where: { email: email.toLowerCase() }, include: meInclude });
+    const account = email.toLowerCase();
+    const address = `${account}|${client.ip ?? ''}`;
+    this.adminTries.hit(address, ADMIN_TRIES_PER_ADDRESS);
+    this.adminTries.hit(account, ADMIN_TRIES_PER_ACCOUNT);
+    const user = await this.prisma.user.findUnique({ where: { email: account }, include: meInclude });
     const ok = !!user && (await verifyPassword(password, user.passwordHash));
     if (!user || !ok || !user.roles.some((r) => r.role === 'ADMIN')) {
       throw new UnauthorizedException({ message: 'Email or password is incorrect', code: 'BAD_CREDENTIALS' });
     }
+    this.adminTries.clear(address);
+    this.adminTries.clear(account);
     if (user.status !== 'ACTIVE') throw new ForbiddenException({ message: 'This account is suspended', code: 'SUSPENDED' });
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     return this.session(user, client);

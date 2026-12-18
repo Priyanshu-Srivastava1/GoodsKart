@@ -1,9 +1,15 @@
+import type { AuthSession } from '@goodskart/shared-types';
 import type { T } from '@/i18n';
 import { errorMessage } from '@/lib/use-api';
 
 export interface PhoneChallenge {
   phone: string;
-  token: (code?: string) => Promise<string>;
+  /** Firebase: checks the SMS code and returns the ID token the API accepts. */
+  token?: (code?: string) => Promise<string>;
+  /** Expo Go (development only): signs in with the API's own test code instead of Firebase. */
+  localSignIn?: (code: string) => Promise<AuthSession>;
+  /** The test code itself, when the development API returns it (OTP_DEV_LOG=true). */
+  testCode?: string;
   onAutomaticVerification?: (ready: () => void) => () => void;
 }
 

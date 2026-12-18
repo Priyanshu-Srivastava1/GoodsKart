@@ -6,6 +6,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { HttpErrorFilter } from './common/http-error.filter';
 import { config } from './config/config';
+import { keepAwake } from './keep-awake';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true }); // raw body: Razorpay webhook signatures
@@ -18,5 +19,6 @@ async function bootstrap() {
   // No host argument: Node binds dual-stack, so both localhost -> ::1 (Windows/macOS) and 127.0.0.1 work.
   await app.listen(config.port);
   Logger.log(`GoodsKart API on http://localhost:${config.port}/api/v1`, 'Bootstrap');
+  keepAwake();
 }
 void bootstrap();

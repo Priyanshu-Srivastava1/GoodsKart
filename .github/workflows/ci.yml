@@ -1,0 +1,45 @@
+# Runs on every push and pull request: type checks, production builds, and the API tests against a real Postgres + PostGIS.
+name: Checks
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      db:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: goodskart
+          POSTGRES_PASSWORD: goodskart
+          POSTGRES_DB: goodskart
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U goodskart -d goodskart" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      # Throwaway values for this run's empty database only.
+      DATABASE_URL: postgresql://goodskart:goodskart@localhost:5432/goodskart?schema=public
+      ADMIN_EMAIL: ci-admin@example.com
+      ADMIN_PASSWORD: ci-only-password-123
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:api
+      - run: npm run db:deploy
+      - run: npm run db:seed
+      - run: npm run test:api
+      - run: npm run build:admin
+      - run: npm run build:web

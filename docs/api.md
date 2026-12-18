@@ -26,7 +26,7 @@ Base URL: `http://localhost:4000/api/v1`. JSON in, JSON out.
 | 403 | Wrong role, suspended account, driver going online before KYC is verified |
 | 404 | Not found, or not yours |
 | 409 | Duplicate value, deleting an approved document, picking a second app role |
-| 429 | OTP resend cooldown or hourly limit |
+| 429 | OTP resend cooldown or hourly limit, or too many wrong admin passwords |
 
 ## Endpoints
 
@@ -35,6 +35,7 @@ Base URL: `http://localhost:4000/api/v1`. JSON in, JSON out.
 | Method | Path | Auth | Body / query | Returns |
 | --- | --- | --- | --- | --- |
 | GET | `/health` | public | | `{ status, database, uptimeSeconds }` |
+| GET | `/health/live` | public | | `{ status }`, no database query (for hosting health checks) |
 | POST | `/auth/firebase/phone` | public | `{ idToken }` | `AuthSession` (tokens + user + needsOnboarding) |
 | POST | `/auth/admin/login` | public | `{ email, password }` | `AuthSession` |
 | POST | `/auth/refresh` | public | `{ refreshToken }` | `TokenPair` (rotated) |

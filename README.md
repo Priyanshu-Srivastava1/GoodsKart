@@ -76,7 +76,7 @@ If you already loaded sample data on Day 2, running `npm run db:seed:demo` again
 ## Checks
 
 ```bash
-npm run test:api                          # API end-to-end tests against your local Postgres
+npm run test:api                          # API end-to-end tests against your local Postgres (GitHub runs all of these on every push)
 npm run typecheck                         # all workspaces
 npm run build:api && npm run build:admin  # production builds
 npm run export:web -w @goodskart/mobile   # Expo web bundle (catches bundling errors)

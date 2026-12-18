@@ -6,6 +6,13 @@ import { PrismaService } from '../prisma/prisma.service';
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Is the process running? No database query: Render asks every few seconds, which would keep the free database awake all month. */
+  @Public()
+  @Get('live')
+  live() {
+    return { status: 'ok' as const };
+  }
+
   @Public()
   @Get()
   async get() {

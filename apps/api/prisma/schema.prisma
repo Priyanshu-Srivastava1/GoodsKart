@@ -725,3 +725,11 @@ model VerificationLog {
   @@index([vehicleId])
   @@index([kind, action, createdAt])
 }
+
+/// Uploaded file contents when UPLOAD_STORE=database (hosts without a permanent disk). Keys match storageKey / photoKey.
+model StoredFile {
+  key       String   @id
+  data      Bytes
+  sizeBytes Int
+  createdAt DateTime @default(now())
+}
