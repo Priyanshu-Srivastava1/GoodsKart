@@ -100,6 +100,8 @@ export const lineStyle = {
   corridor: { color: colors.violet, weight: 5, opacity: 0.8, dashed: true },
   /** A selected load's pickup → drop (straight, dashed: its road route is planned only when booked). */
   load: { color: colors.warning, weight: 4, opacity: 0.95, dashed: true },
+  /** Road the live truck has already covered. */
+  done: { color: '#A3ADBF', weight: 5, opacity: 0.85, dashed: false },
 } as const;
 
 /** Apply the art's rotation to a marker element (both engines). */

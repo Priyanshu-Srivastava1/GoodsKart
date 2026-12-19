@@ -1,5 +1,5 @@
 import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { formatINR, haversineKm, nearestCity, TRACKING_STAGES, type Booking, type TrackInfo, type TripAction, type TripRoute, type TripStage } from '@goodskart/shared-types';
+import { decodePolyline, encodePolyline, formatINR, haversineKm, nearestCity, SNAP_MAX_OFF_M, snapToPath, splitPathAt, TRACKING_STAGES, type Booking, type TrackInfo, type TripAction, type TripRoute, type TripStage } from '@goodskart/shared-types';
 import type { BookingLocationInput } from '@goodskart/validation';
 import { config } from '../../config/config';
 import { setDriverLocation, type LatLng } from '../../common/geo';
@@ -46,6 +46,32 @@ const MAX_ACCURACY_M = 1500;
 const MAX_PLAUSIBLE_KMPH = 150;
 /** Rough India bounding box (incl. Andaman & Nicobar, Lakshadweep, Ladakh). */
 const inIndia = (lat: number, lng: number) => lat >= 6 && lat <= 37.5 && lng >= 68 && lng <= 97.5;
+/** "Truck arriving soon" goes to the supplier once per stop, when the ETA first drops to this many minutes. */
+const ARRIVING_SOON_MIN = 10;
+
+/** One decimal under 10 km ("3.4 km"), whole km above. */
+const roundKm = (km: number) => (km < 10 ? Math.round(km * 10) / 10 : Math.round(km));
+
+/**
+ * Blinkit-style "what is left": the road line to the next stop is worked out at most every
+ * MAPS_ETA_REFRESH_SECONDS, but the truck sends a fix every few seconds. Snap each fix onto that line, cut the
+ * line at the truck (so the map shows only the road still ahead) and scale distance and time by the part left,
+ * so the ETA keeps counting down between route refreshes. A fix far off the line (other road) keeps the plain
+ * values until the next refresh.
+ */
+export function remainingLeg(r: RouteResult, pos: LatLng): { distanceKm: number; durationMinutes: number; polyline: string | null } {
+  const plain = { distanceKm: r.distanceKm, durationMinutes: r.durationMinutes, polyline: r.polyline };
+  if (!r.polyline) return plain;
+  const path = decodePolyline(r.polyline);
+  const s = snapToPath(path, pos);
+  if (!s || s.offM > SNAP_MAX_OFF_M) return plain;
+  const total = s.alongM + s.leftM;
+  const k = total > 0 ? s.leftM / total : 1;
+  // Short legs come with the full road shape, so their measured length is exact; long ones are simplified, so
+  // scale the provider's distance instead.
+  const km = r.distanceKm < 20 ? s.leftM / 1000 : r.distanceKm * k;
+  return { distanceKm: roundKm(km), durationMinutes: Math.max(1, Math.round(r.durationMinutes * k)), polyline: encodePolyline(splitPathAt(path, s).left) };
+}
 
 @Injectable()
 export class TrackingService {
@@ -55,6 +81,8 @@ export class TrackingService {
   private readonly legs = new Map<string, { at: number; from: LatLng; target: 'pickup' | 'drop'; r: RouteResult }>();
   /** When each live trip last pushed a position to the supplier (TRACKING_MIN_INTERVAL_SECONDS apart). */
   private readonly lastBroadcast = new Map<string, number>();
+  /** Stops ("bookingId:phase") the supplier was already told the truck is arriving at. */
+  private readonly arrivingSent = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -102,6 +130,9 @@ export class TrackingService {
     if (fresh) return prev.r;
     const to = target === 'pickup' ? { lat: row.pickupLat, lng: row.pickupLng } : { lat: row.dropLat, lng: row.dropLng };
     const r = await this.maps.route(from, to, { live: true, polyline: true });
+    // The free router allows about one call a second and sometimes fails. Then keep the last road line to this
+    // stop (remainingLeg scales it to the truck) instead of dropping to a straight-line guess for minutes.
+    if (r.source === 'estimate' && prev && prev.target === target && prev.r.polyline && Date.now() - prev.at < 15 * 60_000) return prev.r;
     this.legs.set(row.id, { at: Date.now(), from, target, r });
     return r;
   }
@@ -113,9 +144,11 @@ export class TrackingService {
     const phase: TrackInfo['phase'] =
       row.status === 'DELIVERED' || row.status === 'CANCELLED' || row.tripStage === 'COMPLETED' ? 'DONE' : row.tripStage === 'NOT_STARTED' || row.tripStage === 'TO_PICKUP' ? 'TO_PICKUP' : 'TO_DROP';
     const route = await this.mainRoute(row);
-    let left: RouteResult | null = null;
-    if (phase !== 'DONE' && pos) left = await this.leg(row, pos, phase === 'TO_PICKUP' ? 'pickup' : 'drop');
-    else if (row.tripStage === 'LOADED') left = route; // at pickup, no fix yet: the whole route is left
+    let left: { distanceKm: number; durationMinutes: number; polyline: string | null; source: RouteResult['source'] } | null = null;
+    if (phase !== 'DONE' && pos) {
+      const r = await this.leg(row, pos, phase === 'TO_PICKUP' ? 'pickup' : 'drop');
+      left = { ...remainingLeg(r, pos), source: r.source };
+    } else if (row.tripStage === 'LOADED') left = route; // at pickup, no fix yet: the whole route is left
     return {
       bookingId: row.id,
       code: row.code,
@@ -130,6 +163,7 @@ export class TrackingService {
       distanceLeftKm: left?.distanceKm ?? null,
       etaMinutes: left?.durationMinutes ?? null,
       etaSource: left?.source ?? null,
+      etaAt: left ? new Date(Date.now() + left.durationMinutes * 60_000).toISOString() : null,
       route,
       // Truck → next stop. Once loaded with no fix yet, the whole route is the line left.
       legPolyline: pos ? (left?.polyline ?? null) : row.tripStage === 'LOADED' ? route.polyline : null,
@@ -151,6 +185,8 @@ export class TrackingService {
     else {
       this.legs.delete(bookingId);
       this.lastBroadcast.delete(bookingId);
+      this.arrivingSent.delete(`${bookingId}:TO_PICKUP`);
+      this.arrivingSent.delete(`${bookingId}:TO_DROP`);
       this.broadcaster.ended(bookingId, info);
     }
   }
@@ -238,11 +274,28 @@ export class TrackingService {
     if (n.count !== 1) return { stale: true };
     await setDriverLocation(this.prisma, row.driver.id, { lat: p.lat, lng: p.lng });
     const info = await this.info({ ...row, ...data });
+    await this.arrivingSoon(row, info);
     if (broadcast) {
       this.lastBroadcast.set(row.id, now);
       this.broadcaster?.update(row.id, info);
     }
     return { info, broadcast };
+  }
+
+  /** Tell the supplier once per stop when the truck is about ARRIVING_SOON_MIN minutes away (like Blinkit's "arriving soon"). */
+  private async arrivingSoon(row: TrackRow, info: TrackInfo) {
+    if (info.phase === 'DONE' || info.etaMinutes == null || info.etaMinutes > ARRIVING_SOON_MIN || info.etaSource === 'estimate') return;
+    // Going to pickup only counts once the driver is on the way (not while loading).
+    if (info.phase === 'TO_PICKUP' && row.tripStage !== 'TO_PICKUP') return;
+    const key = `${row.id}:${info.phase}`;
+    if (this.arrivingSent.has(key)) return;
+    this.arrivingSent.add(key);
+    const route = `${row.code} ${row.pickupCity} → ${row.dropCity}`;
+    const n = info.etaMinutes;
+    const when = n <= 1 ? 'about a minute away' : `about ${n} min away`;
+    await (info.phase === 'TO_PICKUP'
+      ? this.notify(row.supplier.userId, 'Truck arriving at pickup', `${route}: the truck is ${when} from the pickup point. Keep the goods ready.`)
+      : this.notify(row.supplier.userId, 'Truck arriving soon', `${route}: the truck is ${when} from the drop point.`));
   }
 
   /** Legacy status endpoint (PATCH /bookings/:id/status) kept working: maps old statuses onto trip stages. */

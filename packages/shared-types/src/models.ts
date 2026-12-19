@@ -589,6 +589,11 @@ export interface TrackInfo {
   route: TripRoute;
   /** Road line from the truck to the next stop (pickup or drop), encoded like `route.polyline`. Null = draw a straight line. */
   legPolyline: string | null;
+  /**
+   * When the truck should reach the next stop (now + etaMinutes when this was worked out), so screens can count
+   * down between updates. Null when there is no ETA.
+   */
+  etaAt: ISODateString | null;
   driver: { name: string | null; phone: string | null; vehicleNumber: string | null; truckType: TruckType | null };
   /** Shown to the driver (Call supplier). */
   supplier: { name: string; phone: string | null };

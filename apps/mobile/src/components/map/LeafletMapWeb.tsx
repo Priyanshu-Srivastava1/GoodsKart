@@ -90,7 +90,8 @@ export function LeafletMapWeb(props: GKMapProps) {
         L.DomEvent.stopPropagation(e);
         l.onPress?.();
       });
-      if (l.encoded) bounds.push(...path);
+      // The road a live truck already covered is drawn but not fitted: the view stays on the truck and what is ahead.
+      if (l.encoded && l.kind !== 'done') bounds.push(...path);
     }
     const seen = new Set<string>();
     for (const p of points) {

@@ -232,7 +232,8 @@ export function GoogleMapWeb(props: GKMapProps & { onFail: (why: string) => void
     const key = `${fitKey}|${insetKey}|${sizeTick}`;
     if (key === lastFit.current || !el.current?.clientHeight) return;
     const pts: google.maps.LatLngLiteral[] = points.map((p) => ({ lat: p.lat, lng: p.lng }));
-    for (const l of lines) if (l.encoded) pts.push(...decodePolyline(l.encoded));
+    // The road a live truck already covered is drawn but not fitted: the view stays on the truck and what is ahead.
+    for (const l of lines) if (l.encoded && l.kind !== 'done') pts.push(...decodePolyline(l.encoded));
     if (!pts.length) return;
     lastFit.current = key;
     const h = el.current?.clientHeight ?? 600;

@@ -34,8 +34,11 @@ export interface MapLine {
   encoded: string | null;
   from?: { lat: number; lng: number };
   to?: { lat: number; lng: number };
-  /** main = chosen route (blue), alt = alternative (grey, tap to choose), corridor = return route (violet, dashed). */
-  kind: 'main' | 'alt' | 'corridor' | 'load';
+  /**
+   * main = chosen route (blue), alt = alternative (grey, tap to choose), corridor = return route (violet, dashed),
+   * done = road the live truck has already covered (faded grey, under the blue road still ahead).
+   */
+  kind: 'main' | 'alt' | 'corridor' | 'load' | 'done';
   onPress?: () => void;
 }
 
