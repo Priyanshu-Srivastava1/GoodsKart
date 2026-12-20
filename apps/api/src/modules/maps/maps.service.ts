@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Body, Controller, Get, Global, HttpException, HttpStatus, Injectable, Logger, Module, type OnModuleInit, Param, Post, Query } from '@nestjs/common';
 import {
+  answersQuery,
   ASSUMED_TRUCK_SPEED_KMPH,
   cityLabel,
   findCity,
   haversineKm,
   INDIAN_CITIES,
+  mergeSuggestions,
   nearestCity,
   roadDistanceKm,
   type MapsConfig,
@@ -46,10 +48,14 @@ const CACHE_MAX = 500;
 /** Free routes give car times; a loaded truck on Indian roads is slower. Assumption, not measured. */
 const TRUCK_TIME_FACTOR = 1.3;
 
-/** Straight line x1.3 at the assumed truck speed. What every screen shows when maps are not configured. */
-export function estimateRoute(from: LatLng, to: LatLng): RouteResult {
-  const km = roadDistanceKm(from, to);
-  return { distanceKm: km, durationMinutes: Math.round((km / ASSUMED_TRUCK_SPEED_KMPH) * 60), polyline: null, source: 'estimate' };
+/**
+ * Straight line x1.3 at the assumed truck speed. What every screen shows when maps are not configured.
+ * `live` (a moving truck's ETA): no 5 km minimum and 0.1 km steps, so the last kilometres still count down.
+ */
+export function estimateRoute(from: LatLng, to: LatLng, live = false): RouteResult {
+  const raw = haversineKm(from, to) * 1.3;
+  const km = live ? (raw < 10 ? Math.round(raw * 10) / 10 : Math.round(raw)) : roadDistanceKm(from, to);
+  return { distanceKm: km, durationMinutes: Math.max(live ? 1 : 0, Math.round((km / ASSUMED_TRUCK_SPEED_KMPH) * 60)), polyline: null, source: 'estimate' };
 }
 
 /**
@@ -242,12 +248,15 @@ export class MapsService implements OnModuleInit {
   /** No Google or Ola: our own place list first (instant), then OpenStreetMap for what it lacks, then the city list. */
   private async freeSuggestions(input: PlaceAutocompleteInput): Promise<PlaceSuggestion[]> {
     if (config.maps.freeGeocoder === 'photon') {
-      const own = placeIndex()?.search(input.input, input.near);
-      if (own?.length) return own;
+      const own = placeIndex()?.search(input.input, input.near) ?? [];
+      // Our list knows towns, villages and PIN codes, not city areas and streets ("Bairiya, Muzaffarpur"). When its
+      // best answer is not the place typed, ask OpenStreetMap too and put the closer matches first.
+      if (own.length && answersQuery(input.input, own)) return own;
       try {
         const out = await photonAutocomplete(input.input, input.near);
-        if (out.length) return out;
+        if (out.length || own.length) return mergeSuggestions(input.input, [out, own]);
       } catch (e) {
+        if (own.length) return own;
         this.log.warn(`Free address search failed, using the city list: ${(e as Error).message}`);
       }
     }
@@ -356,7 +365,7 @@ export class MapsService implements OnModuleInit {
    * Never throws: falls back to an estimate.
    */
   async route(from: LatLng, to: LatLng, opts: { live?: boolean; polyline?: boolean } = {}): Promise<RouteResult> {
-    if (config.maps.provider !== 'google') return this.freeRoute(from, to);
+    if (config.maps.provider !== 'google') return this.freeRoute(from, to, !!opts.live);
     const key = [from.lat.toFixed(3), from.lng.toFixed(3), to.lat.toFixed(3), to.lng.toFixed(3), opts.live ? 1 : 0, opts.polyline ? 1 : 0].join(',');
     const hit = this.cache.get(key);
     if (hit && Date.now() - hit.at < CACHE_MS) return hit.r;
@@ -367,7 +376,7 @@ export class MapsService implements OnModuleInit {
       return r;
     } catch (e) {
       this.log.warn(`Google Routes failed, using an estimate: ${(e as Error).message}`);
-      return estimateRoute(from, to);
+      return estimateRoute(from, to, !!opts.live);
     }
   }
 
@@ -379,12 +388,12 @@ export class MapsService implements OnModuleInit {
    * Both give car times without live traffic, so the time is stretched by TRUCK_TIME_FACTOR for a loaded truck.
    * Cached like Google; on any failure (or more than one call a second) it falls back to the labelled estimate.
    */
-  private async freeRoute(from: LatLng, to: LatLng): Promise<RouteResult> {
-    if (!config.maps.freeRouting) return estimateRoute(from, to);
+  private async freeRoute(from: LatLng, to: LatLng, live = false): Promise<RouteResult> {
+    if (!config.maps.freeRouting) return estimateRoute(from, to, live);
     const key = ['free', from.lat.toFixed(3), from.lng.toFixed(3), to.lat.toFixed(3), to.lng.toFixed(3)].join(',');
     const hit = this.cache.get(key);
     if (hit && Date.now() - hit.at < CACHE_MS) return hit.r;
-    if (!config.maps.olaKey && Date.now() - this.freeAt < 1000) return estimateRoute(from, to);
+    if (!config.maps.olaKey && Date.now() - this.freeAt < 1000) return estimateRoute(from, to, live);
     this.freeAt = Date.now();
     try {
       const raw = config.maps.olaKey ? await this.olaRoute(from, to) : await this.osrmRoute(from, to);
@@ -399,7 +408,7 @@ export class MapsService implements OnModuleInit {
       return r;
     } catch (e) {
       this.log.warn(`Free road route failed, using an estimate: ${(e as Error).message}`);
-      return estimateRoute(from, to);
+      return estimateRoute(from, to, live);
     }
   }
 

@@ -11,3 +11,5 @@
 export const GOOGLE_BROWSER_KEY = (process.env.EXPO_PUBLIC_GOOGLE_MAPS_BROWSER_KEY ?? '').trim();
 export const GOOGLE_MAP_ID = (process.env.EXPO_PUBLIC_GOOGLE_MAPS_MAP_ID ?? '').trim() || 'DEMO_MAP_ID';
 export const INDIA_CENTER = { lat: 22.5, lng: 79 };
+/** South-west and north-east corners of mainland India, for the first view before anything is chosen. */
+export const INDIA_BOUNDS: [[number, number], [number, number]] = [[8, 68.5], [35.5, 97.4]];

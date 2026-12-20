@@ -68,7 +68,13 @@ export function PlaceSearchField({
     const timer = setTimeout(async () => {
       setBusy(true);
       try {
-        const r = await searchPlaces({ input: q, sessionToken: token.current, near: near ?? undefined, lang });
+        const r = await searchPlaces({ input: q, sessionToken: token.current, near: near ?? undefined, lang }, (more) => {
+          // Street and area matches from OpenStreetMap, a moment later.
+          if (n === seq.current) {
+            setItems(more);
+            setError(undefined);
+          }
+        });
         if (n === seq.current) {
           setItems(r);
           setError(r.length ? undefined : t('noPlaceFound'));
@@ -152,8 +158,8 @@ export function PlaceSearchField({
           ))}
           {error ? <AppText variant="small" color="danger" style={{ padding: space.sm }}>{error}</AppText> : null}
           {items[0]?.source === 'cities' ? <AppText variant="caption" color="textSubtle" style={{ paddingHorizontal: space.sm, paddingBottom: space.xs }}>{t('cityListOnly')}</AppText> : null}
-          {items[0]?.source === 'places' ? <AppText variant="caption" color="textSubtle" style={{ paddingHorizontal: space.sm, paddingBottom: space.xs }}>{t('placesAttribution')}</AppText> : null}
-          {items[0]?.source === 'osm' ? <AppText variant="caption" color="textSubtle" style={{ paddingHorizontal: space.sm, paddingBottom: space.xs }}>{t('osmAttribution')}</AppText> : null}
+          {items.some((s) => s.source === 'osm') ? <AppText variant="caption" color="textSubtle" style={{ paddingHorizontal: space.sm, paddingBottom: space.xs }}>{t('osmAttribution')}</AppText> : null}
+          {items.some((s) => s.source === 'places') ? <AppText variant="caption" color="textSubtle" style={{ paddingHorizontal: space.sm, paddingBottom: space.xs }}>{t('placesAttribution')}</AppText> : null}
         </View>
       ) : null}
     </View>

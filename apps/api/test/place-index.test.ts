@@ -1,7 +1,9 @@
 /** Own place search (no Google / Ola key): ranking, typos, PIN codes, map taps. Small sample, no database. */
 import { describe, it } from 'node:test';
-import { haversineKm } from '@goodskart/shared-types';
+import { answersQuery, haversineKm, mergeSuggestions } from '@goodskart/shared-types';
 import { decodeIndexId, placeIndex, PlaceIndex } from '../src/modules/maps/place-index';
+import { estimateRoute } from '../src/modules/maps/maps.service';
+import { remainingLeg } from '../src/modules/tracking/tracking.service';
 import { expect } from './helpers';
 
 const index = new PlaceIndex(
@@ -82,5 +84,45 @@ describe('the real list (data/in-places.tsv.gz)', () => {
       if (km > 6) throw new Error(`${q}: ${place.address} is ${Math.round(km)} km off`);
     }
     if (Date.now() - t > 2000) throw new Error('search is too slow');
+  });
+});
+
+describe('own list + OpenStreetMap together', () => {
+  const own = [
+    { id: 'in:1', main: 'Muzaffarpur', secondary: 'Bihar', source: 'places' as const },
+    { id: 'in:2', main: 'Muzaffarpur', secondary: 'Agra, Uttar Pradesh', source: 'places' as const },
+  ];
+  const osm = [
+    { id: 'osm:1', main: 'Bairiya', secondary: 'Muzaffarpur, Bihar 842003', source: 'osm' as const },
+    { id: 'osm:2', main: 'Muzaffarpur', secondary: 'Bihar', source: 'osm' as const },
+  ];
+  it('an area typed with its city: the area comes first, not the city', () => {
+    expect(answersQuery('bairiya,muzaffarpur', own)).toBe(false);
+    const m = mergeSuggestions('bairiya,muzaffarpur', [own, osm]);
+    expect(m[0]!.main).toBe('Bairiya');
+    expect(m.filter((s) => s.main === 'Muzaffarpur' && s.secondary === 'Bihar')).toHaveLength(1);
+  });
+  it('a slightly different spelling still counts as the place typed', () => {
+    expect(mergeSuggestions('bairia muzaffarpur', [own, osm])[0]!.main).toBe('Bairiya');
+  });
+  it('a town typed alone keeps our own list first', () => {
+    expect(answersQuery('muzaffarpur', own)).toBe(true);
+    expect(mergeSuggestions('muzaffarpur', [own, osm])[0]!.id).toBe('in:1');
+  });
+});
+
+describe('live ETA without a road line', () => {
+  const pickup = { lat: 26.1105, lng: 85.3655 };
+  const start = { lat: 26.155, lng: 85.405 };
+  it('counts down the last kilometres (no 5 km minimum for a moving truck)', () => {
+    expect(1).toBeGreaterThan(estimateRoute({ lat: 26.115, lng: 85.37 }, pickup, true).distanceKm);
+    expect(estimateRoute({ lat: 26.115, lng: 85.37 }, pickup).distanceKm).toBe(5);
+  });
+  it('scales the last asked leg to where the truck is now, so the ETA does not stand still', () => {
+    const leg = estimateRoute(start, pickup, true);
+    const half = { lat: (start.lat + pickup.lat) / 2, lng: (start.lng + pickup.lng) / 2 };
+    const now = remainingLeg(leg, half, { from: start, to: pickup });
+    expect(leg.distanceKm * 0.6).toBeGreaterThan(now.distanceKm);
+    expect(leg.durationMinutes).toBeGreaterThan(now.durationMinutes);
   });
 });

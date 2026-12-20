@@ -113,3 +113,47 @@ export async function osmReverse(lat: number, lng: number, o: OsmFetchOptions = 
   const f = (await photon('/reverse', { lat: String(lat), lon: String(lng), lang: 'en', limit: '1' }, o))[0];
   return f ? { ...toPlace(f), lat, lng } : null;
 }
+
+/** Lower case words of 3+ letters: "Bairiya, Muzaffarpur" → ["bairiya", "muzaffarpur"]. */
+const words = (s: string) =>
+  s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3);
+
+/** Typed word ≈ place word: the start of it, or the same first four letters ("bairiya" ≈ "bairia"). */
+const like = (typed: string, word: string) =>
+  word.startsWith(typed) || (typed.length >= 4 && word.length >= 4 && typed.slice(0, 4) === word.slice(0, 4));
+
+/**
+ * How well a suggestion answers what was typed. The first typed word is what people mean ("Bairiya" in
+ * "bairiya, muzaffarpur"); the later words usually name the town or district it is in.
+ */
+export function suggestionScore(typed: string, s: PlaceSuggestion): number {
+  const q = words(typed);
+  if (!q.length) return 0;
+  const main = words(s.main);
+  const all = [...main, ...words(s.secondary)];
+  const firstInMain = main.some((w) => like(q[0]!, w)) ? 100 : 0;
+  return firstInMain + q.filter((t) => all.some((w) => like(t, w))).length * 10;
+}
+
+/** True when the top suggestion has the first typed word in its name, so the list answers the search. */
+export function answersQuery(typed: string, list: PlaceSuggestion[]): boolean {
+  return !!list[0] && suggestionScore(typed, list[0]) >= 100;
+}
+
+/**
+ * Two lists for one search (our own place list and OpenStreetMap) as one: best match first, then the order each
+ * list gave, earlier lists first on a tie; same name and area only once. Up to `max`.
+ */
+export function mergeSuggestions(typed: string, lists: PlaceSuggestion[][], max = 8): PlaceSuggestion[] {
+  const seen = new Set<string>();
+  const all: { s: PlaceSuggestion; score: number; order: number }[] = [];
+  lists.forEach((list, li) =>
+    list.forEach((s, i) => {
+      const k = `${s.main}|${s.secondary.replace(/\s*\d{6}$/, '')}`.toLowerCase();
+      if (seen.has(k)) return;
+      seen.add(k);
+      all.push({ s, score: suggestionScore(typed, s), order: li * 100 + i });
+    }),
+  );
+  return all.sort((a, b) => b.score - a.score || a.order - b.order).slice(0, max).map((x) => x.s);
+}

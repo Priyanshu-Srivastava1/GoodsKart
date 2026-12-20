@@ -59,12 +59,20 @@ const roundKm = (km: number) => (km < 10 ? Math.round(km * 10) / 10 : Math.round
  * so the ETA keeps counting down between route refreshes. A fix far off the line (other road) keeps the plain
  * values until the next refresh.
  */
-export function remainingLeg(r: RouteResult, pos: LatLng): { distanceKm: number; durationMinutes: number; polyline: string | null } {
-  const plain = { distanceKm: r.distanceKm, durationMinutes: r.durationMinutes, polyline: r.polyline };
-  if (!r.polyline) return plain;
+export function remainingLeg(r: RouteResult, pos: LatLng, ends?: { from: LatLng; to: LatLng }): { distanceKm: number; durationMinutes: number; polyline: string | null } {
+  // No road line to measure along (an estimate), or the truck is off it: scale the leg by how much closer the
+  // truck is in a straight line since the leg was asked for. Without this the ETA stood still until the next
+  // route request (up to 2 minutes or 1 km), and with estimates it did not count down at all near the stop.
+  const plain = () => {
+    if (!ends) return { distanceKm: r.distanceKm, durationMinutes: r.durationMinutes, polyline: r.polyline };
+    const whole = haversineKm(ends.from, ends.to);
+    const k = whole > 0.05 ? Math.min(1.5, haversineKm(pos, ends.to) / whole) : 1;
+    return { distanceKm: roundKm(r.distanceKm * k), durationMinutes: Math.max(1, Math.round(r.durationMinutes * k)), polyline: r.polyline };
+  };
+  if (!r.polyline) return plain();
   const path = decodePolyline(r.polyline);
   const s = snapToPath(path, pos);
-  if (!s || s.offM > SNAP_MAX_OFF_M) return plain;
+  if (!s || s.offM > SNAP_MAX_OFF_M) return plain();
   const total = s.alongM + s.leftM;
   const k = total > 0 ? s.leftM / total : 1;
   // Short legs come with the full road shape, so their measured length is exact; long ones are simplified, so
@@ -124,17 +132,18 @@ export class TrackingService {
     return r;
   }
 
-  private async leg(row: TrackRow, from: LatLng, target: 'pickup' | 'drop'): Promise<RouteResult> {
+  /** Route from the truck to its next stop, and where it was asked from (remainingLeg scales it to the truck). */
+  private async leg(row: TrackRow, from: LatLng, target: 'pickup' | 'drop'): Promise<{ r: RouteResult; from: LatLng; to: LatLng }> {
+    const to = target === 'pickup' ? { lat: row.pickupLat, lng: row.pickupLng } : { lat: row.dropLat, lng: row.dropLng };
     const prev = this.legs.get(row.id);
     const fresh = prev && prev.target === target && Date.now() - prev.at < config.maps.etaRefreshSeconds * 1000 && haversineKm(prev.from, from) < 1;
-    if (fresh) return prev.r;
-    const to = target === 'pickup' ? { lat: row.pickupLat, lng: row.pickupLng } : { lat: row.dropLat, lng: row.dropLng };
+    if (fresh) return { r: prev.r, from: prev.from, to };
     const r = await this.maps.route(from, to, { live: true, polyline: true });
     // The free router allows about one call a second and sometimes fails. Then keep the last road line to this
     // stop (remainingLeg scales it to the truck) instead of dropping to a straight-line guess for minutes.
-    if (r.source === 'estimate' && prev && prev.target === target && prev.r.polyline && Date.now() - prev.at < 15 * 60_000) return prev.r;
+    if (r.source === 'estimate' && prev && prev.target === target && prev.r.polyline && Date.now() - prev.at < 15 * 60_000) return { r: prev.r, from: prev.from, to };
     this.legs.set(row.id, { at: Date.now(), from, target, r });
-    return r;
+    return { r, from, to };
   }
 
   async info(row: TrackRow): Promise<TrackInfo> {
@@ -146,8 +155,8 @@ export class TrackingService {
     const route = await this.mainRoute(row);
     let left: { distanceKm: number; durationMinutes: number; polyline: string | null; source: RouteResult['source'] } | null = null;
     if (phase !== 'DONE' && pos) {
-      const r = await this.leg(row, pos, phase === 'TO_PICKUP' ? 'pickup' : 'drop');
-      left = { ...remainingLeg(r, pos), source: r.source };
+      const l = await this.leg(row, pos, phase === 'TO_PICKUP' ? 'pickup' : 'drop');
+      left = { ...remainingLeg(l.r, pos, l), source: l.r.source };
     } else if (row.tripStage === 'LOADED') left = route; // at pickup, no fix yet: the whole route is left
     return {
       bookingId: row.id,

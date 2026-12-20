@@ -4,7 +4,7 @@ import './leaflet.css';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { colors, radius } from '@/theme';
-import { INDIA_CENTER } from './config';
+import { INDIA_BOUNDS, INDIA_CENTER } from './config';
 import { defaultFitKey, glideMs, fullInsets, linesFor, squeeze } from './lines';
 import { MapControls } from './MapControls';
 import { applyRotation, lineStyle, markerArt } from './markers';
@@ -142,14 +142,17 @@ export function LeafletMapWeb(props: GKMapProps) {
     }
     m.invalidateSize();
     const key = `${fitKey}|${insetKey}|${sizeTick}`;
-    if (!follow && bounds.length && key !== lastFit.current && m.getSize().y > 0) {
+    if (!follow && key !== lastFit.current && m.getSize().y > 0) {
       lastFit.current = key;
       const size = m.getSize();
       const [top, bottom] = squeeze(insets.top + 36, insets.bottom + 36, size.y);
       const [left, right] = squeeze(insets.left + 36, insets.right + 60, size.x);
       const pad = { paddingTopLeft: [left, top] as L.PointTuple, paddingBottomRight: [right, bottom] as L.PointTuple };
       if (bounds.length === 1) m.setView(bounds[0]!, 13, { animate: false });
-      else m.fitBounds(L.latLngBounds(bounds), { ...pad, maxZoom: 14, animate: false });
+      else if (bounds.length) m.fitBounds(L.latLngBounds(bounds), { ...pad, maxZoom: 14, animate: false });
+      // Nothing chosen yet: all of India in the part of the map the panels leave free (on a narrow screen the
+      // search panel covers the middle, and India was hidden behind it).
+      else m.fitBounds(L.latLngBounds(INDIA_BOUNDS), { ...pad, animate: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [points, lines, fitKey, insetKey, sizeTick]);
