@@ -166,7 +166,9 @@ export class AdminVerificationService {
       this.prisma.verificationLog.findMany({
         where,
         include: { ...logInclude, user: { select: { id: true, name: true, phone: true } } },
-        orderBy: { createdAt: 'desc' },
+        // Consent and check start are often written in the same millisecond: then the step order (the enum's
+        // order: consent, start, result, ...) decides, so the admin history never shows a check before its consent.
+        orderBy: [{ createdAt: 'desc' }, { action: 'desc' }],
         skip: (q.page - 1) * q.pageSize,
         take: q.pageSize,
       }),
