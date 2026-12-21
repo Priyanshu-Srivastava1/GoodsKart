@@ -204,15 +204,17 @@ export class MapsService implements OnModuleInit {
 
   private async olaSuggestions(input: PlaceAutocompleteInput): Promise<PlaceSuggestion[]> {
     try {
-      const b = await this.ola<{ predictions?: { place_id?: string; description?: string; structured_formatting?: { main_text?: string; secondary_text?: string } }[] }>(
-        '/places/v1/autocomplete',
-        { input: input.input, language: input.lang === 'hi' ? 'hi' : 'en', ...(input.near ? { location: `${input.near.lat},${input.near.lng}` } : {}) },
-      );
+      const b = await this.ola<{
+        predictions?: { place_id?: string; description?: string; structured_formatting?: { main_text?: string; secondary_text?: string }; geometry?: { location?: { lat?: number; lng?: number } } }[];
+      }>('/places/v1/autocomplete', { input: input.input, language: input.lang === 'hi' ? 'hi' : 'en', ...(input.near ? { location: `${input.near.lat},${input.near.lng}` } : {}) });
       const out = (b.predictions ?? []).flatMap((p): PlaceSuggestion[] => {
         if (!p.place_id || p.place_id.length > 300) return [];
         const main = p.structured_formatting?.main_text ?? p.description?.split(',')[0] ?? '';
         const secondary = p.structured_formatting?.secondary_text ?? p.description?.split(',').slice(1).join(',').trim() ?? '';
-        return main ? [{ id: `ola:${p.place_id}`, main, secondary, source: 'ola' }] : [];
+        // Ola sends the point with each suggestion: keep it in the id so choosing it still works if details fail.
+        const loc = p.geometry?.location;
+        const at = loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) ? `@${loc.lat!.toFixed(6)},${loc.lng!.toFixed(6)}` : '';
+        return main ? [{ id: `ola:${p.place_id}${at}`, main, secondary, source: 'ola' }] : [];
       });
       if (out.length) return out.slice(0, 8);
     } catch (e) {
@@ -221,8 +223,11 @@ export class MapsService implements OnModuleInit {
     return this.freeSuggestions(input);
   }
 
-  private async olaDetails(placeId: string, lang: 'en' | 'hi'): Promise<PlaceResult> {
+  private async olaDetails(id: string, lang: 'en' | 'hi'): Promise<PlaceResult> {
     type R = { name?: string; formatted_address?: string; geometry?: { location?: { lat: number; lng: number } }; address_components?: { long_name: string; short_name: string; types: string[] }[] };
+    const m = /^(.+?)@(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(id);
+    const placeId = m ? m[1]! : id;
+    const at = m ? { lat: Number(m[2]), lng: Number(m[3]) } : null;
     try {
       const b = await this.ola<{ result?: R }>('/places/v1/details', { place_id: placeId, language: lang === 'hi' ? 'hi' : 'en' });
       const r = b.result;
@@ -233,6 +238,8 @@ export class MapsService implements OnModuleInit {
     } catch (e) {
       if (e instanceof HttpException) throw e;
       this.log.warn(`Ola place details failed: ${(e as Error).message}`);
+      // The suggestion carried its point: use it with the address at that point.
+      if (at && Math.abs(at.lat) <= 90 && Math.abs(at.lng) <= 180) return this.reverse(at, lang);
       throw new HttpException({ message: 'Could not open this place. Try again, or pick it on the map.', code: 'PLACES_FAILED' }, HttpStatus.BAD_GATEWAY);
     }
   }

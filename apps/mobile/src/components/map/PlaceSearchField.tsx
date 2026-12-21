@@ -1,11 +1,14 @@
 import type { PlaceResult, PlaceSuggestion } from '@goodskart/shared-types';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppText, Icon, type IconName } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { searchPlaces, placeDetails } from '@/lib/places';
 import { errorMessage } from '@/lib/use-api';
 import { colors, fonts, radius, space } from '@/theme';
+
+/** Web: a mouse press on the list keeps focus in the box (react-native-web passes onMouseDown to the element). */
+const keepFocus = (Platform.OS === 'web' ? { onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } : {}) as object;
 
 const newToken = () => Array.from({ length: 24 }, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[Math.floor(Math.random() * 64)]).join('');
 
@@ -50,6 +53,8 @@ export function PlaceSearchField({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [focused, setFocused] = useState(false);
+  /** The suggestion being opened, shown in the box until its point arrives. */
+  const [chosen, setChosen] = useState<string | null>(null);
   const token = useRef(newToken());
   const seq = useRef(0);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -90,18 +95,23 @@ export function PlaceSearchField({
   }, [text]);
 
   const pick = async (s: PlaceSuggestion) => {
+    // Show the chosen place in the box straight away, close the list and stop any search still on its way.
+    seq.current++;
+    setChosen(s.secondary ? `${s.main}, ${s.secondary}` : s.main);
+    setText(null);
+    setItems([]);
+    setFocused(false);
     setBusy(true);
     setError(undefined);
+    input.current?.blur();
     try {
       const p = await placeDetails(s.id, { sessionToken: token.current, lang });
       token.current = newToken();
-      setText(null);
-      setItems([]);
-      input.current?.blur();
       onPick(p);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
+      setChosen(null);
       setBusy(false);
     }
   };
@@ -114,13 +124,14 @@ export function PlaceSearchField({
         <View style={dot === 'pickup' ? styles.dotPickup : styles.dotDrop} />
         <TextInput
           ref={input}
-          value={typing ? text : value}
+          value={typing ? text : (chosen ?? value)}
           placeholder={placeholder}
           placeholderTextColor={colors.textSubtle}
           onChangeText={setText}
           onFocus={() => {
             setFocused(true);
-            setText(value ? '' : '');
+            setText('');
+            setError(undefined);
             onFocus?.();
           }}
           onBlur={() => setTimeout(() => {
@@ -134,8 +145,10 @@ export function PlaceSearchField({
         />
         {busy ? <ActivityIndicator size="small" color={colors.primary} /> : null}
       </View>
+      {!focused && error ? <AppText variant="small" color="danger" style={{ paddingHorizontal: space.sm, paddingTop: 4 }}>{error}</AppText> : null}
       {focused && (items.length || showExtra || error) ? (
-        <View style={styles.list}>
+        // Web: a click on the list must not take focus from the box first, or the list closes before the click lands.
+        <View style={styles.list} {...keepFocus}>
           {showExtra
             ? extra.map((o) => (
                 <Pressable key={o.key} style={styles.item} onPress={() => { input.current?.blur(); o.onPress(); }} accessibilityRole="button">
