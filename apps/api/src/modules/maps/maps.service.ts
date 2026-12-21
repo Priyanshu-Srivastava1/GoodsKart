@@ -101,8 +101,9 @@ export class MapsService implements OnModuleInit {
    */
   async plan(input: RouteRequestInput): Promise<RoutePlan> {
     if (config.maps.provider !== 'google') {
-      const e = estimateRoute(input.origin, input.destination);
-      return { source: 'estimate', routes: [{ distanceKm: e.distanceKm, durationMinutes: e.durationMinutes, staticDurationMinutes: null, polyline: null, label: null, tolls: null, trafficAware: false }] };
+      // Ola Maps or OpenStreetMap road route (no live traffic), else the labelled straight-line estimate.
+      const r = await this.freeRoute(input.origin, input.destination);
+      return { source: r.source === 'road' ? 'road' : 'estimate', routes: [{ distanceKm: r.distanceKm, durationMinutes: r.durationMinutes, staticDurationMinutes: null, polyline: r.polyline, label: null, tolls: null, trafficAware: false }] };
     }
     try {
       return { source: 'google', routes: await this.googlePlan(input) };
@@ -198,7 +199,7 @@ export class MapsService implements OnModuleInit {
     const qs = new URLSearchParams({ ...params, api_key: config.maps.olaKey });
     const res = await fetch(`${config.maps.olaUrl}${path}?${qs}`, { headers: { 'X-Request-Id': randomUUID() }, signal: AbortSignal.timeout(TIMEOUT_MS) });
     const b = (await res.json().catch(() => ({}))) as T & { status?: string; error_message?: string };
-    if (!res.ok) throw new Error(`Ola HTTP ${res.status} ${b.error_message ?? ''}`.trim());
+    if (!res.ok) throw new Error(`Ola ${path} HTTP ${res.status} ${b.error_message ?? JSON.stringify(b).slice(0, 200)}`.trim());
     return b;
   }
 
@@ -214,7 +215,7 @@ export class MapsService implements OnModuleInit {
         // Ola sends the point with each suggestion: keep it in the id so choosing it still works if details fail.
         const loc = p.geometry?.location;
         const at = loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) ? `@${loc.lat!.toFixed(6)},${loc.lng!.toFixed(6)}` : '';
-        return main ? [{ id: `ola:${p.place_id}${at}`, main, secondary, source: 'ola' }] : [];
+        return main ? [{ id: `ola:${p.place_id}${at}`, main, secondary, source: 'ola', ...(at ? { lat: loc!.lat!, lng: loc!.lng! } : {}) }] : [];
       });
       if (out.length) return out.slice(0, 8);
     } catch (e) {
@@ -229,7 +230,7 @@ export class MapsService implements OnModuleInit {
     const placeId = m ? m[1]! : id;
     const at = m ? { lat: Number(m[2]), lng: Number(m[3]) } : null;
     try {
-      const b = await this.ola<{ result?: R }>('/places/v1/details', { place_id: placeId, language: lang === 'hi' ? 'hi' : 'en' });
+      const b = await this.ola<{ result?: R }>('/places/v1/details', { place_id: placeId, ...(lang === 'hi' ? { language: 'hi' } : {}) });
       const r = b.result;
       const loc = r?.geometry?.location;
       if (!r || !loc) throw new Error('no result');
@@ -246,8 +247,8 @@ export class MapsService implements OnModuleInit {
 
   private async olaReverse(p: LatLng, lang: 'en' | 'hi'): Promise<PlaceResult | null> {
     type R = { formatted_address?: string; address_components?: { long_name: string; short_name: string; types: string[] }[] };
-    const b = await this.ola<{ results?: R[] }>('/places/v1/reverse-geocode', { latlng: `${p.lat},${p.lng}`, language: lang === 'hi' ? 'hi' : 'en' });
-    const r = b.results?.[0];
+    const b = await this.ola<{ results?: R[]; geocodingResults?: R[] }>('/places/v1/reverse-geocode', { latlng: `${p.lat},${p.lng}`, ...(lang === 'hi' ? { language: 'hi' } : {}) });
+    const r = b.results?.[0] ?? b.geocodingResults?.[0];
     if (!r) return null;
     return { ...toPlace(p.lat, p.lng, r.formatted_address ?? '', (r.address_components ?? []).map((c) => ({ long: c.long_name, short: c.short_name, types: c.types }))), source: 'ola' };
   }
@@ -330,14 +331,23 @@ export class MapsService implements OnModuleInit {
       } catch (e) {
         this.log.warn(`Reverse geocoding failed, using the nearest city: ${(e as Error).message}`);
       }
-    } else if (config.maps.olaKey) {
-      try {
-        const r = await this.olaReverse(p, lang);
-        if (r) return r;
-      } catch (e) {
-        this.log.warn(`Ola reverse geocoding failed, using the nearest city: ${(e as Error).message}`);
+    } else {
+      if (config.maps.olaKey) {
+        try {
+          const r = await this.olaReverse(p, lang);
+          if (r) return r;
+        } catch (e) {
+          this.log.warn(`Ola reverse geocoding failed, trying the free lookup: ${(e as Error).message}`);
+        }
       }
-    } else if (config.maps.freeGeocoder === 'photon') {
+      if (config.maps.freeGeocoder === 'photon') return this.freeReverse(p);
+    }
+    return nearestPlace(p);
+  }
+
+  /** OpenStreetMap / our own place list for a point, else the nearest listed city. */
+  private async freeReverse(p: LatLng): Promise<PlaceResult> {
+    {
       const own = placeIndex()?.nearest(p);
       if (own) return { ...rowToPlace(own), lat: p.lat, lng: p.lng };
       try {
@@ -347,8 +357,7 @@ export class MapsService implements OnModuleInit {
         this.log.warn(`Free reverse geocoding failed, using the nearest city: ${(e as Error).message}`);
       }
     }
-    const n = nearestCity(p);
-    return { lat: p.lat, lng: p.lng, address: n.km < 3 ? cityLabel(n.city) : `Near ${n.city.name} (${Math.round(n.km)} km)`, city: n.city.name, state: n.city.state, pincode: null, source: 'cities', approximate: true };
+    return nearestPlace(p);
   }
 
   private async geocode(query: string, lang: 'en' | 'hi'): Promise<PlaceResult | null> {
@@ -403,7 +412,14 @@ export class MapsService implements OnModuleInit {
     if (!config.maps.olaKey && Date.now() - this.freeAt < 1000) return estimateRoute(from, to, live);
     this.freeAt = Date.now();
     try {
-      const raw = config.maps.olaKey ? await this.olaRoute(from, to) : await this.osrmRoute(from, to);
+      let raw: { meters: number; seconds: number; polyline: string | null };
+      try {
+        raw = config.maps.olaKey ? await this.olaRoute(from, to) : await this.osrmRoute(from, to);
+      } catch (e) {
+        if (!config.maps.olaKey) throw e;
+        this.log.warn(`Ola route failed, trying OpenStreetMap: ${(e as Error).message}`);
+        raw = await this.osrmRoute(from, to);
+      }
       const r: RouteResult = {
         distanceKm: Math.max(1, Math.round(raw.meters / 1000)),
         durationMinutes: Math.max(1, Math.round((raw.seconds * TRUCK_TIME_FACTOR) / 60)),
@@ -547,3 +563,9 @@ export class MapsController {
 @Global()
 @Module({ controllers: [MapsController], providers: [MapsService], exports: [MapsService] })
 export class MapsModule {}
+
+/** The nearest listed city for a point (last resort when no address service answers). */
+function nearestPlace(p: LatLng): PlaceResult {
+  const n = nearestCity(p);
+  return { lat: p.lat, lng: p.lng, address: n.km < 3 ? cityLabel(n.city) : `Near ${n.city.name} (${Math.round(n.km)} km)`, city: n.city.name, state: n.city.state, pincode: null, source: 'cities', approximate: true };
+}

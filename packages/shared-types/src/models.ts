@@ -635,6 +635,9 @@ export interface PlaceSuggestion {
   secondary: string;
   /** Without Google or Ola: places = our own list of towns, villages and PIN codes; osm = OpenStreetMap (Photon). */
   source: 'google' | 'ola' | 'places' | 'osm' | 'cities';
+  /** The suggestion's point when the search service sends it (Ola): used if the place details lookup fails. */
+  lat?: number;
+  lng?: number;
 }
 
 /** A chosen place: from search, from a map tap, or from GPS. */

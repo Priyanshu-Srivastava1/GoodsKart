@@ -50,6 +50,14 @@ after(async () => {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe('free road routes (OSRM)', () => {
+  it('Post Goods route card uses the road route, not the straight-line estimate', async () => {
+    const sup = await flow(http, sms).supplier('Plan Route Supplier');
+    await sleep(1100); // the public OSRM server allows about one call a second
+    const plan = (await http().post(`${P}/maps/route`).set(bearer(sup.token)).send({ origin: { lat: 21.15, lng: 79.09 }, destination: { lat: 21.25, lng: 81.63 } }).expect(201)).body;
+    expect(plan).toMatchObject({ source: 'road', routes: [{ distanceKm: 150, durationMinutes: 156, polyline: POLY, trafficAware: false }] });
+    await sleep(1100);
+  });
+
   it('gives the trip a road line, a truck → stop line and a truck-speed ETA', async () => {
     const f = flow(http, sms);
     const sup = await f.supplier('Free Route Supplier');

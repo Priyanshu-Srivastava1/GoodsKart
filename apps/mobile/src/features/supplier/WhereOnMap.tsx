@@ -213,7 +213,7 @@ export function WhereOnMap({
                   ? route.staticDurationMinutes && route.staticDurationMinutes !== route.durationMinutes
                     ? t('withTrafficVs', { t: etaText(t, route.staticDurationMinutes) })
                     : t('withTraffic')
-                  : t('routeEstimateNote')}
+                  : t(plan?.source === 'road' ? 'roadRouteNote' : 'routeEstimateNote')}
               </AppText>
             </View>
           ) : planError ? (

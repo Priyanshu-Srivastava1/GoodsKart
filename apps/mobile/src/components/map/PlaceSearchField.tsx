@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppText, Icon, type IconName } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { searchPlaces, placeDetails } from '@/lib/places';
+import { placeDetails, reversePlace, searchPlaces } from '@/lib/places';
 import { errorMessage } from '@/lib/use-api';
 import { colors, fonts, radius, space } from '@/theme';
 
@@ -97,7 +97,8 @@ export function PlaceSearchField({
   const pick = async (s: PlaceSuggestion) => {
     // Show the chosen place in the box straight away, close the list and stop any search still on its way.
     seq.current++;
-    setChosen(s.secondary ? `${s.main}, ${s.secondary}` : s.main);
+    const label = s.secondary ? `${s.main}, ${s.secondary}` : s.main;
+    setChosen(label);
     setText(null);
     setItems([]);
     setFocused(false);
@@ -105,7 +106,14 @@ export function PlaceSearchField({
     setError(undefined);
     input.current?.blur();
     try {
-      const p = await placeDetails(s.id, { sessionToken: token.current, lang });
+      const at = s.lat != null && s.lng != null ? { lat: s.lat, lng: s.lng } : null;
+      let p = await placeDetails(s.id, { sessionToken: token.current, lang }).catch((e: unknown) => {
+        if (!at) throw e;
+        return reversePlace(at.lat, at.lng, lang);
+      });
+      // The search gave this place's exact point: if the address lookup only found the nearest city, keep the
+      // place that was chosen (its name and point) and only take the city and state from the lookup.
+      if (at && p.approximate) p = { ...p, ...at, address: label, pincode: p.pincode ?? /\b\d{6}\b/.exec(label)?.[0] ?? null, approximate: false };
       token.current = newToken();
       onPick(p);
     } catch (e) {

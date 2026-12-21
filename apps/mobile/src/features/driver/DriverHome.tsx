@@ -325,7 +325,7 @@ export function DriverHome() {
                     ? goRoute.staticDurationMinutes && goRoute.staticDurationMinutes !== goRoute.durationMinutes
                       ? t('withTrafficVs', { t: etaText(t, goRoute.staticDurationMinutes) })
                       : t('withTraffic')
-                    : t('routeEstimateNote')}
+                    : t(plan?.source === 'road' ? 'roadRouteNote' : 'routeEstimateNote')}
                 </AppText>
                 {plan && plan.routes.length > 1 ? (
                   <View style={styles.alts}>
