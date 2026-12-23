@@ -151,7 +151,7 @@ export function UserDetail() {
               <CardHeader title="Driving licence record check" action={<RegistryBadge check={data.licence.registryCheck} source={data.licence.registrySource} />} />
               <div className="space-y-4 border-t border-line px-6 py-4">
                 {data.licence.registryCheck === 'MATCHED' && data.licence.registryDetails ? (
-                  <RecordFields details={data.licence.registryDetails} />
+                  <RecordFields details={data.licence.registryDetails} source={data.licence.registrySource} />
                 ) : (
                   <p className="text-sm text-muted">
                     {data.licence.registryCheck === 'NOT_CHECKED'

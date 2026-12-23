@@ -1,4 +1,5 @@
 import {
+  PARIVAHAN_SOURCE,
   PARIVAHAN_URL,
   registrySourceLabel,
   VERIFICATION_CONSENT_TEXT,
@@ -184,7 +185,8 @@ function RecordDetails({ kind, details, source, checkedAt }: { kind: Verificatio
   return (
     <View style={{ gap: space.sm }}>
       <Banner icon="check-circle" tint="green" title={t('recordFoundNote')} message={t('fromRecord', { source: registrySourceLabel(source), date: checkedAt ? shortDate(lang, checkedAt) : '' })} />
-      {rows.map(([k, v]) => (
+      {/* A check by hand has only the fields our team typed. */}
+      {rows.filter(([, v]) => v || source !== PARIVAHAN_SOURCE).map(([k, v]) => (
         <KeyValue key={k} label={t(k)} value={v ?? t('notFromSource')} />
       ))}
     </View>

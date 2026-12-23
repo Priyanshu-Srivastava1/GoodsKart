@@ -81,8 +81,8 @@ export function ViewFileButton({ doc }: { doc: DocumentRecord }) {
 }
 
 /** Government record fields as stored (only the whitelisted ones). Missing = the source did not provide it. */
-export function RecordFields({ details }: { details: VehicleRegistryDetails | LicenceRegistryDetails }) {
-  const rows: [string, string | null][] =
+export function RecordFields({ details, source }: { details: VehicleRegistryDetails | LicenceRegistryDetails; source: string | null }) {
+  const all: [string, string | null][] =
     'registrationNumber' in details
       ? [
           ['Registration date', details.registrationDate],
@@ -104,9 +104,12 @@ export function RecordFields({ details }: { details: VehicleRegistryDetails | Li
           ['Issued by', details.issuingAuthority],
           ['Name matches account', details.nameMatches === null ? null : details.nameMatches ? 'Yes' : 'No'],
         ];
+  // A check by hand has only the fields the admin typed.
+  const rows = source === PARIVAHAN_SOURCE ? all.filter(([, v]) => v) : all;
   const today = new Date().toISOString().slice(0, 10);
   // Only validity dates can be "expired"; a registration or issue date in the past is normal.
   const validity = new Set(['Insurance till', 'Fitness till', 'Valid till', 'Transport valid till']);
+  if (!rows.length) return <p className="text-sm text-muted">The record matches. No status or dates were entered.</p>;
   return (
     <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
       {rows.map(([k, v]) => {
@@ -177,7 +180,7 @@ export function VehicleReviewCard({ row, onChanged }: { row: AdminVehicleReviewR
       {v.registryCheck === 'MATCHED' && v.registryDetails ? (
         <div className="rounded-xl bg-canvas p-4">
           <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-subtle">Government record{v.registrySource === PARIVAHAN_SOURCE ? ' · entered by admin' : ''}{v.registryCheckedAt ? ` · checked ${dateTime(v.registryCheckedAt)}` : ''}</p>
-          <RecordFields details={v.registryDetails} />
+          <RecordFields details={v.registryDetails} source={v.registrySource} />
         </div>
       ) : row.lastCheck?.detail ? (
         <p className="rounded-xl bg-canvas px-4 py-3 text-sm text-muted">Last check: {row.lastCheck.detail}</p>
