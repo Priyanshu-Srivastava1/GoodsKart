@@ -18,6 +18,7 @@ import { useState } from 'react';
 import { formatDate, KycBadge } from '@/components/bookings';
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Skeleton, type Tone } from '@/components/ui';
 import { api, fetchProtectedFile } from '@/lib/api';
+import { ParivahanCheck } from '@/components/parivahan-check';
 import { HistoryList, RecordFields, RegistryBadge } from '@/components/verification';
 import { useApi } from '@/lib/use-api';
 
@@ -148,16 +149,25 @@ export function UserDetail() {
           {data.licence ? (
             <Card className="overflow-hidden">
               <CardHeader title="Driving licence record check" action={<RegistryBadge check={data.licence.registryCheck} source={data.licence.registrySource} />} />
-              <div className="border-t border-line px-6 py-4">
+              <div className="space-y-4 border-t border-line px-6 py-4">
                 {data.licence.registryCheck === 'MATCHED' && data.licence.registryDetails ? (
                   <RecordFields details={data.licence.registryDetails} />
                 ) : (
                   <p className="text-sm text-muted">
                     {data.licence.registryCheck === 'NOT_CHECKED'
-                      ? 'The driver has not run a record check. Review the uploaded licence.'
+                      ? 'No record check yet. Review the uploaded licence and look the number up on Parivahan.'
                       : 'No matched record. Review the uploaded licence by hand.'}
                   </p>
                 )}
+                <ParivahanCheck
+                  key={`${data.licence.licenceNumber}-${data.licence.registryCheckedAt ?? ''}`}
+                  kind="DRIVING_LICENCE"
+                  number={data.licence.licenceNumber}
+                  check={data.licence.registryCheck}
+                  source={data.licence.registrySource}
+                  save={(b) => api.admin.recordLicenceCheck(user.id, { licenceNumber: data.licence!.licenceNumber, result: b.result, status: b.status, validUpto: b.date1, transportValidUpto: b.date2, note: b.note })}
+                  onSaved={refetch}
+                />
               </div>
             </Card>
           ) : null}
@@ -326,7 +336,7 @@ function KycReview({ userId, status, note, pendingDocs, onChanged }: { userId: s
         </Button>
       </div>
       {err ? <p className="text-sm text-danger">{err}</p> : null}
-      <p className="text-xs text-subtle">Verifying also approves this user&apos;s pending trucks that have an RC upload or a matched record. The user gets a notification either way.</p>
+      <p className="text-xs text-subtle">Verifying also approves this user&apos;s pending trucks that have an RC upload or a DigiLocker record. The user gets a notification either way.</p>
     </Card>
   );
 }

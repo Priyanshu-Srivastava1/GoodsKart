@@ -2,7 +2,10 @@
 
 import {
   formatIndianPhone,
+  hasRcEvidence,
+  PARIVAHAN_SOURCE,
   registryCheckLabel,
+  registrySourceLabel,
   truckTypeLabel,
   verificationActionLabel,
   verificationStatusLabel,
@@ -19,6 +22,7 @@ import { Check, ExternalLink, Truck, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { formatDate } from '@/components/bookings';
+import { ParivahanCheck } from '@/components/parivahan-check';
 import { Badge, Button, type Tone } from '@/components/ui';
 import { api, fetchProtectedFile } from '@/lib/api';
 
@@ -42,7 +46,7 @@ export function RegistryBadge({ check, source }: { check: RegistryCheck; source?
   return (
     <Badge tone={registryTone[check]} dot>
       {label}
-      {check === 'MATCHED' && source ? ` · ${source === 'digilocker' ? 'DigiLocker' : source}` : ''}
+      {check === 'MATCHED' && source ? ` · ${registrySourceLabel(source)}` : ''}
     </Badge>
   );
 }
@@ -95,13 +99,14 @@ export function RecordFields({ details }: { details: VehicleRegistryDetails | Li
           ['Status', details.status],
           ['Valid from', details.validFrom],
           ['Valid till', details.validUpto],
+          ['Transport valid till', details.transportValidUpto],
           ['Classes', details.classes.map((c) => c.code).join(', ') || null],
           ['Issued by', details.issuingAuthority],
           ['Name matches account', details.nameMatches === null ? null : details.nameMatches ? 'Yes' : 'No'],
         ];
   const today = new Date().toISOString().slice(0, 10);
   // Only validity dates can be "expired"; a registration or issue date in the past is normal.
-  const validity = new Set(['Insurance till', 'Fitness till', 'Valid till']);
+  const validity = new Set(['Insurance till', 'Fitness till', 'Valid till', 'Transport valid till']);
   return (
     <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
       {rows.map(([k, v]) => {
@@ -127,7 +132,7 @@ export function VehicleReviewCard({ row, onChanged }: { row: AdminVehicleReviewR
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const hasEvidence = v.registryCheck === 'MATCHED' || row.rcDocuments.some((doc) => doc.status !== 'REJECTED');
+  const hasEvidence = hasRcEvidence(v, row.rcDocuments);
 
   const decide = async (status: 'APPROVED' | 'REJECTED') => {
     if (status === 'REJECTED' && note.trim().length < 3) return setErr('Write the reason. The driver sees it in the app.');
@@ -171,7 +176,7 @@ export function VehicleReviewCard({ row, onChanged }: { row: AdminVehicleReviewR
 
       {v.registryCheck === 'MATCHED' && v.registryDetails ? (
         <div className="rounded-xl bg-canvas p-4">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-subtle">Government record{v.registryCheckedAt ? ` · checked ${dateTime(v.registryCheckedAt)}` : ''}</p>
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-subtle">Government record{v.registrySource === PARIVAHAN_SOURCE ? ' · entered by admin' : ''}{v.registryCheckedAt ? ` · checked ${dateTime(v.registryCheckedAt)}` : ''}</p>
           <RecordFields details={v.registryDetails} />
         </div>
       ) : row.lastCheck?.detail ? (
@@ -196,11 +201,21 @@ export function VehicleReviewCard({ row, onChanged }: { row: AdminVehicleReviewR
         )}
       </div>
 
+      <ParivahanCheck
+        key={`${v.registrationNumber}-${v.registryCheckedAt ?? ''}`}
+        kind="VEHICLE_RC"
+        number={v.registrationNumber}
+        check={v.registryCheck}
+        source={v.registrySource}
+        save={(b) => api.admin.recordVehicleCheck(v.id, { registrationNumber: v.registrationNumber, result: b.result, registrationStatus: b.status, insuranceValidUpto: b.date1, fitnessValidUpto: b.date2, note: b.note })}
+        onSaved={onChanged}
+      />
+
       {v.status === 'REJECTED' && v.reviewNote ? <p className="text-sm text-danger">Rejected: {v.reviewNote}{v.reviewedAt ? ` (${formatDate(v.reviewedAt)})` : ''}</p> : null}
 
       <div className="flex flex-wrap items-center gap-3">
         {v.status !== 'APPROVED' ? (
-          <Button className="h-10" loading={busy === 'APPROVED'} disabled={!hasEvidence} onClick={() => decide('APPROVED')} title={hasEvidence ? undefined : 'Needs an RC upload or a matched record'}>
+          <Button className="h-10" loading={busy === 'APPROVED'} disabled={!hasEvidence} onClick={() => decide('APPROVED')} title={hasEvidence ? undefined : 'Needs an RC upload'}>
             <Check className="size-4" /> Approve truck
           </Button>
         ) : null}
@@ -209,7 +224,7 @@ export function VehicleReviewCard({ row, onChanged }: { row: AdminVehicleReviewR
             <X className="size-4" /> Reject
           </Button>
         ) : null}
-        {!hasEvidence && v.status !== 'APPROVED' ? <span className="text-sm text-muted">Approval needs an RC upload or a matched government record.</span> : null}
+        {!hasEvidence && v.status !== 'APPROVED' ? <span className="text-sm text-muted">Approval needs an RC upload, or a record the driver shared from DigiLocker.</span> : null}
       </div>
       {rejecting ? (
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -247,7 +262,7 @@ export function HistoryList({ items, showUser }: { items: (VerificationLogEntry 
             <span className="font-mono text-[13px] font-semibold">{e.subject}</span>
             <span className="text-muted"> · {e.kind === 'VEHICLE_RC' ? 'Truck RC' : 'Licence'}</span>
             {e.result ? <> · <RegistryBadge check={e.result} /></> : null}
-            {e.provider ? <span className="text-muted"> · via {e.provider}</span> : null}
+            {e.provider ? <span className="text-muted"> · via {registrySourceLabel(e.provider)}</span> : null}
             {e.detail ? <span className="block text-muted">{e.detail}</span> : null}
             {e.fields.length ? <span className="block text-xs text-subtle">Stored: {e.fields.join(', ')}</span> : null}
           </span>

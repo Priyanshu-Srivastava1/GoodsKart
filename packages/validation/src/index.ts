@@ -160,6 +160,35 @@ export const verificationConsentSchema = z.object({
   lang: z.enum(['en', 'hi']).default('en'),
 });
 
+const recordDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
+  .refine((d) => new Date(`${d}T00:00:00Z`).toJSON()?.startsWith(d) ?? false, 'Enter a real date')
+  .optional()
+  .or(z.literal('').transform(() => undefined));
+const manualResult = z.enum(['MATCHED', 'NOT_FOUND', 'MISMATCH']);
+
+/** POST /admin/vehicles/:id/record-check: what the admin saw on the Parivahan website for this truck. */
+export const vehicleRecordCheckSchema = z.object({
+  /** The number the admin looked up. Refused when the driver has changed it since. */
+  registrationNumber: vehicleNumberSchema,
+  result: manualResult,
+  registrationStatus: optionalText(30),
+  insuranceValidUpto: recordDate,
+  fitnessValidUpto: recordDate,
+  note: optionalText(200),
+});
+
+/** POST /admin/users/:id/licence-check: what the admin saw on the Parivahan website for this licence. */
+export const licenceRecordCheckSchema = z.object({
+  licenceNumber: drivingLicenceSchema,
+  result: manualResult,
+  status: optionalText(30),
+  validUpto: recordDate,
+  transportValidUpto: recordDate,
+  note: optionalText(200),
+});
+
 /** PATCH /me/licence: driver corrects the licence number or expiry while it is not approved. */
 export const licenceUpdateSchema = z.object({
   licenseNumber: drivingLicenceSchema.optional(),
@@ -230,6 +259,10 @@ export type PeopleListQuery = z.infer<typeof peopleListQuerySchema>;
 export type VehicleReviewInput = z.infer<typeof vehicleReviewSchema>;
 export type VerificationConsentInput = z.infer<typeof verificationConsentSchema>;
 export type LicenceUpdateInput = z.infer<typeof licenceUpdateSchema>;
+export type VehicleRecordCheckInput = z.infer<typeof vehicleRecordCheckSchema>;
+export type LicenceRecordCheckInput = z.infer<typeof licenceRecordCheckSchema>;
+export type VehicleRecordCheckBody = z.input<typeof vehicleRecordCheckSchema>;
+export type LicenceRecordCheckBody = z.input<typeof licenceRecordCheckSchema>;
 export type AdminVehicleQueueQuery = z.infer<typeof adminVehicleQueueQuerySchema>;
 export type AdminDocumentQueueQuery = z.infer<typeof adminDocumentQueueQuerySchema>;
 export type VerificationLogQuery = z.infer<typeof verificationLogQuerySchema>;

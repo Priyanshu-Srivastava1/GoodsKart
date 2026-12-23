@@ -64,6 +64,8 @@ import type {
   PlaceAutocompleteInput,
   RouteRequestInput,
   ReturnLoadsQuery,
+  LicenceRecordCheckBody,
+  VehicleRecordCheckBody,
 } from '@goodskart/validation';
 import type { HttpClient } from './http';
 
@@ -293,6 +295,9 @@ export function createEndpoints(http: HttpClient) {
       vehicleQueue: (p: ListParams & { status?: 'PENDING' | 'APPROVED' | 'REJECTED' } = {}) =>
         http.get<Paginated<AdminVehicleReviewRow>>('/admin/verification/vehicles', { ...p }),
       reviewVehicle: (id: string, body: { status: 'APPROVED' | 'REJECTED'; note?: string }) => http.patch<Vehicle>(`/admin/vehicles/${id}`, body),
+      /** Record what the admin saw on the Parivahan website. */
+      recordVehicleCheck: (id: string, body: VehicleRecordCheckBody) => http.post<Vehicle>(`/admin/vehicles/${id}/record-check`, body),
+      recordLicenceCheck: (userId: string, body: LicenceRecordCheckBody) => http.post<DriverLicenceStatus>(`/admin/users/${userId}/licence-check`, body),
       documentQueue: (p: ListParams & { status?: 'PENDING' | 'APPROVED' | 'REJECTED'; type?: DocumentType } = {}) =>
         http.get<Paginated<AdminDocumentReviewRow>>('/admin/verification/documents', { ...p }),
       verificationHistory: (p: ListParams & { kind?: string; action?: string; result?: string } = {}) =>

@@ -104,7 +104,7 @@ Base URL: `http://localhost:4000/api/v1`. JSON in, JSON out.
 | GET | `/admin/drivers` | admin | `page, pageSize, search, kycStatus` | `Paginated<DriverProfile>` |
 | GET | `/admin/suppliers` | admin | `page, pageSize, search, kycStatus` | `Paginated<SupplierProfile>` |
 | GET | `/admin/users/:id` | admin | | `AdminUserDetail` (profile, vehicles, addresses, documents) |
-| PATCH | `/admin/users/:id/kyc` | admin | `{ status: VERIFIED \| REJECTED, note? }` | `AdminUserDetail` (VERIFIED also approves pending trucks that have a non-rejected RC upload or a MATCHED record; the user is notified) |
+| PATCH | `/admin/users/:id/kyc` | admin | `{ status: VERIFIED \| REJECTED, note? }` | `AdminUserDetail` (VERIFIED also approves pending trucks that have a non-rejected RC upload or a MATCHED DigiLocker record; the user is notified) |
 | PATCH | `/admin/documents/:id` | admin | `{ status: APPROVED \| REJECTED, note? }` (note of 3+ characters required when rejecting) | `DocumentRecord` |
 | GET | `/verification/config` | user | | `VerificationConfig` (`configured`, `provider`, `mode`, `consentVersion`) |
 | POST | `/me/vehicles/:id/verify` | driver | `{ consent: true, consentVersion, lang }` | `VerificationStartResult` (`UNAVAILABLE` when no provider is configured, `REDIRECT` + `redirectUrl` + `sessionId` for DigiLocker). Max 10 a day per user |
@@ -113,7 +113,9 @@ Base URL: `http://localhost:4000/api/v1`. JSON in, JSON out.
 | GET | `/verification/sessions/:id` | owner | | `VerificationSessionStatus` (polled by the app after DigiLocker) |
 | GET | `/verification/digilocker/callback` | public (OAuth `state` + PKCE) | `code, state` or `error` | redirect to `DIGILOCKER_APP_RETURN_URL?session=` or a small "go back to the app" page |
 | GET | `/admin/verification/vehicles` | admin | `status=PENDING\|APPROVED\|REJECTED, search, page, pageSize` | `Paginated<AdminVehicleReviewRow>` |
-| PATCH | `/admin/vehicles/:id` | admin | `{ status: APPROVED \| REJECTED, note? }` | `AdminVehicleReviewRow` (approve needs an RC upload that is not rejected, or a MATCHED record: 400 `NO_RC_EVIDENCE`) |
+| PATCH | `/admin/vehicles/:id` | admin | `{ status: APPROVED \| REJECTED, note? }` | `AdminVehicleReviewRow` (approve needs an RC upload that is not rejected, or a MATCHED DigiLocker record: 400 `NO_RC_EVIDENCE`) |
+| POST | `/admin/vehicles/:id/record-check` | admin | `{ registrationNumber, result: MATCHED \| NOT_FOUND \| MISMATCH, registrationStatus?, insuranceValidUpto?, fitnessValidUpto?, note? }` | `Vehicle` (what the admin saw on the Parivahan website; 409 `NUMBER_CHANGED` / `ALREADY_MATCHED`) |
+| POST | `/admin/users/:id/licence-check` | admin | `{ licenceNumber, result, status?, validUpto?, transportValidUpto?, note? }` | `DriverLicenceStatus` |
 | GET | `/admin/verification/documents` | admin | `status (default REJECTED), type?, search, page, pageSize` | `Paginated<AdminDocumentReviewRow>` |
 | GET | `/admin/verification/history` | admin | `kind?, userId?, page, pageSize` | `Paginated<AdminVerificationLogRow>` |
 

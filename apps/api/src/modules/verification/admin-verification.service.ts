@@ -1,10 +1,37 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { AdminDocumentReviewRow, AdminVehicleReviewRow, AdminVerificationLogRow, Paginated, Vehicle } from '@goodskart/shared-types';
-import type { AdminDocumentQueueQuery, AdminVehicleQueueQuery, VehicleReviewInput, VerificationLogQuery } from '@goodskart/validation';
-import type { Prisma } from '../../generated/prisma/client';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  hasRcEvidence,
+  PARIVAHAN_SOURCE,
+  type AdminDocumentReviewRow,
+  type AdminVehicleReviewRow,
+  type AdminVerificationLogRow,
+  type DriverLicenceStatus,
+  type LicenceRegistryDetails,
+  type Paginated,
+  type Vehicle,
+  type VehicleRegistryDetails,
+} from '@goodskart/shared-types';
+import type {
+  AdminDocumentQueueQuery,
+  AdminVehicleQueueQuery,
+  LicenceRecordCheckInput,
+  VehicleRecordCheckInput,
+  VehicleReviewInput,
+  VerificationLogQuery,
+} from '@goodskart/validation';
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { personaRole, toDocument, toVehicle } from '../users/mappers';
-import { logInclude, logVerification, toLogEntry } from './verification-log';
+import { logInclude, logVerification, storedFields, toLogEntry } from './verification-log';
+import { toLicenceStatus } from './verification.service';
+
+const json = (d: object | null) => (d ? (d as Prisma.InputJsonValue) : Prisma.DbNull);
+const numberChanged = () => new ConflictException({ message: 'The driver has changed this number. Refresh the page and check the new one.', code: 'NUMBER_CHANGED' });
+const assertCheckable = (check: string, source: string | null) => {
+  if (check === 'MATCHED' && source !== PARIVAHAN_SOURCE) {
+    throw new ConflictException({ message: 'The driver already shared this record themselves. There is nothing to add.', code: 'ALREADY_MATCHED' });
+  }
+};
 
 const contains = (q: string) => ({ contains: q, mode: 'insensitive' as const });
 
@@ -73,7 +100,7 @@ export class AdminVerificationService {
     const v = await this.prisma.vehicle.findUnique({ where: { id }, include: { driver: true, documents: { where: { type: 'VEHICLE_RC' } } } });
     if (!v) throw new NotFoundException('Vehicle not found');
     const approve = input.status === 'APPROVED';
-    if (approve && v.registryCheck !== 'MATCHED' && !v.documents.some((d) => d.status !== 'REJECTED')) {
+    if (approve && !hasRcEvidence(v, v.documents)) {
       throw new BadRequestException({ message: 'There is no RC to check. Ask the driver to upload the RC first.', code: 'NO_RC_EVIDENCE' });
     }
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -101,6 +128,99 @@ export class AdminVerificationService {
       return u;
     });
     return toVehicle(updated);
+  }
+
+  /**
+   * Store what the admin saw on the Parivahan website. Like every record check it never approves the truck,
+   * and it does not replace a record the driver fetched themselves (DigiLocker).
+   */
+  async recordVehicleCheck(adminId: string, id: string, input: VehicleRecordCheckInput): Promise<Vehicle> {
+    const v = await this.prisma.vehicle.findUnique({ where: { id }, include: { driver: true } });
+    if (!v) throw new NotFoundException('Vehicle not found');
+    assertCheckable(v.registryCheck, v.registrySource);
+    const details: VehicleRegistryDetails | null =
+      input.result === 'MATCHED'
+        ? {
+            registrationNumber: v.registrationNumber,
+            registrationDate: null,
+            vehicleClass: null,
+            vehicleCategory: null,
+            manufacturer: null,
+            model: null,
+            fuelType: null,
+            registrationStatus: input.registrationStatus ?? null,
+            insuranceValidUpto: input.insuranceValidUpto ?? null,
+            fitnessValidUpto: input.fitnessValidUpto ?? null,
+            permitType: null,
+            permitValidUpto: null,
+          }
+        : null;
+    return this.prisma.$transaction(async (tx) => {
+      // The number in the filter also covers a driver who changes it while this request runs.
+      const { count } = await tx.vehicle.updateMany({
+        where: { id, registrationNumber: input.registrationNumber },
+        data: { registryCheck: input.result, registrySource: PARIVAHAN_SOURCE, registryCheckedAt: new Date(), registryDetails: json(details) },
+      });
+      if (!count) throw numberChanged();
+      await logVerification(tx, {
+        userId: v.driver.userId,
+        kind: 'VEHICLE_RC',
+        action: 'CHECK_RESULT',
+        subject: input.registrationNumber,
+        vehicleId: id,
+        provider: PARIVAHAN_SOURCE,
+        result: input.result,
+        detail: input.note ?? 'Looked up on the Parivahan website',
+        fields: storedFields(details),
+        actorId: adminId,
+      });
+      return toVehicle(await tx.vehicle.findUniqueOrThrow({ where: { id } }));
+    });
+  }
+
+  /** Same for a driving licence. Never changes the driver's KYC status. */
+  async recordLicenceCheck(adminId: string, userId: string, input: LicenceRecordCheckInput): Promise<DriverLicenceStatus> {
+    const d = await this.prisma.driverProfile.findUnique({ where: { userId } });
+    if (!d) throw new NotFoundException('Driver not found');
+    assertCheckable(d.dlRegistryCheck, d.dlRegistrySource);
+    const details: LicenceRegistryDetails | null =
+      input.result === 'MATCHED'
+        ? {
+            licenceNumber: d.licenseNumber,
+            status: input.status ?? null,
+            issueDate: null,
+            validFrom: null,
+            validUpto: input.validUpto ?? null,
+            transportValidUpto: input.transportValidUpto ?? null,
+            classes: [],
+            issuingAuthority: null,
+            // The website masks part of the name, so the admin compares it by eye and picks MISMATCH if it differs.
+            nameMatches: null,
+          }
+        : null;
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.driverProfile.updateMany({
+        where: { userId, licenseNumber: input.licenceNumber },
+        data: { dlRegistryCheck: input.result, dlRegistrySource: PARIVAHAN_SOURCE, dlRegistryCheckedAt: new Date(), dlRegistryDetails: json(details) },
+      });
+      if (!count) throw numberChanged();
+      await logVerification(tx, {
+        userId,
+        kind: 'DRIVING_LICENCE',
+        action: 'CHECK_RESULT',
+        subject: input.licenceNumber,
+        provider: PARIVAHAN_SOURCE,
+        result: input.result,
+        detail: input.note ?? 'Looked up on the Parivahan website',
+        fields: storedFields(details),
+        actorId: adminId,
+      });
+    });
+    const [fresh, docs] = await Promise.all([
+      this.prisma.driverProfile.findUniqueOrThrow({ where: { userId } }),
+      this.prisma.document.findMany({ where: { userId, type: 'DRIVING_LICENCE' }, orderBy: { createdAt: 'desc' } }),
+    ]);
+    return toLicenceStatus(fresh, docs);
   }
 
   /** Documents by status (default: rejected) with who rejected them and why. */

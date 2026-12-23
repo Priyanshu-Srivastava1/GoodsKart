@@ -70,7 +70,7 @@ const pages = {
 <h2>What we collect</h2>
 <ul>
 <li><b>Account:</b> mobile number, name, role (Driver or Supplier), business name, addresses.</li>
-<li><b>Driver documents:</b> driving licence, vehicle RC, truck photos and details you upload for verification.</li>
+<li><b>Driver documents:</b> driving licence, vehicle RC, truck photos and details you upload for verification. Our team may look up the RC and licence numbers on the government Parivahan website and keep the result and validity dates.</li>
 <li><b>Location:</b> a Driver's live location only while a trip page is open and sharing is on, so the Supplier can track the shipment. Pickup and drop addresses for loads.</li>
 <li><b>Payments:</b> payment status, amount and Razorpay reference ids. Card, UPI and bank details are handled by Razorpay, not us.</li>
 <li><b>Technical:</b> device and browser type, IP address and logs needed to run and secure the service.</li>

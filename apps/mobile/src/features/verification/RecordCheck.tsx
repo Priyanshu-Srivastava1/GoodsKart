@@ -1,4 +1,6 @@
 import {
+  PARIVAHAN_URL,
+  registrySourceLabel,
   VERIFICATION_CONSENT_TEXT,
   type LicenceRegistryDetails,
   type RegistryCheck,
@@ -110,7 +112,11 @@ export function RecordCheck({ kind, check, source, checkedAt, details, start, on
       </View>
 
       {cfg.loading ? null : !available ? (
-        <Banner icon="info" tint="amber" title={t('checkOffTitle')} message={t('checkOffSub')} />
+        <View style={{ gap: space.md }}>
+          {check === 'MATCHED' ? null : <Banner icon="info" tint="amber" title={t('checkOffTitle')} message={t('checkOffSub')} />}
+          <AppText variant="small" color="textMuted">{t(kind === 'VEHICLE_RC' ? 'parivahanRcSub' : 'parivahanDlSub')}</AppText>
+          <Button title={t('openParivahan')} size="md" variant="secondary" iconLeft="external-link" onPress={() => void openProvider(PARIVAHAN_URL)} />
+        </View>
       ) : waiting ? (
         <View style={{ gap: space.sm }}>
           <Banner icon="external-link" tint="blue" title={t('waitingProvider', { name: provider })} message={t('waitingProviderSub')} />
@@ -169,6 +175,7 @@ function RecordDetails({ kind, details, source, checkedAt }: { kind: Verificatio
             ['f_status', l.status],
             ['f_validFrom', date(l.validFrom)],
             ['f_validUpto', validity(l.validUpto)],
+            ['f_transportValidUpto', validity(l.transportValidUpto)],
             ['f_classes', l.classes.length ? l.classes.map((c) => c.code).join(', ') : null],
             ['f_issuingAuthority', l.issuingAuthority],
           ];
@@ -176,7 +183,7 @@ function RecordDetails({ kind, details, source, checkedAt }: { kind: Verificatio
 
   return (
     <View style={{ gap: space.sm }}>
-      <Banner icon="check-circle" tint="green" title={t('recordFoundNote')} message={t('fromRecord', { source: source === 'digilocker' ? 'DigiLocker' : (source ?? ''), date: checkedAt ? shortDate(lang, checkedAt) : '' })} />
+      <Banner icon="check-circle" tint="green" title={t('recordFoundNote')} message={t('fromRecord', { source: registrySourceLabel(source), date: checkedAt ? shortDate(lang, checkedAt) : '' })} />
       {rows.map(([k, v]) => (
         <KeyValue key={k} label={t(k)} value={v ?? t('notFromSource')} />
       ))}

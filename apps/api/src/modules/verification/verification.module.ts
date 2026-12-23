@@ -3,13 +3,17 @@ import type { Request, Response } from 'express';
 import {
   adminDocumentQueueQuerySchema,
   adminVehicleQueueQuerySchema,
+  licenceRecordCheckSchema,
   licenceUpdateSchema,
+  vehicleRecordCheckSchema,
   verificationConsentSchema,
   verificationLogQuerySchema,
   vehicleReviewSchema,
   type AdminDocumentQueueQuery,
   type AdminVehicleQueueQuery,
+  type LicenceRecordCheckInput,
   type LicenceUpdateInput,
+  type VehicleRecordCheckInput,
   type VehicleReviewInput,
   type VerificationConsentInput,
   type VerificationLogQuery,
@@ -97,6 +101,17 @@ export class AdminVerificationController {
   @Patch('vehicles/:id')
   reviewVehicle(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(vehicleReviewSchema)) body: VehicleReviewInput) {
     return this.admin.reviewVehicle(u.sub, id, body);
+  }
+
+  /** Result of a look-up the admin did by hand on the Parivahan website. */
+  @Post('vehicles/:id/record-check')
+  recordVehicleCheck(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(vehicleRecordCheckSchema)) body: VehicleRecordCheckInput) {
+    return this.admin.recordVehicleCheck(u.sub, id, body);
+  }
+
+  @Post('users/:id/licence-check')
+  recordLicenceCheck(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(licenceRecordCheckSchema)) body: LicenceRecordCheckInput) {
+    return this.admin.recordLicenceCheck(u.sub, id, body);
   }
 
   @Get('verification/documents')

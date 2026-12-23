@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
-import type { AdminOverviewStats, AdminUserDetail, DocumentRecord, Load, Paginated } from '@goodskart/shared-types';
+import { hasRcEvidence, type AdminOverviewStats, type AdminUserDetail, type DocumentRecord, type Load, type Paginated } from '@goodskart/shared-types';
 import { loadInclude, toLoad } from '../loads/load.mappers';
 import {
   bookingListQuerySchema,
@@ -195,7 +195,7 @@ export class AdminService {
   async reviewKyc(reviewerId: string, id: string, input: KycReviewInput): Promise<AdminUserDetail> {
     const u = await this.prisma.user.findUnique({ where: { id }, include: { driver: { include: { vehicles: { where: { status: 'PENDING' }, include: { documents: { where: { type: 'VEHICLE_RC' } } } } } }, supplier: true } });
     // Verifying a driver also approves their pending trucks, but only trucks with evidence (an RC upload or a matched record).
-    const ready = (u?.driver?.vehicles ?? []).filter((v) => v.registryCheck === 'MATCHED' || v.documents.some((d) => d.status !== 'REJECTED'));
+    const ready = (u?.driver?.vehicles ?? []).filter((v) => hasRcEvidence(v, v.documents));
     if (!u || (!u.driver && !u.supplier)) throw new NotFoundException('This user has no profile to review');
     const data = { kycStatus: input.status, kycNote: input.note ?? null, kycReviewedAt: new Date() };
     const approved = input.status === 'VERIFIED';

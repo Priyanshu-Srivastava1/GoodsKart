@@ -10,7 +10,7 @@ Research was done on 10 Dec 2026. Government access rules change often, so re-ch
 
 | Route | Who can use it | What it needs | Used here? |
 | --- | --- | --- | --- |
-| Parivahan website (vahan.parivahan.gov.in, sarathi) | Citizens, by hand | CAPTCHA, OTP | **No.** Scraping it or bypassing the CAPTCHA is not allowed, and we never do it. |
+| Parivahan website (vahan.parivahan.gov.in, sarathi) | Citizens, by hand | CAPTCHA, OTP | **By hand only** (section 1a). Scraping it or bypassing the CAPTCHA is not allowed, and we never do it. |
 | Direct Vahan / Sarathi API from NIC | Entities approved by MoRTH under the Vahan/Sarathi Data Sharing Policy (notified 18 Aug 2025) | MoRTH approval of each field and purpose, owner consent by Aadhaar-authenticated OTP to the registered mobile, yearly renewal, CERT-In empanelled security audit every year, data kept in India, no resale, IP whitelisting and keys | Not yet. An adapter can be added once approval exists (section 5). |
 | API Setu "Transport" APIs (`apisetu.gov.in/transport/v3`: `/rvcer/certificate`, `/drvlc/certificate`, `/fitcer`, `/vhinsc`, `/vhtax`) | DigiLocker requesters registered on API Setu | `X-APISETU-CLIENTID` and `X-APISETU-APIKEY` headers, and a body whose `certificateParameters` **require the person's Aadhaar number (UID)**, full name and date of birth or chassis number, plus a consent artifact | **No.** We would have to collect Aadhaar numbers, which goes against our rule "never collect Aadhaar". |
 | DigiLocker Authorized Partner API (OAuth 2.0 + PKCE, `api.digitallocker.gov.in/public`) | Organisations onboarded as DigiLocker requesters / authorised partners | Client ID and secret from the partner portal (API Setu registration, needs a GSTN), a registered https redirect URI, approved purpose and consent text | **Yes, built.** Off until credentials are set. |
@@ -21,6 +21,14 @@ Sources:
 - Internet Freedom Foundation, 20 Oct 2026: NIC's RTI reply on the end of sharing with private entities.
 - API Setu transport OpenAPI spec (directory.apisetu.gov.in/api-collection/transport; the same spec is on apis.guru).
 - DigiLocker Authorized Partner API Specification v1.11 and the DigiLocker partner FAQ (there is no separate public sandbox; testing uses the approved client against real accounts).
+
+## 1a. Checking by hand on Parivahan (works today)
+
+1. On the admin Verification page (trucks) or a driver's page (licence), press **Check on Parivahan**. It copies the number and opens parivahan.gov.in in a new tab.
+2. The admin signs in there, passes the CAPTCHA and looks the number up. GoodsKart sends nothing to Parivahan.
+3. Back on the admin page, the admin picks **Record matches**, **No record** or **Does not match**, and can add the status and validity dates. It is stored with `registrySource = parivahan` and logged with the admin's name.
+
+This never approves anything. It also does not count as RC evidence (`hasRcEvidence`): a public look-up shows that a truck number exists, not that the truck belongs to this driver, so an RC upload is still needed. If the driver changes the number, the check is refused or cleared. Drivers get a link to parivahan.gov.in to see their own record.
 
 ## 2. How the DigiLocker check works
 
@@ -75,7 +83,7 @@ Rules the code enforces:
 - Secrets are read from the API environment only. The app and admin get `GET /verification/config`, which says only whether a check is on and which provider.
 - Consent is versioned and recorded before any call. Checks are limited to 10 a day per user.
 - Only the driver who owns a truck can check it; only admins can see the queues and history.
-- A record check never changes the truck or KYC status. An admin approves a truck only if it has an RC upload that is not rejected, or a matched record (else 400 `NO_RC_EVIDENCE`). Verifying a driver's KYC approves only the pending trucks with that evidence.
+- A record check never changes the truck or KYC status. An admin approves a truck only if it has an RC upload that is not rejected, or a matched DigiLocker record (else 400 `NO_RC_EVIDENCE`). Verifying a driver's KYC approves only the pending trucks with that evidence.
 - Changing a truck's registration number clears its record check and sends it back to review. Changing the licence number clears the licence record check.
 
 ## 5. Adding another provider (for example a direct MoRTH/NIC API)

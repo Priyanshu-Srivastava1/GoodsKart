@@ -142,6 +142,55 @@ describe('manual RC / licence review by admin', () => {
     expect(dlEntries[0].subject).toMatch(/^MH12\*+\d{4}$/);
   });
 
+  it('records a Parivahan look-up, which informs but never approves', async () => {
+    const d = await driver();
+    const admin = await adminToken();
+    const path = `${P}/admin/vehicles/${d.vehicleId}/record-check`;
+    const body = { registrationNumber: d.reg, result: 'MATCHED', registrationStatus: 'ACTIVE', insuranceValidUpto: '2027-05-01', fitnessValidUpto: '' };
+    await http().post(path).set(bearer(d.token)).send(body).expect(403);
+    await http().post(path).set(bearer(admin)).send({ ...body, result: 'UNAVAILABLE' }).expect(400);
+    await http().post(path).set(bearer(admin)).send({ ...body, insuranceValidUpto: '2027-02-31' }).expect(400);
+    const other = await http().post(path).set(bearer(admin)).send({ ...body, registrationNumber: fresh.reg() }).expect(409);
+    expect(other.body.code).toBe('NUMBER_CHANGED');
+
+    const ok = await http().post(path).set(bearer(admin)).send(body).expect(201);
+    expect(ok.body).toMatchObject({
+      status: 'PENDING',
+      registryCheck: 'MATCHED',
+      registrySource: 'parivahan',
+      registryDetails: { registrationNumber: d.reg, registrationStatus: 'ACTIVE', insuranceValidUpto: '2027-05-01', fitnessValidUpto: null },
+    });
+    // The number exists, but that does not show the truck is this driver's: an RC upload is still needed.
+    await http().patch(`${P}/admin/vehicles/${d.vehicleId}`).set(bearer(admin)).send({ status: 'APPROVED' }).expect(400);
+    await http().patch(`${P}/admin/users/${d.userId}/kyc`).set(bearer(admin)).send({ status: 'VERIFIED' }).expect(200);
+    expect((await http().get(`${P}/me/vehicles`).set(bearer(d.token)).expect(200)).body[0].status).toBe('PENDING');
+
+    const h = await http().get(`${P}/admin/verification/history`).set(bearer(admin)).query({ search: d.reg, action: 'CHECK_RESULT' }).expect(200);
+    expect(h.body.items).toHaveLength(1);
+    expect(h.body.items[0]).toMatchObject({ provider: 'parivahan', result: 'MATCHED', fields: ['registrationNumber', 'registrationStatus', 'insuranceValidUpto'] });
+    expect(h.body.items[0].actorName).toBeTruthy();
+
+    // A later look-up that fails clears the stored details.
+    const bad = await http().post(path).set(bearer(admin)).send({ registrationNumber: d.reg, result: 'MISMATCH', note: 'Record is for a car' }).expect(201);
+    expect(bad.body).toMatchObject({ registryCheck: 'MISMATCH', registryDetails: null });
+  });
+
+  it('records a Parivahan look-up for a licence without changing KYC', async () => {
+    const d = await driver();
+    const admin = await adminToken();
+    const path = `${P}/admin/users/${d.userId}/licence-check`;
+    await http().post(path).set(bearer(d.token)).send({ licenceNumber: d.licence, result: 'MATCHED' }).expect(403);
+    await http().post(path).set(bearer(admin)).send({ licenceNumber: fresh.licence(), result: 'MATCHED' }).expect(409);
+    await http().post(path).set(bearer(admin)).send({ licenceNumber: d.licence, result: 'MATCHED', status: 'ACTIVE', transportValidUpto: '2028-01-31' }).expect(201);
+    const mine = await http().get(`${P}/me/licence`).set(bearer(d.token)).expect(200);
+    expect(mine.body).toMatchObject({ registryCheck: 'MATCHED', registrySource: 'parivahan', registryDetails: { status: 'ACTIVE', validUpto: null, transportValidUpto: '2028-01-31' } });
+    const me = await http().get(`${P}/me`).set(bearer(d.token)).expect(200);
+    expect(me.body.driverProfile.kycStatus).toBe('SUBMITTED');
+    const detail = await http().get(`${P}/admin/users/${d.userId}`).set(bearer(admin)).expect(200);
+    const entry = detail.body.verificationHistory.find((e: { action: string }) => e.action === 'CHECK_RESULT');
+    expect(entry.subject).toMatch(/^MH12\*+\d{4}$/);
+  });
+
   it('verifying a driver approves only trucks that have RC evidence', async () => {
     const d = await driver();
     const token = d.token;

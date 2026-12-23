@@ -1,4 +1,23 @@
-import type { VerificationKind } from './enums';
+import type { RegistryCheck, VerificationKind, VerificationStatus } from './enums';
+
+/** The official transport portal. A person opens it and passes its login / CAPTCHA: we never call it from code. */
+export const PARIVAHAN_URL = 'https://parivahan.gov.in/';
+
+/** `registrySource` of a check that an admin did by hand on the Parivahan website. */
+export const PARIVAHAN_SOURCE = 'parivahan';
+
+/** Name to show for a stored `registrySource`. */
+export const registrySourceLabel = (source: string | null | undefined): string =>
+  source === 'digilocker' ? 'DigiLocker' : source === PARIVAHAN_SOURCE ? 'Parivahan' : (source ?? '');
+
+/**
+ * May this truck be approved? It needs an RC upload that is not rejected, or a record the driver fetched
+ * themselves. A Parivahan look-up by an admin only shows that the number exists, not that the truck is this driver's.
+ */
+export const hasRcEvidence = (
+  v: { registryCheck: RegistryCheck; registrySource: string | null },
+  rcDocuments: { status: VerificationStatus }[],
+): boolean => (v.registryCheck === 'MATCHED' && v.registrySource !== PARIVAHAN_SOURCE) || rcDocuments.some((d) => d.status !== 'REJECTED');
 
 /**
  * Consent shown to the driver before any government record check. The API stores the version
