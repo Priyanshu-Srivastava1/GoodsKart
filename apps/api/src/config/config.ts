@@ -64,6 +64,8 @@ export const config = {
     provider: (process.env.VERIFICATION_PROVIDER ?? 'none').trim().toLowerCase(),
     maxChecksPerDay: Number(process.env.VERIFICATION_MAX_CHECKS_PER_DAY ?? 10),
     sessionTtlMinutes: 15,
+    /** Approve clean DigiLocker matches without an admin (rules: verification/auto-approve.ts). */
+    autoApprove: process.env.VERIFICATION_AUTO_APPROVE !== 'false',
     digilocker: {
       baseUrl: (process.env.DIGILOCKER_BASE_URL ?? 'https://api.digitallocker.gov.in/public').replace(/\/+$/, ''),
       clientId: process.env.DIGILOCKER_CLIENT_ID ?? '',

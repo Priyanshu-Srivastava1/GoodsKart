@@ -15,16 +15,17 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { formatDate } from '@/components/bookings';
-import { Badge, Card, CardHeader, EmptyState, ErrorState, FilterSelect, PageHeader, Pagination, SearchInput, Skeleton } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, FilterSelect, PageHeader, Pagination, SearchInput, Skeleton } from '@/components/ui';
 import { HistoryList, statusTone, VehicleReviewCard, ViewFileButton } from '@/components/verification';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useApi, useDebounced } from '@/lib/use-api';
 
 const PAGE_SIZE = 10;
-type Tab = 'pending' | 'approved' | 'rejected' | 'documents' | 'history';
+type Tab = 'pending' | 'waiting' | 'approved' | 'rejected' | 'documents' | 'history';
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'pending', label: 'Pending trucks' },
+  { id: 'pending', label: 'Ready to check' },
+  { id: 'waiting', label: 'Waiting for RC' },
   { id: 'approved', label: 'Approved trucks' },
   { id: 'rejected', label: 'Rejected trucks' },
   { id: 'documents', label: 'Rejected documents' },
@@ -44,7 +45,7 @@ export function VerificationQueues() {
       <PageHeader
         eyebrow="Trust and safety"
         title="Verification"
-        subtitle="Approve trucks and licences. Nothing is approved automatically: a matched government record only helps you decide."
+        subtitle={cfg.data?.autoApprove ? 'Clean DigiLocker matches are approved automatically. Only the rest wait here for you.' : 'Approve trucks and licences. Trucks without an RC wait on their own tab until the driver uploads one.'}
         actions={
           cfg.data ? (
             cfg.data.configured ? (
@@ -67,8 +68,8 @@ export function VerificationQueues() {
           </button>
         ))}
       </div>
-      {tab === 'pending' || tab === 'approved' || tab === 'rejected' ? (
-        <TruckQueue key={tab} status={tab === 'pending' ? 'PENDING' : tab === 'approved' ? 'APPROVED' : 'REJECTED'} />
+      {tab === 'pending' || tab === 'waiting' || tab === 'approved' || tab === 'rejected' ? (
+        <TruckQueue key={tab} waiting={tab === 'waiting'} status={tab === 'pending' || tab === 'waiting' ? 'PENDING' : tab === 'approved' ? 'APPROVED' : 'REJECTED'} />
       ) : tab === 'documents' ? (
         <DocumentQueue />
       ) : (
@@ -78,17 +79,52 @@ export function VerificationQueues() {
   );
 }
 
-function TruckQueue({ status }: { status: 'PENDING' | 'APPROVED' | 'REJECTED' }) {
+function TruckQueue({ status, waiting }: { status: 'PENDING' | 'APPROVED' | 'REJECTED'; waiting: boolean }) {
+  const canSelect = status === 'PENDING' && !waiting;
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const q = useDebounced(search);
-  const { data, error, loading, refetch } = useApi(() => api.admin.vehicleQueue({ status, page, pageSize: PAGE_SIZE, search: q || undefined }), [status, page, q]);
-  const title = status === 'PENDING' ? 'Trucks waiting for a decision' : status === 'APPROVED' ? 'Approved trucks' : 'Rejected trucks';
+  const { data, error, loading, refetch } = useApi(() => api.admin.vehicleQueue({ status, evidence: status === 'PENDING' ? (waiting ? 'missing' : 'ready') : undefined, page, pageSize: PAGE_SIZE, search: q || undefined }), [status, waiting, page, q]);
+  // Only what is on screen: nobody should approve a truck they cannot see.
+  const picked = canSelect ? (data?.items ?? []).map((r) => r.vehicle.id).filter((id) => selected.includes(id)) : [];
+  const approvePicked = async () => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const r = await api.admin.approveVehicles(picked);
+      setNotice([`${r.approved} approved.`, ...r.skipped.map((s) => `${s.registrationNumber}: ${s.reason}.`)].join(' '));
+      setSelected([]);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Something went wrong');
+    } finally {
+      setBusy(false);
+      await refetch();
+    }
+  };
+  const title = waiting ? 'Trucks without an RC' : status === 'PENDING' ? 'Trucks waiting for a decision' : status === 'APPROVED' ? 'Approved trucks' : 'Rejected trucks';
   return (
     <>
       <SearchInput placeholder="Search truck number, driver name or phone…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
       <Card className="overflow-hidden">
-        <CardHeader title={title} subtitle={status === 'PENDING' ? 'Oldest first. Open the RC, compare with the record, then decide.' : undefined} action={data ? <Badge tone={statusTone[status]}>{data.total}</Badge> : null} />
+        <CardHeader title={title} subtitle={waiting ? 'Nothing to do here. A truck moves to Ready to check when the driver uploads the RC.' : status === 'PENDING' ? 'Oldest first. Open the RC, compare with the record, then decide.' : undefined} action={data ? <Badge tone={statusTone[status]}>{data.total}</Badge> : null} />
+        {canSelect && (data?.items.length || notice) ? (
+          <div className="flex flex-wrap items-center gap-3 border-t border-line px-6 py-3">
+            {data?.items.length ? (
+              <>
+                <Button variant="secondary" className="h-10" onClick={() => setSelected(picked.length === data.items.length ? [] : data.items.map((r) => r.vehicle.id))}>
+                  {picked.length === data.items.length ? 'Clear selection' : 'Select this page'}
+                </Button>
+                <Button className="h-10" disabled={!picked.length} loading={busy} onClick={approvePicked}>
+                  Approve {picked.length || ''} selected
+                </Button>
+              </>
+            ) : null}
+            {notice ? <span className="text-sm text-muted">{notice}</span> : null}
+          </div>
+        ) : null}
         {error ? (
           <ErrorState message={error} onRetry={refetch} />
         ) : loading && !data ? (
@@ -98,7 +134,7 @@ function TruckQueue({ status }: { status: 'PENDING' | 'APPROVED' | 'REJECTED' })
         ) : (
           <ul className="divide-y divide-line border-t border-line">
             {data.items.map((r) => (
-              <VehicleReviewCard key={r.vehicle.id} row={r} onChanged={refetch} />
+              <VehicleReviewCard key={r.vehicle.id} row={r} onChanged={refetch} selected={picked.includes(r.vehicle.id)} onSelect={canSelect ? (on) => setSelected((s) => (on ? [...s, r.vehicle.id] : s.filter((x) => x !== r.vehicle.id))) : undefined} />
             ))}
           </ul>
         )}

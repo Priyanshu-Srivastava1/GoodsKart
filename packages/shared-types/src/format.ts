@@ -101,6 +101,7 @@ export const verificationActionLabel: Record<VerificationAction, string> = {
   ADMIN_APPROVED: 'Approved by admin',
   ADMIN_REJECTED: 'Rejected by admin',
   DETAILS_CORRECTED: 'Details corrected by driver',
+  AUTO_APPROVED: 'Approved automatically',
 };
 
 /** Mask a licence number for logs and lists: MH1220110012345 -> MH12*******2345 */

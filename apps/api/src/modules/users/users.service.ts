@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AppRole, Me, RoleName } from '@goodskart/shared-types';
 import type { UpdateMeInput } from '@goodskart/validation';
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { meInclude, toMe, type UserWithAll } from './mappers';
 
@@ -20,9 +21,20 @@ export class UsersService {
   }
 
   async update(userId: string, input: UpdateMeInput): Promise<Me> {
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { name: input.name, email: input.email === '' ? null : input.email },
+    await this.prisma.$transaction(async (tx) => {
+      const before = await tx.user.findUnique({ where: { id: userId }, select: { name: true } });
+      await tx.user.update({ where: { id: userId }, data: { name: input.name, email: input.email === '' ? null : input.email } });
+      // Shared records were compared with the old name: they must not approve anything for the new one.
+      if (input.name !== undefined && input.name.trim().toUpperCase() !== (before?.name ?? '').trim().toUpperCase()) {
+        await tx.driverProfile.updateMany({
+          where: { userId, dlRegistrySource: 'digilocker' },
+          data: { dlRegistryCheck: 'NOT_CHECKED', dlRegistrySource: null, dlRegistryCheckedAt: null, dlRegistryDetails: Prisma.DbNull },
+        });
+        await tx.vehicle.updateMany({
+          where: { driver: { userId }, status: { not: 'APPROVED' }, registrySource: 'digilocker' },
+          data: { registryCheck: 'NOT_CHECKED', registrySource: null, registryCheckedAt: null, registryDetails: Prisma.DbNull },
+        });
+      }
     });
     return this.me(userId);
   }

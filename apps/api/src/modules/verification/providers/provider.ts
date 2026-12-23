@@ -64,6 +64,14 @@ export function text(v: unknown, max = 80): string | null {
   return s ? s.slice(0, max) : null;
 }
 
+/** For automatic approval: at least two full words must agree, or both names are the same single word. */
+export function fullNamesMatch(a: string | null, b: string | null): boolean | null {
+  const same = namesMatch(a, b);
+  if (!same) return same;
+  const count = (s: string | null) => (s ?? '').split(/[^A-Za-z]+/).filter((w) => w.length > 1).length;
+  return Math.min(count(a), count(b)) >= 2 || count(a) === count(b);
+}
+
 /** Loose name comparison: case, spaces, dots and initials order do not matter. */
 export function namesMatch(a: string | null, b: string | null): boolean | null {
   if (!a || !b) return null;

@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { XMLParser } from 'fast-xml-parser';
 import type { LicenceRegistryDetails, VehicleRegistryDetails, VerificationKind } from '@goodskart/shared-types';
 import { config } from '../../../config/config';
-import { namesMatch, text, toIsoDate, type CheckOutcome, type CheckSubject, type VerificationProvider } from './provider';
+import { fullNamesMatch, namesMatch, text, toIsoDate, type CheckOutcome, type CheckSubject, type VerificationProvider } from './provider';
 
 /** DigiLocker document types issued by MoRTH (Vahan / Sarathi), as in the API Setu transport spec. */
 const DOCTYPE: Record<VerificationKind, string> = { VEHICLE_RC: 'RVCER', DRIVING_LICENCE: 'DRVLC' };
@@ -115,6 +115,7 @@ export class DigiLockerProvider implements VerificationProvider {
         // Permits are a separate Vahan record; the RC document does not carry them.
         permitType: null,
         permitValidUpto: null,
+        fullNameMatches: fullNamesMatch(holder, subject.accountName),
       };
       return { result: 'MATCHED', kind: 'VEHICLE_RC', details, message: 'Found in DigiLocker (Vahan record).' };
     }
@@ -133,6 +134,7 @@ export class DigiLockerProvider implements VerificationProvider {
       classes: classes.filter((c) => c.code),
       issuingAuthority: text(root.issuedAt, 80),
       nameMatches: namesMatch(holder, subject.accountName),
+      fullNameMatches: fullNamesMatch(holder, subject.accountName),
     };
     if (details.nameMatches === false) {
       return { result: 'MISMATCH', kind: 'DRIVING_LICENCE', code: 'NAME_MISMATCH', message: 'The name on this licence does not match your GoodsKart name. Our team will check it.' };

@@ -191,6 +191,21 @@ describe('manual RC / licence review by admin', () => {
     expect(entry.subject).toMatch(/^MH12\*+\d{4}$/);
   });
 
+  it('splits the queue by RC upload and approves several trucks at once', async () => {
+    const [a, b] = [await driver(), await driver()];
+    const admin = await adminToken();
+    await uploadRc(a.token, a.vehicleId).expect(201);
+    const inQueue = async (reg: string, evidence: string) =>
+      (await http().get(`${P}/admin/verification/vehicles`).set(bearer(admin)).query({ search: reg, evidence }).expect(200)).body.total;
+    expect([await inQueue(a.reg, 'ready'), await inQueue(a.reg, 'missing'), await inQueue(b.reg, 'ready'), await inQueue(b.reg, 'missing')]).toEqual([1, 0, 0, 1]);
+
+    await http().post(`${P}/admin/vehicles/approve`).set(bearer(a.token)).send({ ids: [a.vehicleId] }).expect(403);
+    const r = await http().post(`${P}/admin/vehicles/approve`).set(bearer(admin)).send({ ids: [a.vehicleId, b.vehicleId] }).expect(200);
+    expect(r.body).toEqual({ approved: 1, skipped: [{ registrationNumber: b.reg, reason: 'No RC uploaded' }] });
+    // A second press changes nothing.
+    expect((await http().post(`${P}/admin/vehicles/approve`).set(bearer(admin)).send({ ids: [a.vehicleId] }).expect(200)).body.approved).toBe(0);
+  });
+
   it('verifying a driver approves only trucks that have RC evidence', async () => {
     const d = await driver();
     const token = d.token;

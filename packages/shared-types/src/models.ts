@@ -94,6 +94,8 @@ export interface VehicleRegistryDetails {
   fitnessValidUpto: string | null;
   permitType: string | null;
   permitValidUpto: string | null;
+  /** True when the full owner name is the account name. Needed for automatic approval; the name itself is never kept. */
+  fullNameMatches: boolean | null;
 }
 
 /** The only driving-licence fields we keep. No name, date of birth, address or photo. */
@@ -111,6 +113,8 @@ export interface LicenceRegistryDetails {
   issuingAuthority: string | null;
   /** True/false when the source's holder name was compared with the account name; null if not compared. */
   nameMatches: boolean | null;
+  /** Stricter than nameMatches: first name alone is not enough. Needed for automatic approval. */
+  fullNameMatches: boolean | null;
 }
 
 /** GET /verification/config: what the app may offer. Never contains secrets. */
@@ -124,6 +128,8 @@ export interface VerificationConfig {
   mode: 'direct' | 'redirect' | null;
   supports: VerificationKind[];
   consentVersion: string;
+  /** True when clean matches are approved without an admin. */
+  autoApprove: boolean;
 }
 
 export interface VerificationLogEntry {
@@ -177,6 +183,14 @@ export interface AdminVehicleReviewRow {
   driver: { userId: string; name: string; phone: string; kycStatus: KycStatus; licenceNumber: string; dlRegistryCheck: RegistryCheck };
   rcDocuments: DocumentRecord[];
   lastCheck: VerificationLogEntry | null;
+  /** Why a truck with a shared record was not approved automatically. Empty when that does not apply. */
+  autoReasons: string[];
+}
+
+/** POST /admin/vehicles/approve */
+export interface BulkApproveResult {
+  approved: number;
+  skipped: { registrationNumber: string; reason: string }[];
 }
 
 export interface AdminDocumentReviewRow {

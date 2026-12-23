@@ -36,6 +36,7 @@ export const actionTone: Record<VerificationAction, Tone> = {
   ADMIN_APPROVED: 'green',
   ADMIN_REJECTED: 'red',
   DETAILS_CORRECTED: 'amber',
+  AUTO_APPROVED: 'green',
 };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
@@ -80,11 +81,14 @@ export function ViewFileButton({ doc }: { doc: DocumentRecord }) {
   );
 }
 
+const yesNo = (v: boolean | null | undefined) => (v == null ? null : v ? 'Yes' : 'No');
+
 /** Government record fields as stored (only the whitelisted ones). Missing = the source did not provide it. */
 export function RecordFields({ details, source }: { details: VehicleRegistryDetails | LicenceRegistryDetails; source: string | null }) {
   const all: [string, string | null][] =
     'registrationNumber' in details
       ? [
+          ['Owner is the driver', yesNo(details.fullNameMatches)],
           ['Registration date', details.registrationDate],
           ['Class', details.vehicleClass],
           ['Category', details.vehicleCategory],
@@ -102,7 +106,7 @@ export function RecordFields({ details, source }: { details: VehicleRegistryDeta
           ['Transport valid till', details.transportValidUpto],
           ['Classes', details.classes.map((c) => c.code).join(', ') || null],
           ['Issued by', details.issuingAuthority],
-          ['Name matches account', details.nameMatches === null ? null : details.nameMatches ? 'Yes' : 'No'],
+          ['Name matches account', yesNo(details.nameMatches)],
         ];
   // A check by hand has only the fields the admin typed.
   const rows = source === PARIVAHAN_SOURCE ? all.filter(([, v]) => v) : all;
@@ -129,7 +133,7 @@ export function RecordFields({ details, source }: { details: VehicleRegistryDeta
 }
 
 /** One truck in the queue: driver, record check, RC files and the decision. */
-export function VehicleReviewCard({ row, onChanged }: { row: AdminVehicleReviewRow; onChanged: () => Promise<void> }) {
+export function VehicleReviewCard({ row, onChanged, selected, onSelect }: { row: AdminVehicleReviewRow; onChanged: () => Promise<void>; selected?: boolean; onSelect?: (on: boolean) => void }) {
   const { vehicle: v, driver: d } = row;
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState('');
@@ -156,6 +160,7 @@ export function VehicleReviewCard({ row, onChanged }: { row: AdminVehicleReviewR
   return (
     <li className="space-y-4 px-6 py-5">
       <div className="flex flex-wrap items-start gap-4">
+        {onSelect ? <input type="checkbox" aria-label={`Select ${v.registrationNumber}`} checked={!!selected} onChange={(e) => onSelect(e.target.checked)} className="mt-3 size-5 accent-primary" /> : null}
         <div className="flex size-11 items-center justify-center rounded-xl bg-primary-soft text-primary">
           <Truck className="size-5" />
         </div>
@@ -184,6 +189,17 @@ export function VehicleReviewCard({ row, onChanged }: { row: AdminVehicleReviewR
         </div>
       ) : row.lastCheck?.detail ? (
         <p className="rounded-xl bg-canvas px-4 py-3 text-sm text-muted">Last check: {row.lastCheck.detail}</p>
+      ) : null}
+
+      {row.autoReasons.length ? (
+        <div className="rounded-xl bg-warning-soft px-4 py-3 text-sm">
+          <p className="font-semibold">Needs your check</p>
+          <ul className="list-disc pl-5">
+            {row.autoReasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </div>
       ) : null}
 
       <div className="space-y-2">

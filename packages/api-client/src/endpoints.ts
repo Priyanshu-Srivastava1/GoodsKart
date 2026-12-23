@@ -33,6 +33,7 @@ import type {
   AdminDocumentReviewRow,
   AdminVehicleReviewRow,
   AdminVerificationLogRow,
+  BulkApproveResult,
   DriverLicenceStatus,
   VerificationConfig,
   VerificationSessionStatus,
@@ -292,9 +293,10 @@ export function createEndpoints(http: HttpClient) {
         http.patch<DocumentRecord>(`/admin/documents/${id}`, body),
       /** Path (relative to baseUrl) that streams a document file; needs the bearer token. */
       documentFilePath: (id: string) => `/documents/${id}/file`,
-      vehicleQueue: (p: ListParams & { status?: 'PENDING' | 'APPROVED' | 'REJECTED' } = {}) =>
+      vehicleQueue: (p: ListParams & { status?: 'PENDING' | 'APPROVED' | 'REJECTED'; evidence?: 'ready' | 'missing' } = {}) =>
         http.get<Paginated<AdminVehicleReviewRow>>('/admin/verification/vehicles', { ...p }),
       reviewVehicle: (id: string, body: { status: 'APPROVED' | 'REJECTED'; note?: string }) => http.patch<Vehicle>(`/admin/vehicles/${id}`, body),
+      approveVehicles: (ids: string[]) => http.post<BulkApproveResult>('/admin/vehicles/approve', { ids }),
       /** Record what the admin saw on the Parivahan website. */
       recordVehicleCheck: (id: string, body: VehicleRecordCheckBody) => http.post<Vehicle>(`/admin/vehicles/${id}/record-check`, body),
       recordLicenceCheck: (userId: string, body: LicenceRecordCheckBody) => http.post<DriverLicenceStatus>(`/admin/users/${userId}/licence-check`, body),

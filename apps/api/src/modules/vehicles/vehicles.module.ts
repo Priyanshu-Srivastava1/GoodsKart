@@ -88,6 +88,12 @@ export class VehiclesService {
   async update(userId: string, id: string, input: VehicleUpdateInput): Promise<Vehicle> {
     const v = await this.owned(userId, id);
     const reverify = input.registrationNumber !== undefined && input.registrationNumber !== v.registrationNumber;
+    // Size decides which licence class is enough, so a truck approved by the rules goes back to the queue when it changes.
+    const resized =
+      v.status === 'APPROVED' &&
+      !v.reviewedById &&
+      v.registrySource === 'digilocker' &&
+      ((input.truckType !== undefined && input.truckType !== v.truckType) || (input.capacityTonnes !== undefined && Number(input.capacityTonnes) !== Number(v.capacityTonnes)));
     const updated = await this.prisma.$transaction(async (tx) => {
       if (input.isPrimary) await tx.vehicle.updateMany({ where: { driverId: v.driverId, isPrimary: true, NOT: { id } }, data: { isPrimary: false } });
       return tx.vehicle.update({
@@ -98,7 +104,9 @@ export class VehiclesService {
           // A new number is a different truck as far as the registry is concerned: check and review again.
           ...(reverify
             ? { status: 'PENDING', reviewNote: null, reviewedAt: null, reviewedById: null, registryCheck: 'NOT_CHECKED', registrySource: null, registryCheckedAt: null, registryDetails: Prisma.DbNull }
-            : {}),
+            : resized
+              ? { status: 'PENDING', reviewedAt: null }
+              : {}),
         },
       });
     });

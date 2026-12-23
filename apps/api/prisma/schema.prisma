@@ -660,6 +660,8 @@ enum VerificationAction {
   ADMIN_APPROVED
   ADMIN_REJECTED
   DETAILS_CORRECTED
+  /// Approved by the DigiLocker match rules (auto-approve.ts), without a person.
+  AUTO_APPROVED
 }
 
 /// What the driver agreed to, word for word (by version), before any government record check.

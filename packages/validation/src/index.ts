@@ -153,6 +153,9 @@ export const documentReviewSchema = reviewWithReason;
 /** PATCH /admin/vehicles/:id */
 export const vehicleReviewSchema = reviewWithReason;
 
+/** POST /admin/vehicles/approve: several trucks in one go. */
+export const bulkApproveSchema = z.object({ ids: z.array(z.uuid()).min(1).max(50) });
+
 /** Body of POST /me/vehicles/:id/verify and POST /me/licence/verify. The driver must tick the consent. */
 export const verificationConsentSchema = z.object({
   consent: z.literal(true, { message: 'Please agree to the check first' }),
@@ -223,6 +226,8 @@ export const peopleListQuerySchema = listQuerySchema.extend({
 });
 
 export const adminVehicleQueueQuerySchema = listQuerySchema.extend({
+  /** ready = has an RC upload or a shared record, so it can be decided; missing = waiting for the driver. */
+  evidence: z.enum(['ready', 'missing']).optional(),
   status: z.enum(Object.values(VerificationStatus) as [VerificationStatus, ...VerificationStatus[]]).default('PENDING'),
 });
 
@@ -256,6 +261,7 @@ export type DocumentReviewInput = z.infer<typeof documentReviewSchema>;
 export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 export type BookingListQuery = z.infer<typeof bookingListQuerySchema>;
 export type PeopleListQuery = z.infer<typeof peopleListQuerySchema>;
+export type BulkApproveInput = z.infer<typeof bulkApproveSchema>;
 export type VehicleReviewInput = z.infer<typeof vehicleReviewSchema>;
 export type VerificationConsentInput = z.infer<typeof verificationConsentSchema>;
 export type LicenceUpdateInput = z.infer<typeof licenceUpdateSchema>;

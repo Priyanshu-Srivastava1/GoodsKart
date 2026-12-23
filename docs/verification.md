@@ -2,7 +2,7 @@
 
 This page says what GoodsKart does today, why it does not call Vahan or Sarathi directly, and exactly what is needed to switch on a live government record check.
 
-**Short version.** Everything works today in manual mode: drivers upload the RC and licence, an admin approves or rejects with a reason, and every step is logged. The online record check is built as a pluggable adapter. It ships with a DigiLocker adapter that stays **off** until GoodsKart has approved DigiLocker partner credentials. A record check never approves anything by itself. An admin always makes the final decision.
+**Short version.** Everything works today in manual mode: drivers upload the RC and licence, an admin approves or rejects with a reason, and every step is logged. The online record check is built as a pluggable adapter. It ships with a DigiLocker adapter that stays **off** until GoodsKart has approved DigiLocker partner credentials. When DigiLocker is on, clean matches are approved automatically (section 2a) and everything else waits for an admin. Until then an admin decides.
 
 Research was done on 10 Dec 2026. Government access rules change often, so re-check the sources below before you apply.
 
@@ -39,15 +39,29 @@ This never approves anything. It also does not count as RC evidence (`hasRcEvide
 5. DigiLocker redirects to `GET /api/v1/verification/digilocker/callback`. The API exchanges the code (with the PKCE verifier and client secret, server side only), lists issued documents, downloads only the RC (`RVCER`) or licence (`DRVLC`) XML whose number matches the one on GoodsKart, then **revokes the token**. The token is never stored.
 6. The API keeps only the whitelisted fields (section 4), sets the record check to `MATCHED`, `NOT_FOUND`, `MISMATCH` (number or name differs) or `UNAVAILABLE`, and logs `CHECK_RESULT` with the field names kept.
 7. The app polls `GET /verification/sessions/:id` and shows the result, with "Not available from this source" for fields DigiLocker does not give (vehicle category and permit are not in the RC XML).
-8. The truck or licence stays **Pending** until an admin approves it on the Verification page.
+8. If every rule in section 2a passes, the driver and truck are approved at once. Otherwise they stay **Pending** and the admin card says why.
 
 With `VERIFICATION_PROVIDER=none`, or any DigiLocker value missing, step 2 records the consent, returns `UNAVAILABLE`, and the app shows "Online check is not switched on yet. Upload a clear photo or PDF. Our team checks it."
+
+## 2a. Automatic approval
+
+Code: `apps/api/src/modules/verification/auto-approve.ts`. It works only on records the driver shared from DigiLocker, never on uploads or Parivahan look-ups. `VERIFICATION_AUTO_APPROVE=false` turns it off.
+
+- **Driver**: licence number matches, the full name is the account name, status Active, not expired, and a class for goods vehicles.
+- **Truck**: the driver passes the above, the RC number matches, the RC owner's full name is the account name, RC Active, "Goods" class, and fitness and insurance dates are present and not over.
+- **Size**: a light licence (LMV and similar) is enough only up to 3 tonnes of load. Anything bigger needs TRANS, HGMV, HMV or HTV. Tankers always go to an admin.
+- **To an admin**: anything missing, unknown or different, for example a driver who drives someone else's truck. An admin's rejection is never overruled.
+- Changing the account name clears shared records. Changing the size of an automatically approved truck sends it back to the queue.
+- Each one is logged as `AUTO_APPROVED` with no admin name.
+- Not covered: DigiLocker's licence document has no separate transport expiry, and approvals are not re-checked when insurance or fitness runs out later.
+
+Until DigiLocker is on, the admin Verification page shows only trucks that have an RC (**Ready to check**), keeps the rest under **Waiting for RC**, and can approve several at once.
 
 ## 3. Switching on DigiLocker: checklist
 
 What GoodsKart (the company) has to do. None of this can be done from code.
 
-1. **Register on API Setu / the DigiLocker partner portal** as a requester (partners.digitallocker.gov.in, via apisetu.gov.in). You need the company's GSTN, PAN, an authorised signatory and a company email domain.
+1. **Register on API Setu / the DigiLocker partner portal** as a requester (partners.digitallocker.gov.in, via apisetu.gov.in). The onboarding SOP (NeGD, 5 June 2024) accepts proprietorships registered with MSME, and lists CIN, GSTIN, PAN and Udyam as the numbers it verifies. It does not say whether Udyam and PAN are enough without a GSTIN, so ask API Setu first. You also need a working website, an email on your own domain and a digital signature. Sign up: partners.apisetu.gov.in/signup.
 2. **Describe the use case**: "Verify a truck driver's vehicle registration and driving licence before they can take freight loads on GoodsKart." Ask for the `RVCER` (vehicle registration) and `DRVLC` (driving licence) document types, issued by the Ministry of Road Transport and Highways.
 3. **Submit the consent text** from `packages/shared-types/src/verification.ts` (both languages). If DigiLocker asks for changes, update the text and bump `VERIFICATION_CONSENT_VERSION`; the API then refuses old consents.
 4. **Register the redirect URI** exactly: `https://<your API domain>/api/v1/verification/digilocker/callback`. It must be https in production.
@@ -63,6 +77,7 @@ What GoodsKart (the company) has to do. None of this can be done from code.
    DIGILOCKER_REDIRECT_URI=https://<your API domain>/api/v1/verification/digilocker/callback
    DIGILOCKER_APP_RETURN_URL=goodskart://verification-done   # optional; empty shows a "go back to the app" page
    VERIFICATION_MAX_CHECKS_PER_DAY=10
+   VERIFICATION_AUTO_APPROVE=true
    ```
 
 8. **Restart the API** and open the admin Verification page. The badge changes from "Record checks off" to "Record checks on · DigiLocker".
@@ -83,7 +98,7 @@ Rules the code enforces:
 - Secrets are read from the API environment only. The app and admin get `GET /verification/config`, which says only whether a check is on and which provider.
 - Consent is versioned and recorded before any call. Checks are limited to 10 a day per user.
 - Only the driver who owns a truck can check it; only admins can see the queues and history.
-- A record check never changes the truck or KYC status. An admin approves a truck only if it has an RC upload that is not rejected, or a matched DigiLocker record (else 400 `NO_RC_EVIDENCE`). Verifying a driver's KYC approves only the pending trucks with that evidence.
+- A record check changes the truck or KYC status only through the rules in section 2a. An admin approves a truck only if it has an RC upload that is not rejected, or a matched DigiLocker record (else 400 `NO_RC_EVIDENCE`). Verifying a driver's KYC approves only the pending trucks with that evidence.
 - Changing a truck's registration number clears its record check and sends it back to review. Changing the licence number clears the licence record check.
 
 ## 5. Adding another provider (for example a direct MoRTH/NIC API)

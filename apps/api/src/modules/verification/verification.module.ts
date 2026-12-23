@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Module, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Module, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import {
   adminDocumentQueueQuerySchema,
   adminVehicleQueueQuerySchema,
+  bulkApproveSchema,
   licenceRecordCheckSchema,
   licenceUpdateSchema,
   vehicleRecordCheckSchema,
@@ -11,6 +12,7 @@ import {
   vehicleReviewSchema,
   type AdminDocumentQueueQuery,
   type AdminVehicleQueueQuery,
+  type BulkApproveInput,
   type LicenceRecordCheckInput,
   type LicenceUpdateInput,
   type VehicleRecordCheckInput,
@@ -101,6 +103,12 @@ export class AdminVerificationController {
   @Patch('vehicles/:id')
   reviewVehicle(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(vehicleReviewSchema)) body: VehicleReviewInput) {
     return this.admin.reviewVehicle(u.sub, id, body);
+  }
+
+  @Post('vehicles/approve')
+  @HttpCode(200)
+  approveVehicles(@CurrentUser() u: AuthUser, @Body(new ZodPipe(bulkApproveSchema)) body: BulkApproveInput) {
+    return this.admin.approveVehicles(u.sub, body.ids);
   }
 
   /** Result of a look-up the admin did by hand on the Parivahan website. */

@@ -5,6 +5,7 @@ import {
   type AdminDocumentReviewRow,
   type AdminVehicleReviewRow,
   type AdminVerificationLogRow,
+  type BulkApproveResult,
   type DriverLicenceStatus,
   type LicenceRegistryDetails,
   type Paginated,
@@ -23,8 +24,13 @@ import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { personaRole, toDocument, toVehicle } from '../users/mappers';
 import { logInclude, logVerification, storedFields, toLogEntry } from './verification-log';
+import { truckReasons } from './auto-approve';
 import { toLicenceStatus } from './verification.service';
 
+/** Same rule as hasRcEvidence, as a database filter. */
+const withEvidence: Prisma.VehicleWhereInput = {
+  OR: [{ registryCheck: 'MATCHED', registrySource: { not: PARIVAHAN_SOURCE } }, { documents: { some: { type: 'VEHICLE_RC', status: { not: 'REJECTED' } } } }],
+};
 const json = (d: object | null) => (d ? (d as Prisma.InputJsonValue) : Prisma.DbNull);
 const numberChanged = () => new ConflictException({ message: 'The driver has changed this number. Refresh the page and check the new one.', code: 'NUMBER_CHANGED' });
 const assertCheckable = (check: string, source: string | null) => {
@@ -44,6 +50,7 @@ export class AdminVerificationService {
     const s = q.search?.trim();
     const where: Prisma.VehicleWhereInput = {
       status: q.status,
+      ...(q.evidence === 'ready' ? { AND: [withEvidence] } : q.evidence === 'missing' ? { NOT: withEvidence } : {}),
       ...(s
         ? {
             OR: [
@@ -85,6 +92,10 @@ export class AdminVerificationService {
           const l = lastChecks.find((c) => c.vehicleId === v.id);
           return l ? toLogEntry(l) : null;
         })(),
+        autoReasons:
+          v.status === 'PENDING' && v.registryCheck === 'MATCHED' && v.registrySource !== PARIVAHAN_SOURCE
+            ? truckReasons({ ...v, capacityTonnes: Number(v.capacityTonnes) }, v.driver)
+            : [],
       })),
       total,
       page: q.page,
@@ -130,6 +141,22 @@ export class AdminVerificationService {
     return toVehicle(updated);
   }
 
+  /** Approve several waiting trucks. Each one follows the same rules and gets its own history entry. */
+  async approveVehicles(reviewerId: string, ids: string[]): Promise<BulkApproveResult> {
+    const out: BulkApproveResult = { approved: 0, skipped: [] };
+    const rows = await this.prisma.vehicle.findMany({ where: { id: { in: ids } }, include: { documents: { where: { type: 'VEHICLE_RC' } } } });
+    for (const v of rows) {
+      const reason = v.status !== 'PENDING' ? 'Already decided' : hasRcEvidence(v, v.documents) ? null : 'No RC uploaded';
+      if (reason) {
+        out.skipped.push({ registrationNumber: v.registrationNumber, reason });
+        continue;
+      }
+      await this.reviewVehicle(reviewerId, v.id, { status: 'APPROVED', note: undefined });
+      out.approved++;
+    }
+    return out;
+  }
+
   /**
    * Store what the admin saw on the Parivahan website. Like every record check it never approves the truck,
    * and it does not replace a record the driver fetched themselves (DigiLocker).
@@ -153,6 +180,7 @@ export class AdminVerificationService {
             fitnessValidUpto: input.fitnessValidUpto ?? null,
             permitType: null,
             permitValidUpto: null,
+            fullNameMatches: null,
           }
         : null;
     return this.prisma.$transaction(async (tx) => {
@@ -196,6 +224,7 @@ export class AdminVerificationService {
             issuingAuthority: null,
             // The website masks part of the name, so the admin compares it by eye and picks MISMATCH if it differs.
             nameMatches: null,
+            fullNameMatches: null,
           }
         : null;
     await this.prisma.$transaction(async (tx) => {

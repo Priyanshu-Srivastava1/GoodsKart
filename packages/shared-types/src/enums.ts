@@ -124,6 +124,7 @@ export const VerificationAction = {
   ADMIN_APPROVED: 'ADMIN_APPROVED',
   ADMIN_REJECTED: 'ADMIN_REJECTED',
   DETAILS_CORRECTED: 'DETAILS_CORRECTED',
+  AUTO_APPROVED: 'AUTO_APPROVED',
 } as const;
 export type VerificationAction = (typeof VerificationAction)[keyof typeof VerificationAction];
 

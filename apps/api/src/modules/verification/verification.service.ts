@@ -15,6 +15,7 @@ import { config } from '../../config/config';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { toDocument, toVehicle } from '../users/mappers';
+import { licenceReasons, truckReasons } from './auto-approve';
 import { createProvider, notConfigured, type CheckOutcome, type CheckSubject, type VerificationProvider } from './providers';
 import { logVerification, storedFields } from './verification-log';
 
@@ -41,6 +42,7 @@ export class VerificationService {
       mode: p?.mode ?? null,
       supports: p?.supports ?? [],
       consentVersion: VERIFICATION_CONSENT_VERSION,
+      autoApprove: !!p && config.verification.autoApprove,
     };
   }
 
@@ -122,8 +124,8 @@ export class VerificationService {
   }
 
   /**
-   * Store a result. Only the record-check columns change: a truck's `status` and a driver's
-   * `kycStatus` are decided by an admin, never here.
+   * Store a result. Only the record-check columns change here: a truck's `status` and a driver's
+   * `kycStatus` are decided by an admin, or by autoApprove() when every rule passes.
    */
   private async apply(userId: string, vehicleId: string | null, o: CheckOutcome, provider: string | null, ip?: string) {
     const now = new Date();
@@ -159,6 +161,48 @@ export class VerificationService {
     });
   }
 
+  /**
+   * After a driver shares a record from DigiLocker: verify the driver and approve their waiting trucks when every
+   * rule in auto-approve.ts passes. An admin's rejection is never overruled. Returns what to tell the driver.
+   */
+  private async autoApprove(userId: string, kind: VerificationKind, vehicleId: string | null): Promise<string | null> {
+    if (!config.verification.autoApprove) return null;
+    return this.prisma.$transaction(async (tx) => {
+      const d = await tx.driverProfile.findUnique({ where: { userId }, include: { user: { select: { name: true } }, vehicles: { where: { status: 'PENDING', reviewNote: null } } } });
+      if (!d) return null;
+      // The filters repeat what the rules read, so a change made meanwhile (name, number, admin decision) stops the approval.
+      const sameLicence = { licenseNumber: d.licenseNumber, dlRegistryCheck: 'MATCHED' as const, user: { name: d.user.name } };
+      const licence = licenceReasons(d);
+      let verified = d.kycStatus === 'VERIFIED';
+      if (!verified && d.kycStatus === 'SUBMITTED' && !d.kycNote && !licence.length) {
+        const { count } = await tx.driverProfile.updateMany({ where: { id: d.id, kycStatus: 'SUBMITTED', ...sameLicence }, data: { kycStatus: 'VERIFIED', kycReviewedAt: new Date() } });
+        if (count) {
+          verified = true;
+          await logVerification(tx, { userId, kind: 'DRIVING_LICENCE', action: 'AUTO_APPROVED', subject: d.licenseNumber, provider: 'digilocker', detail: 'Licence is active, not expired and in the driver\'s name' });
+          await tx.notification.create({ data: { userId, type: 'KYC', title: 'You are verified', body: 'Your licence matched the government record.' } });
+        }
+      }
+      let approvedThis = false;
+      let truck: string[] = [];
+      for (const v of d.vehicles) {
+        const reasons = truckReasons({ ...v, capacityTonnes: Number(v.capacityTonnes) }, d);
+        if (v.id === vehicleId) truck = reasons;
+        if (!verified || reasons.length) continue;
+        const { count } = await tx.vehicle.updateMany({
+          where: { id: v.id, status: 'PENDING', registrationNumber: v.registrationNumber, truckType: v.truckType, capacityTonnes: v.capacityTonnes, registryCheck: 'MATCHED', driver: sameLicence },
+          data: { status: 'APPROVED', reviewedAt: new Date(), reviewedById: null },
+        });
+        if (!count) continue;
+        if (v.id === vehicleId) approvedThis = true;
+        await logVerification(tx, { userId, kind: 'VEHICLE_RC', action: 'AUTO_APPROVED', subject: v.registrationNumber, vehicleId: v.id, provider: 'digilocker', detail: 'RC and licence match the driver, and nothing has expired' });
+        await tx.notification.create({ data: { userId, type: 'KYC', title: `Truck ${v.registrationNumber} approved`, body: 'Your truck is verified. It now shows in truck search.' } });
+      }
+      if (kind === 'DRIVING_LICENCE') return verified ? 'Your licence is verified.' : licence.length ? `Our team will check it. ${licence[0]}.` : null;
+      if (approvedThis) return 'Your truck is approved.';
+      return truck.length ? `Our team will check it. ${truck[0]}.` : null;
+    });
+  }
+
   // ------------------------------------------------------------------ redirect providers (DigiLocker)
 
   /** Provider redirected the browser back. Returns where to send the browser next. */
@@ -190,7 +234,8 @@ export class VerificationService {
         ? !!(s.vehicleId && (await this.prisma.vehicle.count({ where: { id: s.vehicleId, registrationNumber: s.subject } })))
         : !!(await this.prisma.driverProfile.count({ where: { userId: s.userId, licenseNumber: s.subject } }));
     if (stillSame) await this.apply(s.userId, s.vehicleId, outcome, p?.id ?? null);
-    await finish(stillSame ? outcome.result : null, stillSame ? outcome.message : 'The number was changed during the check. Please check again.');
+    const decided = stillSame && outcome.result === 'MATCHED' ? await this.autoApprove(s.userId, s.kind, s.vehicleId) : null;
+    await finish(stillSame ? outcome.result : null, stillSame ? (decided ?? outcome.message) : 'The number was changed during the check. Please check again.');
     return { sessionId: s.id };
   }
 
