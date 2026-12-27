@@ -17,12 +17,12 @@ Until all three `WHATSAPP_` values are set, the website keeps using SMS. **To ch
 
 Use a number that is not on WhatsApp or WhatsApp Business. Its SIM must be able to receive one SMS or call.
 
-1. At <https://developers.facebook.com/apps>, create an app for **WhatsApp**, with a business portfolio.
-2. In the app's WhatsApp settings, add the phone number and confirm it with the code Meta sends.
+1. At <https://developers.facebook.com/apps>, choose **Create app** > **Connect with customers through WhatsApp**, with a business portfolio.
+2. In the app, open **Use cases > Customize > Step 2. Production setup > Register your WhatsApp phone number > Add new number**, and confirm the number with the code Meta sends.
 3. Set the four settings above on the API and let it restart.
-4. In the app's WhatsApp > Configuration page, set the callback URL to `https://<API address>/api/v1/auth/whatsapp/webhook`, enter the verify token, and subscribe to **messages**.
-5. Register the number and connect it to the app (run `scripts/connect-whatsapp.ps1`, which asks for the access token and two IDs from the WhatsApp > API Setup page).
-6. In App settings > Basic, add the privacy policy address, an icon and a category, then publish the app. Unpublished apps only receive messages from people who have a role on the app.
+4. On the same Production setup page, open **Configure Webhooks**: callback URL `https://<API address>/api/v1/auth/whatsapp/webhook`, your verify token, **Verify and save**. Then subscribe to **messages**.
+5. The wizard does not finish the registration. Run `scripts/connect-whatsapp.ps1`: it registers the number and connects its messages to the app. It asks for the access token and the two IDs shown on **API Setup**.
+6. In **App settings > Basic**, add the privacy policy address, an icon and a category. Then choose **Publish**: an unpublished app may not pass on messages from the public.
 7. Sign in on the website from a phone that has nothing to do with the app.
 
 ## If a message does not arrive
