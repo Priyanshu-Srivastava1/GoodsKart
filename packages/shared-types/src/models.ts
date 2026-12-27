@@ -2,6 +2,7 @@ import type {
   AppRole,
   Availability,
   BookingStatus,
+  FareMethod,
   PaymentStatus,
   RefundStatus,
   TripStage,
@@ -306,6 +307,8 @@ export interface Booking {
   tripStage: TripStage;
   /** Latest online payment for this booking that did not fail; null = not paid online. */
   paymentStatus: PaymentStatus | null;
+  /** How the driver was paid directly, once they confirmed the money arrived; null = not confirmed. */
+  fareReceived: FareMethod | null;
 }
 
 export interface AppNotification {
@@ -810,4 +813,28 @@ export interface AdminPaymentEventRow {
   bookingCode: string | null;
   outcome: string;
   receivedAt: ISODateString;
+}
+
+// ---------------------------------------------------------------- fare paid straight to the driver (UPI QR or cash)
+
+/** GET /bookings/:id/fare, for the supplier and the driver of that booking. */
+export interface FarePayment {
+  bookingId: string;
+  amount: Paise;
+  /**
+   * NOT_DUE = goods not on the way yet. CUSTOMER_PAID = the customer says they paid, the driver has not confirmed.
+   * RECEIVED = the driver confirmed. PAID_ONLINE = paid through the online gateway instead.
+   */
+  state: 'NOT_PAYABLE' | 'NOT_DUE' | 'DUE' | 'CUSTOMER_PAID' | 'RECEIVED' | 'PAID_ONLINE';
+  /** The customer's choice, or how the driver was paid once received. */
+  method: FareMethod | null;
+  driverHasUpi: boolean;
+  /** The driver's UPI ID and the text for the QR. The customer gets it only while the fare is due. */
+  upi: { id: string; name: string | null; link: string } | null;
+  receivedAt: ISODateString | null;
+}
+
+/** GET/PUT /me/driver/upi */
+export interface DriverUpi {
+  upiId: string | null;
 }

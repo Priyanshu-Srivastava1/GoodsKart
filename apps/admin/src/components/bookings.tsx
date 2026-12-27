@@ -1,6 +1,7 @@
 import {
   bookingStatusLabel,
   formatINR,
+  isFareDue,
   truckTypeLabel,
   type Booking,
   type BookingStatus,
@@ -90,5 +91,20 @@ export const bookingColumns: Column<Booking>[] = [
         {bookingStatusLabel[b.status]}
       </Badge>
     ),
+  },
+  {
+    key: 'payment',
+    header: 'Payment',
+    hideBelow: 'lg',
+    cell: (b) =>
+      b.fareReceived ? (
+        <Badge tone="green">{b.fareReceived === 'UPI' ? 'UPI to driver' : 'Cash to driver'}</Badge>
+      ) : b.paymentStatus ? (
+        <Badge tone={b.paymentStatus === 'CAPTURED' ? 'green' : 'gray'}>Online</Badge>
+      ) : isFareDue(b) ? (
+        <Badge tone="amber">Not confirmed</Badge>
+      ) : (
+        <span className="text-subtle">-</span>
+      ),
   },
 ];

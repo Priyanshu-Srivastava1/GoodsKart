@@ -1,5 +1,5 @@
-import type { Availability, BookingStatus, DocumentType, KycStatus, LoadStatus, QuoteStatus, RegistryCheck, TruckType, VerificationAction, VerificationStatus } from './enums';
-import type { Paise } from './models';
+import type { Availability, BookingStatus, DocumentType, KycStatus, LoadStatus, PaymentStatus, QuoteStatus, RegistryCheck, TruckType, VerificationAction, VerificationStatus } from './enums';
+import type { Booking, Paise } from './models';
 
 /** ₹ with Indian digit grouping, e.g. 1234567 paise -> "₹12,345.67" */
 export function formatINR(paise: Paise, opts: { compact?: boolean; decimals?: boolean } = {}): string {
@@ -142,3 +142,15 @@ export function formatShortDate(d: string): string {
   const sameYear = date.getFullYear() === new Date().getFullYear();
   return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
 }
+
+/** The text inside a UPI QR: any UPI app that scans it opens with the driver and the fare filled in. */
+export function upiPayLink(p: { upiId: string; name?: string | null; amount?: Paise; note: string }): string {
+  const name = p.name ? `&pn=${encodeURIComponent(p.name)}` : '';
+  const amount = p.amount ? `&am=${(p.amount / 100).toFixed(2)}` : '';
+  return `upi://pay?pa=${p.upiId}${name}${amount}&cu=INR&tn=${encodeURIComponent(p.note)}`;
+}
+
+export const isPaidOnline = (s: PaymentStatus | null | undefined) => s === 'AUTHORIZED' || s === 'CAPTURED' || s === 'PARTIALLY_REFUNDED';
+
+/** Delivered, but the driver has not confirmed the fare and it was not paid online. */
+export const isFareDue = (b: Pick<Booking, 'status' | 'fareReceived' | 'paymentStatus'>) => b.status === 'DELIVERED' && !b.fareReceived && !isPaidOnline(b.paymentStatus);

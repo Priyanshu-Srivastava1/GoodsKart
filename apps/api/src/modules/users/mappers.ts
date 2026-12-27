@@ -210,5 +210,6 @@ export function toBooking(b: Prisma.BookingGetPayload<{ include: typeof bookingI
     tripStage: b.tripStage,
     // A CREATED order is an abandoned or open checkout, not a payment.
     paymentStatus: b.payments[0] && b.payments[0].status !== 'CREATED' ? b.payments[0].status : null,
+    fareReceived: b.fareReceivedMethod,
   };
 }

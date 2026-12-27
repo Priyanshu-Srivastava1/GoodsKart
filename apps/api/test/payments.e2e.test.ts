@@ -115,6 +115,13 @@ describe('Razorpay payments (test mode, stubbed API)', () => {
     expect(ok).toMatchObject({ status: 'CAPTURED', signatureVerified: true, razorpayPaymentId: p1.id, method: 'card', amount: 2100000, mode: 'test' });
     expect((await http().get(`${P}/bookings/${bookingId}/payment`).set(bearer(sup.token)).expect(200)).body).toMatchObject({ state: 'PAID', canPay: false });
     expect((await http().post(`${P}/bookings/${bookingId}/payment/checkout`).set(bearer(sup.token)).send({}).expect(409)).body.code).toBe('ALREADY_PAID');
+    // Paid online: nothing left to give the driver directly.
+    expect((await http().get(`${P}/bookings/${bookingId}/fare`).set(bearer(sup.token)).expect(200)).body.state).toBe('PAID_ONLINE');
+    expect((await http().post(`${P}/bookings/${bookingId}/fare/method`).set(bearer(sup.token)).send({ method: 'CASH' }).expect(409)).body.code).toBe('ALREADY_PAID');
+    const direct = await f.booking(sup, drv, 9000, 3);
+    for (const action of ['START', 'LOADED', 'START_DELIVERY']) await http().post(`${P}/bookings/${direct.bookingId}/trip`).set(bearer(drv.token)).send({ action }).expect(201);
+    await http().post(`${P}/bookings/${direct.bookingId}/fare/received`).set(bearer(drv.token)).send({ method: 'CASH' }).expect(200);
+    expect((await http().post(`${P}/bookings/${direct.bookingId}/payment/checkout`).set(bearer(sup.token)).send({}).expect(409)).body.code).toBe('ALREADY_PAID');
     const list = (await http().get(`${P}/me/bookings`).set(bearer(sup.token)).expect(200)).body;
     expect(list.items.find((b: { id: string }) => b.id === bookingId).paymentStatus).toBe('CAPTURED');
 

@@ -178,6 +178,8 @@ model DriverProfile {
   currentState   String?
   availableFrom  DateTime? @db.Date
   ratePerKmPaise Int?
+  /// The driver's own UPI ID. Customers pay the fare straight to it; GoodsKart never touches that money.
+  upiId          String?
   /// Government record check of the driving licence (Sarathi via an authorised provider). Never sets kycStatus.
   dlRegistryCheck     RegistryCheck @default(NOT_CHECKED)
   dlRegistrySource    String?
@@ -374,6 +376,13 @@ model Booking {
   /// Google encoded polyline of the pickup → drop route.
   routePolyline     String?
   routeComputedAt   DateTime?
+  /// Fare paid straight to the driver (their UPI QR, or cash). payMethod: what the customer chose.
+  payMethod         FareMethod?
+  /// The customer says they have paid. Not proof: only the driver can see the money arrive.
+  customerPaidAt    DateTime?
+  /// The driver confirmed the money arrived, and how.
+  fareReceivedAt     DateTime?
+  fareReceivedMethod FareMethod?
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
   payments      Payment[]
@@ -383,6 +392,11 @@ model Booking {
   @@index([driverId])
   @@index([loadId])
   @@index([pickupPoint], type: Gist)
+}
+
+enum FareMethod {
+  UPI
+  CASH
 }
 
 enum TripStage {

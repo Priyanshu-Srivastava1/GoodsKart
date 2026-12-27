@@ -1,4 +1,4 @@
-import { formatINR, type Booking, type BookingStatus, type Load, type LoadForDriver, type LoadStatus } from '@goodskart/shared-types';
+import { formatINR, isFareDue, type Booking, type BookingStatus, type Load, type LoadForDriver, type LoadStatus } from '@goodskart/shared-types';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Button, Card, Icon, IconTile, RouteStack, StatusPill, type IconName } from '@/components/ui';
 import { useI18n } from '@/i18n';
@@ -143,7 +143,10 @@ export function BookingLine({ booking, onPress }: { booking: Booking; onPress?: 
         <AppText variant="bodyStrong" numberOfLines={1}>{`${booking.pickup.city} → ${booking.drop.city}`}</AppText>
         <AppText variant="small" color="textMuted">{`${shortDate(lang, booking.pickupAt)} · ${formatINR(booking.fare)}`}</AppText>
       </View>
-      <StatusPill label={bookingStatusText(t, booking.status)} tint={bookingTint[booking.status]} />
+      <View style={{ alignItems: 'flex-end', gap: 4 }}>
+        <StatusPill label={bookingStatusText(t, booking.status)} tint={bookingTint[booking.status]} />
+        {isFareDue(booking) ? <StatusPill label={t('fareDuePill')} tint="amber" /> : null}
+      </View>
     </Card>
   );
 }

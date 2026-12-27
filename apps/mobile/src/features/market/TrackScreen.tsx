@@ -9,7 +9,7 @@ import { etaText, timeAgo, truckLabel } from '@/i18n/labels';
 import { useAuth } from '@/lib/auth';
 import { useLiveTrack } from '@/lib/live';
 import { colors, radius, space } from '@/theme';
-import { PaymentCard } from '../payments/PaymentCard';
+import { PayDriverCard } from '../payments/FareCard';
 import { mapPoints, shipmentText, stageTint, TripSteps } from '../trip/tripUi';
 import { callPhone } from './TripCard';
 
@@ -95,6 +95,9 @@ export function TrackScreen() {
     : d.stage === 'LOADED' ? t('truckAtPickup')
     : d.stage === 'TO_DROP' ? t('truckOnWay')
     : shipmentText(t, d);
+  // The fare moves to the top once it can be paid.
+  const fareNow = d.stage === 'TO_DROP' || d.stage === 'COMPLETED';
+  const pay = <PayDriverCard key="fare" bookingId={d.bookingId} stage={d.stage} />;
   const etaNote = d.etaSource === 'google' ? t('etaGoogle') : d.etaSource === 'road' ? t('etaRoad') : t('etaEstimateShort');
 
   return (
@@ -180,6 +183,8 @@ export function TrackScreen() {
         <Banner icon="alert-triangle" tint="amber" title={t('gpsStale')} />
       ) : null}
 
+      {fareNow ? pay : null}
+
       {active && d.tracking.live && (clock || d.truck?.nearCity) ? (
         <View style={{ gap: 2 }}>
           {clock ? <AppText variant="small" color={stale ? 'warning' : 'textMuted'}>{t('updatedAt', { time: clock, ago: timeAgo(t, d.truck?.updatedAt) })}</AppText> : null}
@@ -195,7 +200,7 @@ export function TrackScreen() {
         <Stop color={colors.success} label={t('pickup')} place={d.pickup} />
         <Stop color={colors.danger} label={t('destination')} place={d.drop} />
       </Card>
-      <PaymentCard bookingId={d.bookingId} />
+      {fareNow ? null : pay}
     </MapShell>
   );
 }

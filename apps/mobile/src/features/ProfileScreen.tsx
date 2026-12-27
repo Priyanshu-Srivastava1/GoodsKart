@@ -130,6 +130,7 @@ export function ProfileScreen() {
         {isDriver ? (
           <>
             <ListRow icon="truck" tint="green" title={t('myTruck')} onPress={() => router.push('/account/vehicles')} />
+            <ListRow icon="smartphone" tint="green" title={t('myUpi')} onPress={() => router.push('/account/upi')} />
             <ListRow icon="map-pin" tint="green" title={t('availabilityRoutes')} onPress={() => router.push('/account/availability')} />
             <ListRow icon="credit-card" tint="green" title={t('licenceAndBase')} onPress={() => router.push('/account/business')} />
           </>
