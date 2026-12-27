@@ -45,6 +45,8 @@ export function SupplierLoadScreen() {
   };
 
   const l = q.data;
+  // Once booked, the price is what was agreed with the driver, not what was first asked.
+  const agreed = l?.status === 'BOOKED' ? l.booking?.fare : undefined;
   const pending = (l?.quotes.filter((x) => x.status === 'PENDING') ?? []).slice().sort((a, b) => a.amount - b.amount);
   // Compare offers side by side: only real facts from the offers themselves.
   const lowest = pending.length > 1 ? pending[0]!.id : undefined;
@@ -69,10 +71,11 @@ export function SupplierLoadScreen() {
 
           <Card tone="dark" style={styles.priceCard}>
             <View style={{ flex: 1, gap: 2 }}>
-              <AppText variant="eyebrow" color="textInverseMuted">{t('price')}</AppText>
+              <AppText variant="eyebrow" color="textInverseMuted">{agreed != null ? t('agreedPrice') : t('price')}</AppText>
               <AppText variant="small" color="textInverseMuted">{`${tonnes(t, l.weightTonnes)} · ${truckLabel(t, l.truckType)}`}</AppText>
+              {agreed != null && agreed !== l.offer ? <AppText variant="small" color="textInverseMuted">{t('youPosted', { amount: formatINR(l.offer) })}</AppText> : null}
             </View>
-            <AppText variant="h1" color="textInverse">{formatINR(l.offer)}</AppText>
+            <AppText variant="h1" color="textInverse">{formatINR(agreed ?? l.offer)}</AppText>
           </Card>
 
           {l.booking ? (

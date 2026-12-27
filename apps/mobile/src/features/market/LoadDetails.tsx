@@ -1,4 +1,4 @@
-import { formatINR, type Load, type LoadQuote } from '@goodskart/shared-types';
+import { addressWithPin, formatINR, type Load, type LoadQuote } from '@goodskart/shared-types';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { TruckPhoto } from '@/components/domain';
@@ -29,8 +29,8 @@ export function LoadDetails({ load }: { load: Load }) {
         <RouteStack
           from={l.pickup.city}
           to={l.drop.city}
-          fromSub={`${l.pickup.address}${l.pickup.pincode ? `, ${l.pickup.pincode}` : ''}`}
-          toSub={`${l.drop.address}${l.drop.pincode ? `, ${l.drop.pincode}` : ''}`}
+          fromSub={addressWithPin(l.pickup.address, l.pickup.pincode)}
+          toSub={addressWithPin(l.drop.address, l.drop.pincode)}
         />
         <Divider />
         <Row icon="calendar" label={t('pickupDate')} value={shortDate(lang, l.pickupDate)} />

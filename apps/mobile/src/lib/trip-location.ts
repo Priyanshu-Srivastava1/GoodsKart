@@ -55,6 +55,16 @@ const toFix = (bookingId: string, c: Location.LocationObject): TrackingLocationI
   at: new Date(c.timestamp).toISOString(),
 });
 
+const webFix = (bookingId: string, p: GeolocationPosition): TrackingLocationInput => ({
+  bookingId,
+  lat: p.coords.latitude,
+  lng: p.coords.longitude,
+  accuracyM: p.coords.accuracy,
+  heading: p.coords.heading,
+  speedKmph: p.coords.speed != null ? Math.round(p.coords.speed * 3.6) : null,
+  at: new Date(p.timestamp).toISOString(),
+});
+
 /** Socket first, HTTP as fallback. Stops sharing if the server says tracking is off. */
 async function send(fix: TrackingLocationInput) {
   const ack = await emitLocation(fix);
@@ -87,11 +97,30 @@ if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.addE
     if (document.visibilityState !== 'visible' || webWatch == null || !state.bookingId) return;
     const id = state.bookingId;
     navigator.geolocation.getCurrentPosition(
-      (p) => void send({ bookingId: id, lat: p.coords.latitude, lng: p.coords.longitude, accuracyM: p.coords.accuracy, heading: p.coords.heading, speedKmph: p.coords.speed != null ? Math.round(p.coords.speed * 3.6) : null, at: new Date(p.timestamp).toISOString() }),
+      (p) => void send(webFix(id, p)),
       () => undefined,
       { enableHighAccuracy: true, maximumAge: 10_000, timeout: 15_000 },
     );
   });
+}
+
+/**
+ * One fresh fix before "Goods Loaded" / "Complete Trip". A parked phone sends nothing new, so without this the
+ * server would judge the step by an old position. Gives up quietly after a few seconds: the server then asks.
+ */
+export async function sendFixNow(bookingId: string): Promise<void> {
+  const fix = async () => {
+    if (Platform.OS === 'web') {
+      const geo = globalThis.navigator?.geolocation;
+      if (!geo || (typeof window !== 'undefined' && window.isSecureContext === false)) return;
+      const p = await new Promise<GeolocationPosition>((resolve, reject) => geo.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, maximumAge: 5000, timeout: 7000 }));
+      await send(webFix(bookingId, p));
+    } else {
+      if ((await Location.getForegroundPermissionsAsync()).status !== 'granted') return;
+      await send(toFix(bookingId, await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })));
+    }
+  };
+  await Promise.race([fix().catch(() => undefined), new Promise<void>((r) => setTimeout(r, 8000))]);
 }
 
 /** Start (or resume) sharing for a live trip. Returns false if location permission was refused. */
@@ -195,7 +224,7 @@ function startWeb(bookingId: string): boolean {
   set({ bookingId, mode: 'foreground', problem: null });
   void keepScreenOn(true);
   webWatch = geo.watchPosition(
-    (p) => throttledSend({ bookingId, lat: p.coords.latitude, lng: p.coords.longitude, accuracyM: p.coords.accuracy, heading: p.coords.heading, speedKmph: p.coords.speed != null ? Math.round(p.coords.speed * 3.6) : null, at: new Date(p.timestamp).toISOString() }),
+    (p) => throttledSend(webFix(bookingId, p)),
     // Only a refused permission stops sharing. "Position unavailable" / timeout are normal on a moving phone
     // (tunnels, flyovers, indoors): keep the watch running, the next good fix goes out by itself.
     (e) => (e.code === 1 ? set({ problem: 'denied', mode: 'off' }) : set({ problem: 'error' })),

@@ -11,7 +11,7 @@ const uniqueFieldMessages: Record<string, string> = {
   registrationNumber: 'This vehicle is already registered',
 };
 
-/** Every error leaves the API as { statusCode, message, code }, the shape the api-client expects. */
+/** Every error leaves the API as { statusCode, message, code, details? }, the shape the api-client expects. */
 @Catch()
 export class HttpErrorFilter implements ExceptionFilter {
   private readonly logger = new Logger('HttpError');
@@ -21,12 +21,13 @@ export class HttpErrorFilter implements ExceptionFilter {
     let body: ApiErrorBody = { statusCode: 500, message: 'Something went wrong' };
 
     if (exception instanceof HttpException) {
-      const r = exception.getResponse() as string | { message?: string | string[]; code?: string };
+      const r = exception.getResponse() as string | { message?: string | string[]; code?: string; details?: Record<string, number> };
       const message = typeof r === 'string' ? r : Array.isArray(r.message) ? r.message[0] : r.message;
       body = {
         statusCode: exception.getStatus(),
         message: message ?? exception.message,
         code: typeof r === 'string' ? undefined : r.code,
+        ...(typeof r !== 'string' && r.details ? { details: r.details } : {}),
       };
     } else if (exception instanceof Prisma.PrismaClientKnownRequestError && exception.code === 'P2002') {
       const target = JSON.stringify(exception.meta ?? {});

@@ -221,7 +221,8 @@ export function createEndpoints(http: HttpClient) {
       setStatus: (id: string, status: 'IN_TRANSIT' | 'DELIVERED' | 'CANCELLED') => http.patch<Booking>(`/bookings/${id}/status`, { status }),
       track: (id: string) => http.get<TrackInfo>(`/bookings/${id}/track`),
       /** Driver trip buttons: START → LOADED → START_DELIVERY → COMPLETE. */
-      trip: (id: string, action: TripAction) => http.post<TrackInfo>(`/bookings/${id}/trip`, { action }),
+      /** confirmAway: the driver was told the truck is not at the stop (409 TRUCK_FAR / LOCATION_UNKNOWN) and goes on. */
+      trip: (id: string, action: TripAction, confirmAway?: boolean) => http.post<TrackInfo>(`/bookings/${id}/trip`, { action, ...(confirmAway ? { confirmAway } : {}) }),
       /** One GPS fix over HTTP (background task, or when the live socket is down). */
       sendLocation: (id: string, fix: BookingLocationInput) => http.post<{ ok: true; stored: boolean }>(`/bookings/${id}/location`, fix),
       payment: (id: string) => http.get<BookingPaymentState>(`/bookings/${id}/payment`),

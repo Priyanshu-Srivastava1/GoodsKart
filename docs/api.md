@@ -74,7 +74,7 @@ Base URL: `http://localhost:4000/api/v1`. JSON in, JSON out.
 | DELETE | `/me/routes/:id` | driver | | 204 |
 | GET | `/me/driver/earnings` | driver | | `DriverEarnings` (today, week, month in IST, total) |
 | GET | `/me/bookings` | supplier or driver | `page, pageSize, status, scope=active\|past\|all, trip=started\|notStarted` | `Paginated<Booking>` |
-| PATCH | `/bookings/:id/status` | party to the booking | `{ status: IN_TRANSIT \| DELIVERED \| CANCELLED }` | `Booking` (driver starts and delivers; either side cancels before pickup; a driver cancel reopens the load) |
+| PATCH | `/bookings/:id/status` | party to the booking | `{ status: IN_TRANSIT \| DELIVERED \| CANCELLED, confirmAway? }` | `Booking` (driver starts and delivers; either side cancels before pickup; a driver cancel reopens the load) |
 | POST | `/loads` | supplier | `postLoadSchema` (flat: pickup*/drop* address, city, state, pincode?; pickupDate; goodsCategory; weightTonnes; lengthFt/widthFt/heightFt?; truckType?; minCapacityTonnes?; instructions; offerRupees) | `Load` (409 `DUPLICATE_LOAD`, 400 `UNKNOWN_CITY`) |
 | GET | `/loads/mine` | supplier | `page, pageSize, status` | `Paginated<Load>` |
 | GET | `/loads/mine/:id` | supplier | | `SupplierLoadDetail` (quotes, invites, booking) |
@@ -92,7 +92,7 @@ Base URL: `http://localhost:4000/api/v1`. JSON in, JSON out.
 | GET | `/loads/:id/contact` | verified driver | | `{ name, businessName, phone }` |
 | GET | `/trucks/search` | supplier | `city, state, dropCity?, dropState?, truckType, minCapacity, availability=available\|any, maxRatePerKm, maxFreight, radiusKm (default 200), page, pageSize` | `Paginated<TruckSearchResult> & { tripKm }` |
 | GET | `/bookings/:id/track` | supplier or driver of that booking (others get 404) | | `TrackInfo`: stage, pickup, drop, truck (last GPS point, nearest city within 30 km, heading, speed, accuracy, updatedAt; only while the trip is live), km left and ETA (`etaSource` google or estimate), main route (distance, duration, polyline), driver and supplier name/phone, `tracking { live, startedAt, endedAt }`, timeline |
-| POST | `/bookings/:id/trip` | driver of that booking | `{ action: START \| LOADED \| START_DELIVERY \| COMPLETE }` | `TrackInfo` (409 `BAD_STAGE` out of order, 409 `OTHER_TRIP_ACTIVE` if another trip is live) |
+| POST | `/bookings/:id/trip` | driver of that booking | `{ action: START \| LOADED \| START_DELIVERY \| COMPLETE, confirmAway? }` | `TrackInfo` (409 `BAD_TRIP_STEP` out of order, 409 `OTHER_TRIP_ACTIVE` if another trip is live). `LOADED` and `COMPLETE` answer 409 `TRUCK_FAR` (`details.km`) when the truck is more than 3 km from the stop (30 km when the load has only a city), or 409 `LOCATION_UNKNOWN` when it was not seen there and has sent no position in the last 15 minutes. Send `confirmAway: true` to go on; the supplier's alert then says where the truck was |
 | POST | `/bookings/:id/location` | driver of that booking | `{ lat, lng, accuracyM?, heading?, speedKmph?, at? }` | `{ ok, stored, broadcast }` (409 `TRACKING_OFF` when the trip is not live; older fixes are ignored) |
 | GET | `/maps/config` | user | | `MapsConfig` (`provider google\|none`) |
 | GET | `/payments/config` | user | | `PaymentsConfig` (`enabled`, `mode test\|live`, `webhook`) |

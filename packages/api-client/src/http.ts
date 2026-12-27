@@ -3,11 +3,13 @@ import type { ApiErrorBody } from '@goodskart/shared-types';
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
-  constructor(status: number, message: string, code?: string) {
+  readonly details?: Record<string, number>;
+  constructor(status: number, message: string, code?: string, details?: Record<string, number>) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.details = details;
   }
   /** True when the server could not be reached at all (offline, wrong URL, CORS). */
   get isNetworkError(): boolean {
@@ -122,7 +124,7 @@ export class HttpClient {
     if (!res.ok) {
       const err = (data ?? {}) as Partial<ApiErrorBody> & { message?: string | string[] };
       const message = Array.isArray(err.message) ? err.message[0] : err.message;
-      throw new ApiError(res.status, message ?? `Request failed (${res.status})`, err.code);
+      throw new ApiError(res.status, message ?? `Request failed (${res.status})`, err.code, err.details);
     }
     return data as T;
   }

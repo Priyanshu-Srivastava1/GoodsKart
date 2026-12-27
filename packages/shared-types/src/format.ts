@@ -136,6 +136,10 @@ export const availabilityLabel: Record<Availability, string> = {
   OFFLINE: 'Offline',
 };
 
+/** Address with its PIN code, written once: an address picked from the map search already has it ("Patna 800001"). */
+export const addressWithPin = (address: string, pincode?: string | null) =>
+  !pincode || address.replace(/(\d{3}) (\d{3})/g, '$1$2').includes(pincode) ? address : [address, pincode].filter(Boolean).join(', ');
+
 /** "12 Dec" / "12 Dec 2027" for a YYYY-MM-DD or ISO date. */
 export function formatShortDate(d: string): string {
   const date = new Date(d.length === 10 ? `${d}T00:00:00` : d);

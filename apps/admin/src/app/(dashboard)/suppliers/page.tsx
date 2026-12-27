@@ -31,7 +31,7 @@ const columns: Column<SupplierProfile>[] = [
   {
     key: 'gstin',
     header: 'GSTIN',
-    hideBelow: 'lg',
+    hideBelow: 'xl',
     cell: (s) => (s.gstin ? <span className="font-mono text-[13px]">{s.gstin}</span> : <span className="text-subtle">Not added</span>),
   },
   { key: 'city', header: 'Location', cell: (s) => <span>{[s.city, s.state].filter(Boolean).join(', ') || <span className="text-subtle">Not added</span>}</span> },

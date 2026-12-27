@@ -32,7 +32,7 @@ export const loadColumns: Column<Load>[] = [
   {
     key: 'goods',
     header: 'Goods',
-    hideBelow: 'lg',
+    hideBelow: 'xl',
     cell: (l) => (
       <div>
         <p>{l.goodsCategory}</p>
@@ -42,7 +42,7 @@ export const loadColumns: Column<Load>[] = [
       </div>
     ),
   },
-  { key: 'supplier', header: 'Supplier', hideBelow: 'xl', cell: (l) => <span className="whitespace-nowrap">{l.supplier.businessName}</span> },
+  { key: 'supplier', header: 'Supplier', hideBelow: 'xl', cell: (l) => l.supplier.businessName },
   {
     key: 'offer',
     header: 'Offer',

@@ -445,7 +445,7 @@ export const preferredRouteSchema = z
 
 export const inviteSchema = z.object({ vehicleId: z.string().uuid('Pick a truck') });
 
-export const bookingStatusUpdateSchema = z.object({ status: z.enum(['IN_TRANSIT', 'DELIVERED', 'CANCELLED']) });
+export const bookingStatusUpdateSchema = z.object({ status: z.enum(['IN_TRANSIT', 'DELIVERED', 'CANCELLED']), confirmAway: z.boolean().optional() });
 
 export const myBookingsQuerySchema = listQuerySchema.extend({
   status: z.enum(Object.values(BookingStatus) as [BookingStatus, ...BookingStatus[]]).optional(),
@@ -471,7 +471,11 @@ export type MyBookingsQuery = z.infer<typeof myBookingsQuerySchema>;
 
 // ---------------------------------------------------------------- Day 5B: trips, tracking, payments
 
-export const tripActionSchema = z.object({ action: z.enum(['START', 'LOADED', 'START_DELIVERY', 'COMPLETE']) });
+export const tripActionSchema = z.object({
+  action: z.enum(['START', 'LOADED', 'START_DELIVERY', 'COMPLETE']),
+  /** The driver was told the truck is not at the stop (or can't be seen) and says the step is right. */
+  confirmAway: z.boolean().optional(),
+});
 
 /** One GPS fix from the driver's phone. */
 export const trackingLocationSchema = z.object({

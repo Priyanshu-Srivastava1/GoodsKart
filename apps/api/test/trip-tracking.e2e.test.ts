@@ -104,7 +104,7 @@ describe('driver trip + live tracking', () => {
     const t1 = (await http().get(`${P}/bookings/${bookingId}/track`).set(bearer(sup.token)).expect(200)).body;
     expect(t1.truck.lat).toBe(18.74);
     // Cancelling is still possible before loading.
-    // Goods Loaded → Start Delivery: status IN_TRANSIT, ETA now to the drop.
+    // Goods Loaded → Start Delivery: status IN_TRANSIT, ETA now to the drop. (In Pune: the load has only a city, so that counts as there.)
     await http().post(`${P}/bookings/${bookingId}/trip`).set(bearer(drv.token)).send({ action: 'LOADED' }).expect(201);
     expect((await http().patch(`${P}/bookings/${bookingId}/status`).set(bearer(sup.token)).send({ status: 'CANCELLED' }).expect(409)).body.code).toBe('BAD_TRANSITION');
     const deliv = (await http().post(`${P}/bookings/${bookingId}/trip`).set(bearer(drv.token)).send({ action: 'START_DELIVERY' }).expect(201)).body;
@@ -128,6 +128,55 @@ describe('driver trip + live tracking', () => {
     expect(JSON.stringify(notes)).toMatch(/Goods loaded/);
     const hist = (await http().get(`${P}/me/bookings`).set(bearer(sup.token)).query({ scope: 'past' }).expect(200)).body;
     expect(hist.items[0]).toMatchObject({ status: 'DELIVERED', tripStage: 'COMPLETED', paymentStatus: null });
+  });
+
+  it('asks the driver to confirm Goods Loaded and Complete Trip away from the stop, and tells the supplier', async () => {
+    const f = flow(http, sms);
+    const sup = await f.supplier('Far Away');
+    const drv = await f.driver('Mahesh Jadhav');
+    // Exact points: Chakan MIDC, Pune → Andheri East, Mumbai.
+    const pickup = { lat: 18.7606, lng: 73.8567 };
+    const drop = { lat: 19.1136, lng: 72.8697 };
+    const trip = async () => {
+      const b = await f.booking(sup, drv, 18000, 1, { pickupLat: pickup.lat, pickupLng: pickup.lng, dropLat: drop.lat, dropLng: drop.lng });
+      const act = (action: string, confirmAway?: boolean) => http().post(`${P}/bookings/${b.bookingId}/trip`).set(bearer(drv.token)).send({ action, confirmAway });
+      const at = (p: { lat: number; lng: number }, minutesAgo: number, accuracyM = 10) =>
+        http().post(`${P}/bookings/${b.bookingId}/location`).set(bearer(drv.token)).send({ ...p, accuracyM, at: new Date(Date.now() - minutesAgo * 60_000).toISOString() }).expect(201);
+      const lastNote = async () => (await http().get(`${P}/notifications`).set(bearer(sup.token)).expect(200)).body[0].body as string;
+      return { act, at, lastNote };
+    };
+
+    const a = await trip();
+    await a.act('START').expect(201);
+    // No position at all: ask, don't guess.
+    expect((await a.act('LOADED').expect(409)).body.code).toBe('LOCATION_UNKNOWN');
+    // About 14 km short of the pickup.
+    await a.at({ lat: 18.634, lng: 73.8567 }, 14);
+    const far = (await a.act('LOADED').expect(409)).body;
+    expect(far).toMatchObject({ code: 'TRUCK_FAR', details: { km: 14 } });
+    // A step that is not next stays refused, confirmed or not.
+    expect((await a.act('COMPLETE', true).expect(409)).body.code).toBe('BAD_TRIP_STEP');
+    expect((await a.act('LOADED', true).expect(201)).body.stage).toBe('LOADED');
+    expect(await a.lastNote()).toMatch(/14 km from the pickup point/);
+    await a.act('START_DELIVERY').expect(201);
+    expect((await a.act('COMPLETE').expect(409)).body.code).toBe('TRUCK_FAR');
+    expect((await a.act('COMPLETE', true).expect(201)).body.stage).toBe('COMPLETED');
+    expect(await a.lastNote()).toMatch(/km from the drop point/);
+
+    // At the stops there is no question, even with an old or slightly wrong position.
+    const b = await trip();
+    await b.act('START').expect(201);
+    await b.at({ lat: 18.77, lng: 73.86 }, 300);
+    await b.act('LOADED').expect(201);
+    expect(await b.lastNote()).not.toMatch(/km from|not sending/);
+    await b.act('START_DELIVERY').expect(201);
+    // Far away, but the position is an hour old: the truck may well be there now, so say "can't see", not "far".
+    await b.at({ lat: 19.0, lng: 73.1 }, 60);
+    expect((await b.act('COMPLETE').expect(409)).body.code).toBe('LOCATION_UNKNOWN');
+    // 4 km off by a phone that is only sure to 1.4 km.
+    await b.at({ lat: 19.1136, lng: 72.908 }, 0, 1400);
+    await b.act('COMPLETE').expect(201);
+    expect(await b.lastNote()).not.toMatch(/km from|not sending/);
   });
 
   it('allows one live trip per driver and lets either side cancel before loading', async () => {

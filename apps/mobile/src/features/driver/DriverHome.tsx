@@ -38,8 +38,6 @@ export function DriverHome() {
   const online = data?.isOnline ?? false;
   const truck = data?.vehicles.find((v) => v.isPrimary) ?? data?.vehicles[0];
   const requests = data?.loadRequests.filter((r) => r.status === 'PENDING') ?? [];
-  const suggestions = (trip ? ret.data : data?.nearbyLoads)?.slice(0, 3) ?? [];
-
   // ---- map
   /** Live device GPS (display only). Starts by itself if location was allowed before, else on the location button. */
   const gps = useLiveLocation();
@@ -60,6 +58,12 @@ export function DriverHome() {
         : api.market.list({ sort: 'nearest', fitsMyTrucks: 'true', pageSize: 30 }),
     [qLat, qLng],
   );
+  // The tile's count and the list come from the same loads: near the phone's position, plus the ones the server
+  // picks for this driver (near the saved city, on preferred routes) and return loads during a trip.
+  const nearIds = new Set(near.data?.items.map((l) => l.id));
+  const others = [...(data?.nearbyLoads ?? []), ...(ret.data ?? [])].filter((l, i, all) => !nearIds.has(l.id) && all.findIndex((x) => x.id === l.id) === i);
+  const loadCount = near.data ? near.data.total + others.length : null;
+  const suggestions = (trip ? (ret.data ?? []) : [...(near.data?.items ?? []), ...others]).slice(0, 3);
   const back = useApi(
     async () =>
       layer !== 'return'
@@ -191,7 +195,7 @@ export function DriverHome() {
     try {
       const r = await api.me.setOnline(next);
       home.setData({ ...data, isOnline: r.isOnline });
-      if (r.isOnline) void home.refetch();
+      if (r.isOnline) void Promise.all([home.refetch(), near.refetch()]);
     } catch (e) {
       setToggleError(errorMessage(e));
     } finally {
@@ -390,7 +394,7 @@ export function DriverHome() {
             <Pressable onPress={() => router.push('/loads')} style={({ pressed }) => [styles.big, styles.bigMain, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={t('tabFindLoads')}>
               <View style={styles.bigIconMain}><Icon name="package" size={26} color="textInverse" /></View>
               <AppText variant="h3" color="textInverse" numberOfLines={1}>{t('tabFindLoads')}</AppText>
-              {near.data ? <AppText variant="small" color="textInverseMuted" numberOfLines={1}>{t('loadsCountShort', { n: near.data.items.length })}</AppText> : null}
+              {loadCount != null ? <AppText variant="small" color="textInverseMuted" numberOfLines={1}>{loadCount === 1 ? t('oneLoadForYou') : t('loadsForYouCount', { n: loadCount })}</AppText> : null}
             </Pressable>
             <Pressable onPress={() => router.push('/trips')} style={({ pressed }) => [styles.big, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={t('tabMyTrips')}>
               <View style={styles.bigIcon}><Icon name="truck" size={26} color="primary" /></View>
@@ -415,7 +419,7 @@ export function DriverHome() {
           {trip ? <AppText variant="small" color="textMuted">{t('returnLoadsSub', { city: trip.drop.city })}</AppText> : null}
           {!online && !trip ? (
             <EmptyState icon="moon" tint="violet" title={t('youAreOffline')} message={t('goOnlineFirst')} />
-          ) : (trip ? ret.loading : false) ? (
+          ) : (trip ? ret.loading : near.loading) ? (
             <CardSkeleton />
           ) : suggestions.length === 0 ? (
             <EmptyState icon="search" title={t('noLoads')} message={t('noReturnLoads')} />

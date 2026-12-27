@@ -20,6 +20,9 @@ type TrackRow = NonNullable<Awaited<ReturnType<PrismaService['booking']['findUni
   payments: { status: string }[];
 };
 
+/** What stopCheck needs to know about a booking. */
+type StopCheckRow = Pick<TrackRow, 'code' | 'pickupLat' | 'pickupLng' | 'dropLat' | 'dropLng' | 'lastLat' | 'lastLng' | 'lastAccuracyM' | 'lastLocationAt'>;
+
 /** Listener the Socket.IO gateway registers, so services can push updates without a circular import. */
 export interface TrackingBroadcaster {
   update(bookingId: string, info: TrackInfo): void;
@@ -48,6 +51,13 @@ const MAX_PLAUSIBLE_KMPH = 150;
 const inIndia = (lat: number, lng: number) => lat >= 6 && lat <= 37.5 && lng >= 68 && lng <= 97.5;
 /** "Truck arriving soon" goes to the supplier once per stop, when the ETA first drops to this many minutes. */
 const ARRIVING_SOON_MIN = 10;
+
+/** "Goods Loaded" and "Complete Trip" ask the driver to confirm when the truck is further than this from the stop. */
+const AT_STOP_KM = 3;
+/** Same, when the supplier gave only a city: the pin is the city centre, so anywhere in the city is fine. */
+const AT_CITY_KM = 30;
+/** A far-away position older than this says nothing about where the truck is now. */
+const FIX_FRESH_MS = 15 * 60_000;
 
 /** One decimal under 10 km ("3.4 km"), whole km above. */
 const roundKm = (km: number) => (km < 10 ? Math.round(km * 10) / 10 : Math.round(km));
@@ -204,8 +214,31 @@ export class TrackingService {
     return this.prisma.notification.create({ data: { userId, type: 'BOOKING', title, body } });
   }
 
+  /**
+   * Is the truck at the stop? GPS can be wrong or missing, so this never blocks a driver for good: it answers
+   * 409 (TRUCK_FAR with the distance, or LOCATION_UNKNOWN) until the driver confirms, and then returns a
+   * sentence for the supplier. Returns null when the truck was last seen at the stop.
+   */
+  stopCheck(b: StopCheckRow, stop: 'pickup' | 'drop', confirmed: boolean): string | null {
+    const to = stop === 'pickup' ? { lat: b.pickupLat, lng: b.pickupLng } : { lat: b.dropLat, lng: b.dropLng };
+    const point = `${stop} point`;
+    const seen = b.lastLat != null && b.lastLng != null && b.lastLocationAt ? { lat: b.lastLat, lng: b.lastLng, at: b.lastLocationAt.getTime() } : null;
+    // The phone may be wrong by its own accuracy: give the driver the benefit of it.
+    const km = seen ? Math.max(0, haversineKm(seen, to) - (b.lastAccuracyM ?? 0) / 1000) : null;
+    const cityOnly = haversineKm(nearestCity(to).city, to) < 0.2;
+    if (km != null && km <= (cityOnly ? AT_CITY_KM : AT_STOP_KM)) return null;
+    if (km == null || Date.now() - seen!.at > FIX_FRESH_MS) {
+      if (!confirmed) throw new ConflictException({ message: `We can't see where your truck is now. Turn on location, or confirm that you are at the ${point}.`, code: 'LOCATION_UNKNOWN' });
+      return `The phone was not sending its location, so we could not check that the truck was at the ${point}.`;
+    }
+    const away = roundKm(km);
+    if (!confirmed) throw new ConflictException({ message: `Your truck is ${away} km from the ${point}.`, code: 'TRUCK_FAR', details: { km: away } });
+    this.log.warn(`${b.code}: driver confirmed the ${stop} step ${away} km away`);
+    return `The truck was ${away} km from the ${point} at that time.`;
+  }
+
   /** Driver buttons: Start Trip → Goods Loaded → Start Delivery → Complete Trip. */
-  async act(userId: string, bookingId: string, action: TripAction): Promise<TrackInfo> {
+  async act(userId: string, bookingId: string, action: TripAction, confirmAway = false): Promise<TrackInfo> {
     const { row, role } = await this.forParty(userId, bookingId);
     if (role !== 'DRIVER') throw new ForbiddenException({ message: 'Only the driver can change the trip', code: 'DRIVER_ONLY' });
     const now = new Date();
@@ -225,19 +258,25 @@ export class TrackingService {
         await this.notify(row.supplier.userId, 'Driver is on the way to pickup', `${route}: you can now see the truck live.`);
         break;
       }
-      case 'LOADED':
+      case 'LOADED': {
+        if (row.tripStage !== 'TO_PICKUP') throw bad();
+        const away = this.stopCheck(row, 'pickup', confirmAway);
         await move('TO_PICKUP', { tripStage: 'LOADED', pickedUpAt: now });
-        await this.notify(row.supplier.userId, 'Goods loaded', `${route}: the driver has loaded the goods.`);
+        await this.notify(row.supplier.userId, 'Goods loaded', `${route}: the driver has loaded the goods.${away ? ` ${away} Call the driver if this looks wrong.` : ''}`);
         break;
+      }
       case 'START_DELIVERY':
         await move('LOADED', { tripStage: 'TO_DROP', status: 'IN_TRANSIT', deliveryStartedAt: now });
         await this.notify(row.supplier.userId, 'Goods on the way', `${route} is on the way to the drop point.`);
         break;
-      case 'COMPLETE':
+      case 'COMPLETE': {
+        if (row.tripStage !== 'TO_DROP') throw bad();
+        const away = this.stopCheck(row, 'drop', confirmAway);
         await move('TO_DROP', { tripStage: 'COMPLETED', status: 'DELIVERED', deliveredAt: now });
         await this.prisma.driverProfile.update({ where: { id: row.driverId! }, data: { completedTrips: { increment: 1 } } });
-        await this.notify(row.supplier.userId, 'Delivered', `${route} was marked delivered by the driver. Fare ${formatINR(Number(row.farePaise))}.`);
+        await this.notify(row.supplier.userId, 'Delivered', `${route} was marked delivered by the driver. Fare ${formatINR(Number(row.farePaise))}.${away ? ` ${away} Call the driver if the goods have not arrived.` : ''}`);
         break;
+      }
     }
     await this.changed(row.id);
     return this.track(userId, bookingId);

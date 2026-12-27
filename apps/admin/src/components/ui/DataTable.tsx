@@ -14,6 +14,8 @@ export interface Column<T> {
   hideBelow?: 'md' | 'lg' | 'xl';
 }
 
+/** Tighter on laptops so every column fits next to the sidebar; roomy on big screens. */
+const cellX = 'px-2 xl:px-3 first:pl-6 last:pr-6 2xl:px-6';
 const hide = { md: 'hidden md:table-cell', lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell' };
 
 export function DataTable<T>({
@@ -77,7 +79,7 @@ export function DataTable<T>({
         <thead>
           <tr className="border-y border-line bg-canvas/60 text-xs font-semibold uppercase tracking-wide text-subtle">
             {columns.map((c) => (
-              <th key={c.key} scope="col" className={cn('px-6 py-3 font-semibold', c.hideBelow && hide[c.hideBelow], c.className)}>
+              <th key={c.key} scope="col" className={cn(cellX, 'py-3 font-semibold', c.hideBelow && hide[c.hideBelow], c.className)}>
                 {c.header}
               </th>
             ))}
@@ -88,7 +90,7 @@ export function DataTable<T>({
             ? Array.from({ length: skeletonRows }).map((_, i) => (
                 <tr key={i}>
                   {columns.map((c) => (
-                    <td key={c.key} className={cn('px-6 py-4', c.hideBelow && hide[c.hideBelow])}>
+                    <td key={c.key} className={cn(cellX, 'py-4', c.hideBelow && hide[c.hideBelow])}>
                       <Skeleton className="h-4 w-full max-w-[140px]" />
                     </td>
                   ))}
@@ -100,7 +102,7 @@ export function DataTable<T>({
                   className={cn('transition-colors hover:bg-canvas/70', rowHref && 'cursor-pointer')}
                   onClick={rowHref ? () => router.push(rowHref(r)) : undefined}>
                   {columns.map((c) => (
-                    <td key={c.key} className={cn('px-6 py-4 align-middle', c.hideBelow && hide[c.hideBelow], c.className)}>
+                    <td key={c.key} className={cn(cellX, 'py-4 align-middle', c.hideBelow && hide[c.hideBelow], c.className)}>
                       {c.cell(r)}
                     </td>
                   ))}

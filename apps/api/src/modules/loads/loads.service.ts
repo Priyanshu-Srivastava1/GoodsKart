@@ -621,7 +621,7 @@ export class LoadsService {
    * Older status endpoint, still used for Cancel. Driver: ACCEPTED → IN_TRANSIT → DELIVERED (skips the Day 5B steps).
    * Either side can cancel until the goods are loaded.
    */
-  async updateBooking(userId: string, bookingId: string, status: 'IN_TRANSIT' | 'DELIVERED' | 'CANCELLED'): Promise<Booking> {
+  async updateBooking(userId: string, bookingId: string, status: 'IN_TRANSIT' | 'DELIVERED' | 'CANCELLED', confirmAway = false): Promise<Booking> {
     const b = await this.prisma.booking.findUnique({ where: { id: bookingId }, include: { driver: true, supplier: true } });
     if (!b) throw new NotFoundException('Booking not found');
     const isDriver = b.driver?.userId === userId;
@@ -632,6 +632,9 @@ export class LoadsService {
       (status === 'DELIVERED' && isDriver && b.status === 'IN_TRANSIT') ||
       (status === 'CANCELLED' && b.status === 'ACCEPTED' && (b.tripStage === 'NOT_STARTED' || b.tripStage === 'TO_PICKUP'));
     if (!allowed) throw new ConflictException({ message: `Can't change a ${b.status.toLowerCase().replace('_', ' ')} booking to ${status.toLowerCase().replace('_', ' ')}`, code: 'BAD_TRANSITION' });
+    // Same rule as the trip buttons: far from the stop, the driver has to confirm and the supplier is told.
+    const away = status === 'CANCELLED' ? null : this.tracking.stopCheck(b, status === 'IN_TRANSIT' ? 'pickup' : 'drop', confirmAway);
+    const note = away ? ` ${away}` : '';
 
     await this.prisma.$transaction(async (tx) => {
       await tx.booking.update({
@@ -639,10 +642,10 @@ export class LoadsService {
         data: { status, ...this.tracking.stageForStatus(status, new Date()) },
       });
       const route = `${b.code} ${b.pickupCity} → ${b.dropCity}`;
-      if (status === 'IN_TRANSIT') await this.notify(tx, b.supplier.userId, 'Goods picked up', `${route} is on the way.`);
+      if (status === 'IN_TRANSIT') await this.notify(tx, b.supplier.userId, 'Goods picked up', `${route} is on the way.${note}`);
       if (status === 'DELIVERED') {
         await tx.driverProfile.update({ where: { id: b.driverId! }, data: { completedTrips: { increment: 1 } } });
-        await this.notify(tx, b.supplier.userId, 'Delivered', `${route} was marked delivered by the driver.`);
+        await this.notify(tx, b.supplier.userId, 'Delivered', `${route} was marked delivered by the driver.${note}`);
       }
       if (status === 'CANCELLED') {
         const other = isDriver ? b.supplier.userId : b.driver?.userId;

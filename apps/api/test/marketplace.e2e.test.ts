@@ -178,7 +178,8 @@ describe('load marketplace: post → find → offer → supplier receives → bo
     await http().patch(`${P}/bookings/${bId}/status`).set(bearer(sup.token)).send({ status: 'IN_TRANSIT' }).expect(409);
     const before = (await http().get(`${P}/bookings/${bId}/track`).set(bearer(sup.token)).expect(200)).body;
     expect(before.phase).toBe('TO_PICKUP');
-    await http().patch(`${P}/bookings/${bId}/status`).set(bearer(d1.token)).send({ status: 'IN_TRANSIT' }).expect(200);
+    await http().patch(`${P}/bookings/${bId}/status`).set(bearer(d1.token)).send({ status: 'IN_TRANSIT' }).expect(409);
+    await http().patch(`${P}/bookings/${bId}/status`).set(bearer(d1.token)).send({ status: 'IN_TRANSIT', confirmAway: true }).expect(200);
     // ---- Driver's phone shares GPS; supplier tracks the truck
     const shared = (await http().put(`${P}/me/availability`).set(bearer(d1.token)).send({ lat: 18.55, lng: 73.85 }).expect(200)).body;
     expect(shared.currentCity).toBe('Pune');
@@ -188,7 +189,8 @@ describe('load marketplace: post → find → offer → supplier receives → bo
     expect(tr.driver.phone).toBeTruthy();
     await http().get(`${P}/bookings/${bId}/track`).set(bearer(other.token)).expect(404);
     await http().get(`${P}/bookings/${bId}/track`).set(bearer(d1.token)).expect(200);
-    await http().patch(`${P}/bookings/${bId}/status`).set(bearer(d1.token)).send({ status: 'DELIVERED' }).expect(200);
+    await http().patch(`${P}/bookings/${bId}/status`).set(bearer(d1.token)).send({ status: 'DELIVERED' }).expect(409);
+    await http().patch(`${P}/bookings/${bId}/status`).set(bearer(d1.token)).send({ status: 'DELIVERED', confirmAway: true }).expect(200);
     const earn = (await http().get(`${P}/me/driver/earnings`).set(bearer(d1.token)).expect(200)).body;
     expect(earn).toMatchObject({ today: 1600000, thisMonth: 1600000, tripsThisMonth: 1 });
     const home = (await http().get(`${P}/me/driver/home`).set(bearer(d1.token)).expect(200)).body;

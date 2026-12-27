@@ -190,7 +190,7 @@ export class BookingsController {
   @Patch('bookings/:id/status')
   @Roles('SUPPLIER', 'DRIVER')
   status(@CurrentUser() u: AuthUser, @Param('id', Id) id: string, @Body(new ZodPipe(bookingStatusUpdateSchema)) body: BookingStatusUpdateInput) {
-    return this.loads.updateBooking(u.sub, id, body.status);
+    return this.loads.updateBooking(u.sub, id, body.status, body.confirmAway);
   }
 }
 

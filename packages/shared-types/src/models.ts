@@ -334,6 +334,8 @@ export interface ApiErrorBody {
   statusCode: number;
   message: string;
   code?: string;
+  /** Extra facts for the app's own wording, e.g. { km: 14 } with TRUCK_FAR. */
+  details?: Record<string, number>;
 }
 
 /* ---------- Auth ---------- */

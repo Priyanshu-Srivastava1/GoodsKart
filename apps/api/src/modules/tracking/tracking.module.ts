@@ -19,11 +19,11 @@ export class TripsController {
     return this.tracking.track(u.sub, id);
   }
 
-  /** Driver: START → LOADED → START_DELIVERY → COMPLETE. */
+  /** Driver: START → LOADED → START_DELIVERY → COMPLETE. LOADED and COMPLETE need confirmAway when the truck is not at the stop. */
   @Post(':id/trip')
   @Roles('DRIVER')
   act(@CurrentUser() u: AuthUser, @Param('id', Id) id: string, @Body(new ZodPipe(tripActionSchema)) body: TripActionInput): Promise<TrackInfo> {
-    return this.tracking.act(u.sub, id, body.action);
+    return this.tracking.act(u.sub, id, body.action, body.confirmAway);
   }
 
   /** Driver: one GPS fix over HTTP (background task, or when the socket is down). */

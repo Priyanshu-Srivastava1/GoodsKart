@@ -33,7 +33,7 @@ export function flow(http: Awaited<ReturnType<typeof bootApp>>['http'], sms: Cap
     return { token: t, userId: s.user.id as string, vehicleId: v.id as string, registrationNumber: v.registrationNumber as string };
   }
   /** Supplier posts Pune → Mumbai, the driver accepts the offer, the supplier confirms: a booking in ACCEPTED. */
-  async function booking(sup: { token: string }, drv: { token: string }, offerRupees = 18000, inDays = 1) {
+  async function booking(sup: { token: string }, drv: { token: string }, offerRupees = 18000, inDays = 1, points: Record<string, number> = {}) {
     const load = (
       await http()
         .post(`${P}/loads`)
@@ -49,6 +49,7 @@ export function flow(http: Awaited<ReturnType<typeof bootApp>>['http'], sms: Cap
           goodsCategory: 'FMCG',
           weightTonnes: 7,
           offerRupees,
+          ...points,
         })
         .expect(201)
     ).body;

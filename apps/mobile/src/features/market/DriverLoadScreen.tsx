@@ -122,8 +122,8 @@ export function DriverLoadScreen() {
           <HeroCard>
             <AppText variant="h2" color="textInverse">{`${l.pickup.city} → ${l.drop.city}`}</AppText>
             <View>
-              <AppText variant="eyebrow" color="textInverseMuted">{t('price')}</AppText>
-              <AppText variant="display" color="textInverse">{formatINR(l.offer)}</AppText>
+              <AppText variant="eyebrow" color="textInverseMuted">{bookedByMe ? t('agreedPrice') : t('price')}</AppText>
+              <AppText variant="display" color="textInverse">{formatINR(bookedByMe && mine ? mine.amount : l.offer)}</AppText>
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
               <HeroChip icon="navigation" label={t('km', { n: l.distanceKm })} />

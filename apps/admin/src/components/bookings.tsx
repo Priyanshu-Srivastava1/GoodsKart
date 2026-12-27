@@ -66,7 +66,7 @@ export const bookingColumns: Column<Booking>[] = [
   {
     key: 'goods',
     header: 'Goods',
-    hideBelow: 'lg',
+    hideBelow: 'xl',
     cell: (b) => (
       <div>
         <p>{b.goodsType}</p>
@@ -76,7 +76,7 @@ export const bookingColumns: Column<Booking>[] = [
       </div>
     ),
   },
-  { key: 'supplier', header: 'Supplier', hideBelow: 'xl', cell: (b) => <span className="whitespace-nowrap">{b.supplierName}</span> },
+  { key: 'supplier', header: 'Supplier', hideBelow: 'xl', cell: (b) => b.supplierName },
   {
     key: 'driver',
     header: 'Driver',
