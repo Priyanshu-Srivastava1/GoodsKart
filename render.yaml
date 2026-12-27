@@ -36,7 +36,7 @@ services:
       # The one Google account that may open the admin panel with "Continue with Google". Empty = off.
       - key: ADMIN_GOOGLE_EMAIL
         sync: false
-      # Mobile number sign-in: whatsapp (needs the three values below, SMS until they are set) or sms. docs/whatsapp-login.md
+      # Mobile number sign-in: whatsapp (needs the three values below, SMS until they are set), sms or firebase. docs/whatsapp-login.md
       - key: PHONE_LOGIN
         value: whatsapp
       - key: WHATSAPP_NUMBER
@@ -44,6 +44,9 @@ services:
       - key: WHATSAPP_APP_SECRET
         sync: false
       - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      # SMS codes through StartMessaging. Empty = Firebase. docs/sms-login.md
+      - key: STARTMESSAGING_API_KEY
         sync: false
       - key: FIREBASE_PROJECT_ID
         value: goodskart-33e44

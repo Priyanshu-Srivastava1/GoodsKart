@@ -6,12 +6,12 @@ People prove their mobile number by sending a ready-made message to GoodsKart's 
 
 | Setting | Value |
 | --- | --- |
-| `PHONE_LOGIN` | `whatsapp` (default) or `sms` |
+| `PHONE_LOGIN` | `whatsapp` (default), `sms` or `firebase` |
 | `WHATSAPP_NUMBER` | GoodsKart's WhatsApp number |
 | `WHATSAPP_APP_SECRET` | Meta app > App settings > Basic > App secret |
 | `WHATSAPP_VERIFY_TOKEN` | Any words you choose; type the same ones on the Meta webhook page |
 
-Until all three `WHATSAPP_` values are set, the website keeps using SMS. **To change to SMS later, set `PHONE_LOGIN=sms`.** Accounts and numbers stay as they are. SMS then goes through Firebase, which needs billing.
+Until all three `WHATSAPP_` values are set, the website keeps using SMS. **To change to SMS later, set `PHONE_LOGIN=sms`.** Accounts and numbers stay as they are. [SMS sign-in codes](sms-login.md) explains how the SMS is sent.
 
 ## Setting up the number
 

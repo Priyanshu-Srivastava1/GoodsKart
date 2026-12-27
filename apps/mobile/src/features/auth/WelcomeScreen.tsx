@@ -8,10 +8,10 @@ import { LangChooser, useT } from '@/i18n';
 import { api } from '@/lib/api';
 import { homeRouteFor, useAuth } from '@/lib/auth';
 import { errorMessage } from '@/lib/use-api';
-import { requestPhoneCode } from './firebase-phone';
 import { googleAvailable, googleIdToken } from './google';
 import { newPasswordError } from './password-check';
 import { errorCode, phoneError, setNewPassword } from './phone-challenge';
+import { requestSmsCode } from './sms-code';
 import { phoneLoginMethod, startWhatsappLogin } from './whatsapp-login';
 import { colors, radius, space } from '@/theme';
 
@@ -76,7 +76,7 @@ export function WelcomeScreen() {
         router.push({ pathname: '/whatsapp', params: { phone } });
       } else if (proving) {
         setNewPassword(mode === 'reset' ? { phone, password: form.password } : undefined);
-        await requestPhoneCode(phone);
+        await requestSmsCode(phone);
         router.push({ pathname: '/verify', params: { phone } });
       } else {
         const session = mode === 'signup'
@@ -124,7 +124,7 @@ export function WelcomeScreen() {
           {/* Next to the button, so it is seen even when a long form is scrolled. */}
           {serverError ? <Banner icon="alert-circle" tint="red" title={serverError} /> : null}
           <Button title={t(proving ? (whatsapp ? 'waContinue' : 'getOtp') : mode === 'signup' ? 'createAccount' : 'signIn')} loading={loading} onPress={submit} disabled={googleBusy} />
-          {proving ? <AppText variant="caption" color="textMuted" align="center">{t(whatsapp ? 'waNote' : 'smsNote')}</AppText> : null}
+          {proving ? <AppText variant="caption" color="textMuted" align="center">{t(whatsapp ? 'waNote' : method === 'otp' ? 'otpNote' : 'smsNote')}</AppText> : null}
         </View>
       }>
       {/* Language first, in both scripts, so a Hindi reader can switch before reading anything else. */}

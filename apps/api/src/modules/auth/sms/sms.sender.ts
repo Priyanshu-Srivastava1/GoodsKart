@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { config } from '../../../config/config';
 
 /** Delivers OTP codes. Swap the provider with SMS_PROVIDER; tests replace this class with a capturing fake. */
@@ -70,9 +70,38 @@ export class Fast2SmsSender extends SmsSender {
   }
 }
 
+/**
+ * StartMessaging: Indian numbers, one fixed message text, no DLT registration. Needs only STARTMESSAGING_API_KEY.
+ * We send our own code and check it ourselves, so their verify call is not used. https://startmessaging.com/docs/sms/send-sms
+ */
+@Injectable()
+export class StartMessagingSender extends SmsSender {
+  private readonly logger = new Logger('SMS');
+  async sendOtp(phone: string, code: string) {
+    const { startMessagingKey, startMessagingUrl } = config.sms;
+    const res = await fetch(`${startMessagingUrl}/otp/send`, {
+      method: 'POST',
+      headers: { 'x-api-key': startMessagingKey, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ phoneNumber: `+91${phone}`, variables: { otp: code } }),
+      signal: AbortSignal.timeout(15_000),
+    }).catch((e: unknown) => {
+      this.logger.error(`StartMessaging did not answer: ${String(e)}`);
+      throw new Error('SMS delivery failed');
+    });
+    const body = (await res.json().catch(() => null)) as { success?: boolean; requestId?: string; error?: { code?: string; message?: string } } | null;
+    if (res.ok && body?.success) return;
+    // UNAUTHORIZED = wrong key, FORBIDDEN = their document check is not finished, INSUFFICIENT_BALANCE = add money.
+    this.logger.error(`StartMessaging refused the SMS: ${res.status} ${body?.error?.code} ${body?.error?.message} (request ${body?.requestId})`);
+    if (res.status === 400 && body?.error?.code === 'RATE_LIMIT_EXCEEDED') {
+      throw new HttpException({ message: 'Too many codes requested. Try again in 5 minutes.', code: 'OTP_RATE_LIMIT' }, HttpStatus.TOO_MANY_REQUESTS);
+    }
+    throw new Error('SMS delivery failed');
+  }
+}
+
 const senders = { msg91: Msg91SmsSender, fast2sms: Fast2SmsSender } as const;
 
 export const smsSenderProvider = {
   provide: SmsSender,
-  useClass: senders[config.sms.provider as keyof typeof senders] ?? ConsoleSmsSender,
+  useClass: config.sms.startMessagingKey ? StartMessagingSender : senders[config.sms.provider as keyof typeof senders] ?? ConsoleSmsSender,
 };

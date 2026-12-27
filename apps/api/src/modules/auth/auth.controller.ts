@@ -27,15 +27,25 @@ import { AuthService } from './auth.service';
 import { TokenService, type ClientInfo } from './token.service';
 import { WhatsappLoginService } from './whatsapp-login.service';
 
-export const clientInfo = (req: Request): ClientInfo => ({ ip: req.ip, userAgent: req.headers['user-agent'] });
+/**
+ * On Render, req.ip is one of Render's own proxies, shared by all visitors. Cloudflare, which Render puts in front of every
+ * service, always overwrites CF-Connecting-IP with the visitor's address. Elsewhere anyone could fake that header.
+ */
+const visitorAddress = (req: Request) => (process.env.RENDER && req.get('cf-connecting-ip')) || req.ip;
+
+export const clientInfo = (req: Request): ClientInfo => ({ ip: visitorAddress(req), userAgent: req.headers['user-agent'] });
 
 // Kept for the integration suite and local GPS simulator. Never issue local OTPs on a deployed API.
-const localOtpGuard = {
+const localOtpTools = () => process.env.NODE_ENV === 'test' || (process.env.NODE_ENV !== 'production' && process.env.LOCAL_OTP_TOOLS === 'true');
+const allowWhen = (allowed: () => boolean) => ({
   canActivate() {
-    if (process.env.NODE_ENV === 'test' || (process.env.NODE_ENV !== 'production' && process.env.LOCAL_OTP_TOOLS === 'true')) return true;
+    if (allowed()) return true;
     throw new NotFoundException();
   },
-};
+});
+const localOtpGuard = allowWhen(localOtpTools);
+/** Our own SMS codes: also on a deployed API, once an SMS service is connected. */
+const otpGuard = allowWhen(() => localOtpTools() || phoneLoginMethod() === 'otp');
 
 @Controller('auth')
 export class AuthController {
@@ -55,7 +65,7 @@ export class AuthController {
   @Post('whatsapp/start')
   @HttpCode(200)
   whatsappStart(@Body(new ZodPipe(requestOtpSchema)) body: RequestOtpInput, @Req() req: Request) {
-    return this.whatsapp.start(body.phone, req.ip);
+    return this.whatsapp.start(body.phone, clientInfo(req).ip);
   }
 
   @Public()
@@ -112,7 +122,7 @@ export class AuthController {
 
   @Public()
   @Post('otp/request')
-  @UseGuards(localOtpGuard)
+  @UseGuards(otpGuard)
   @HttpCode(200)
   requestOtp(@Body(new ZodPipe(requestOtpSchema)) body: RequestOtpInput, @Req() req: Request) {
     return this.auth.requestOtp(body.phone, clientInfo(req));
@@ -128,7 +138,7 @@ export class AuthController {
 
   @Public()
   @Post('otp/verify')
-  @UseGuards(localOtpGuard)
+  @UseGuards(otpGuard)
   @HttpCode(200)
   verifyOtp(@Body(new ZodPipe(verifyOtpSchema)) body: VerifyOtpInput, @Req() req: Request) {
     return this.auth.verifyOtp(body.phone, body.code, clientInfo(req), body.newPassword);

@@ -1,3 +1,5 @@
+import type { PhoneLoginMethod } from '@goodskart/shared-types';
+
 /** Typed, validated environment. Fails fast in production if a secret is missing or weak. */
 function required(name: string, devDefault: string): string {
   const v = process.env[name];
@@ -39,12 +41,16 @@ export const config = {
     ttlSeconds: 5 * 60,
     resendAfterSeconds: Number(process.env.OTP_RESEND_SECONDS ?? 30),
     maxPerHour: Number(process.env.OTP_MAX_PER_HOUR ?? 5),
+    /** Every SMS costs money, so one visitor (address) and the whole site have a limit too. */
+    maxPerAddressPerHour: Number(process.env.OTP_MAX_PER_ADDRESS_HOUR ?? 20),
+    maxPerDay: Number(process.env.OTP_MAX_PER_DAY ?? 200),
     maxAttempts: 5,
     devLog: process.env.OTP_DEV_LOG === 'true' && process.env.NODE_ENV !== 'production',
   },
   /**
-   * How a mobile number is proven at sign-in. PHONE_LOGIN=sms sends an SMS code (Firebase). Anything else uses WhatsApp
-   * as soon as its three values are set, and SMS until then. See phoneLoginMethod().
+   * How a mobile number is proven at sign-in. whatsapp: WhatsApp once its three values are set, an SMS code until then.
+   * sms: always an SMS code. SMS goes through StartMessaging once its key is set, and through Firebase until then;
+   * firebase: SMS through Firebase even with that key. See phoneLoginMethod().
    */
   phoneLogin: (process.env.PHONE_LOGIN ?? 'whatsapp').trim().toLowerCase(),
   whatsapp: {
@@ -58,6 +64,10 @@ export const config = {
   },
   sms: {
     provider: (process.env.SMS_PROVIDER ?? 'console').trim().toLowerCase() as 'console' | 'msg91' | 'fast2sms',
+    /** StartMessaging (no DLT registration needed). Setting the key makes this API send the sign-in codes itself. */
+    startMessagingKey: (process.env.STARTMESSAGING_API_KEY ?? '').trim(),
+    /** Overridable for tests (local stub). */
+    startMessagingUrl: (process.env.STARTMESSAGING_URL ?? 'https://api.startmessaging.com').trim().replace(/\/$/, ''),
     msg91AuthKey: process.env.MSG91_AUTH_KEY ?? '',
     msg91TemplateId: process.env.MSG91_OTP_TEMPLATE_ID ?? '',
     /** Fast2SMS DLT route: API key, DLT sender ID (e.g. GDSKRT) and the DLT Manager message ID of the OTP template. */
@@ -149,7 +159,8 @@ export const config = {
   appReturnUrl: (process.env.PAYMENTS_APP_RETURN_URL ?? 'goodskart://payment-done').trim(),
 };
 
-export function phoneLoginMethod(): 'whatsapp' | 'sms' {
+export function phoneLoginMethod(): PhoneLoginMethod {
   const { number, appSecret, verifyToken } = config.whatsapp;
-  return config.phoneLogin !== 'sms' && number && appSecret && verifyToken ? 'whatsapp' : 'sms';
+  if (config.phoneLogin === 'whatsapp' && number && appSecret && verifyToken) return 'whatsapp';
+  return config.sms.startMessagingKey && config.phoneLogin !== 'firebase' ? 'otp' : 'sms';
 }

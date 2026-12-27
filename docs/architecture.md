@@ -38,7 +38,8 @@ Errors always come back as `{ statusCode, message, code }` (see `HttpErrorFilter
 
 **Mobile: phone + 6-digit OTP.** The other way in, and the way back in after a forgotten password (`newPassword` in the same request).
 - Firebase sends and verifies the code. The app exchanges its ID token at `/auth/firebase/phone`. The API verifies the project, phone provider and Indian number before issuing a GoodsKart session.
-- The local OTP tools support console, Fast2SMS and MSG91 senders. Their endpoints are enabled for the test suite or with `LOCAL_OTP_TOOLS=true` in development.
+- With `STARTMESSAGING_API_KEY` set, the API sends and checks the code itself (`/auth/otp/request`, `/auth/otp/verify`; [guide](sms-login.md)). Only an HMAC of the code is stored; it lives 5 minutes, works once and allows 5 guesses. Requests are limited per number, per visitor and per day, because each SMS costs money.
+- Without that key, those endpoints work only for the test suite or with `LOCAL_OTP_TOOLS=true` in development, with a console, Fast2SMS or MSG91 sender.
 
 **Mobile: WhatsApp message.** Replaces the SMS code while `PHONE_LOGIN` is `whatsapp` and the three `WHATSAPP_` values are set ([guide](whatsapp-login.md)).
 - We send nothing. The page shows a code, the person sends it to our WhatsApp number, and Meta's signed webhook tells us which number it came from.

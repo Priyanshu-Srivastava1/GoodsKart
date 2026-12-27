@@ -341,8 +341,11 @@ export interface OtpRequestResponse {
   devCode?: string;
 }
 
-/** How a mobile number is proven at sign-in: the person sends us a WhatsApp message, or we send an SMS code. */
-export type PhoneLoginMethod = 'whatsapp' | 'sms';
+/**
+ * How a mobile number is proven at sign-in. whatsapp: the person sends us a message. otp: our API sends and checks an SMS
+ * code. sms: Firebase sends and checks it, from the app.
+ */
+export type PhoneLoginMethod = 'whatsapp' | 'otp' | 'sms';
 
 export interface WhatsappLoginStart {
   /** Kept by this browser only; exchanges the confirmed number for a session. */

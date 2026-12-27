@@ -34,7 +34,7 @@ Drivers and suppliers create an account with their name, mobile number and a pas
 
 "Continue with Google" needs the **Google** provider switched on in Firebase and the website's hostname on the **Authorized domains** list. New people then add their mobile number; people who already have an account connect Google in Profile.
 
-The mobile number can be proven by WhatsApp instead of SMS: see [WhatsApp sign-in](whatsapp-login.md).
+The mobile number can be proven by WhatsApp instead of SMS: see [WhatsApp sign-in](whatsapp-login.md). SMS codes can also come from StartMessaging instead of Firebase: see [SMS sign-in codes](sms-login.md). The rest of this section is about Firebase.
 
 Firebase sends the SMS and verifies the six-digit code. The website sends the resulting ID token to the GoodsKart API, which opens the account for the verified phone number.
 

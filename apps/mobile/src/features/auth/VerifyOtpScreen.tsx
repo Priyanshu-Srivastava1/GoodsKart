@@ -7,7 +7,7 @@ import { useT } from '@/i18n';
 import { api } from '@/lib/api';
 import { homeRouteFor, useAuth } from '@/lib/auth';
 import { space } from '@/theme';
-import { requestPhoneCode } from './firebase-phone';
+import { requestSmsCode } from './sms-code';
 import { getChallenge, getNewPassword, phoneError, setChallenge, setNewPassword } from './phone-challenge';
 
 /** The 6-digit SMS code: signs in, and saves the new password when the person came from "Forgot password?". */
@@ -36,8 +36,8 @@ export function VerifyOtpScreen() {
     setError(undefined);
     try {
       let session;
-      if (challenge.localSignIn) {
-        session = await challenge.localSignIn(value ?? '', getNewPassword(phone));
+      if (challenge.serverSignIn) {
+        session = await challenge.serverSignIn(value ?? '', getNewPassword(phone));
       } else {
         const token = await challenge.token!(value);
         setConfirmed(true);
@@ -64,7 +64,7 @@ export function VerifyOtpScreen() {
     setLoading(true);
     setError(undefined);
     try {
-      await requestPhoneCode(phone);
+      await requestSmsCode(phone);
       updateChallenge(getChallenge(phone));
       setConfirmed(false);
       setCode('');
