@@ -2,7 +2,7 @@ import { Body, Controller, HttpCode, NotFoundException, Post, Req, UseGuards } f
 import type { Request } from 'express';
 import {
   adminLoginSchema,
-  firebasePhoneSchema,
+  firebaseTokenSchema,
   refreshSchema,
   registerSchema,
   requestOtpSchema,
@@ -37,7 +37,7 @@ export class AuthController {
   @Public()
   @Post('firebase/phone')
   @HttpCode(200)
-  firebasePhone(@Body(new ZodPipe(firebasePhoneSchema)) body: { idToken: string }, @Req() req: Request) {
+  firebasePhone(@Body(new ZodPipe(firebaseTokenSchema)) body: { idToken: string }, @Req() req: Request) {
     return this.auth.firebaseLogin(body.idToken, clientInfo(req));
   }
 
@@ -70,6 +70,13 @@ export class AuthController {
   @HttpCode(200)
   adminLogin(@Body(new ZodPipe(adminLoginSchema)) body: AdminLoginInput, @Req() req: Request) {
     return this.auth.adminLogin(body.email, body.password, clientInfo(req));
+  }
+
+  @Public()
+  @Post('admin/google')
+  @HttpCode(200)
+  adminGoogleLogin(@Body(new ZodPipe(firebaseTokenSchema)) body: { idToken: string }, @Req() req: Request) {
+    return this.auth.adminGoogleLogin(body.idToken, clientInfo(req));
   }
 
   /** Exchange a refresh token for a new access + refresh pair (the old refresh token stops working). */

@@ -3,11 +3,17 @@ import { after, it } from 'node:test';
 import { UnauthorizedException } from '@nestjs/common';
 import { deleteApp, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { FirebaseGoogleService } from '../src/modules/auth/firebase-google.service';
 import { FirebasePhoneService } from '../src/modules/auth/firebase-phone.service';
 
 const app = initializeApp({ projectId: 'demo-goodskart-test' }, 'goodskart-phone');
 const service = new FirebasePhoneService();
-after(() => deleteApp(app));
+const googleApp = initializeApp({ projectId: 'demo-goodskart-test' }, 'goodskart-google');
+const googleService = new FirebaseGoogleService();
+after(async () => {
+  await deleteApp(app);
+  await deleteApp(googleApp);
+});
 
 it('requires an ID token accepted by Firebase Admin', async () => {
   await assert.rejects(service.verify('invalid-token'), UnauthorizedException);
@@ -27,5 +33,19 @@ it('rejects other sign-in providers and unsupported or missing numbers', async (
     }));
     await assert.rejects(service.verify('test-token'), UnauthorizedException);
     verify.mock.restore();
+  }
+});
+
+it('accepts only a verified address from the Google provider for admin sign-in', async (t) => {
+  await assert.rejects(googleService.verify('invalid-token'), UnauthorizedException);
+  const claims = (provider: string, email?: string, verified?: boolean) =>
+    t.mock.method(getAuth(googleApp), 'verifyIdToken', async () => ({ firebase: { sign_in_provider: provider }, email, email_verified: verified }));
+  const good = claims('google.com', 'Owner@Example.com', true);
+  assert.equal(await googleService.verify('test-token'), 'owner@example.com');
+  good.mock.restore();
+  for (const [provider, email, verified] of [['password', 'owner@example.com', true], ['google.com', 'owner@example.com', false], ['google.com', undefined, true]] as const) {
+    const bad = claims(provider, email, verified);
+    await assert.rejects(googleService.verify('test-token'), UnauthorizedException);
+    bad.mock.restore();
   }
 });

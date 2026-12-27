@@ -2,9 +2,11 @@ import { ConflictException, ForbiddenException, Injectable, UnauthorizedExceptio
 import type { AuthSession, OtpRequestResponse } from '@goodskart/shared-types';
 import { AttemptLimiter } from '../../common/attempt-limiter';
 import { verifyPassword } from '../../common/crypto';
+import { config } from '../../config/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { meInclude, needsOnboarding, toUser, type UserWithAll } from '../users/mappers';
 import { OtpService } from './otp.service';
+import { FirebaseGoogleService } from './firebase-google.service';
 import { FirebasePhoneService } from './firebase-phone.service';
 import { TokenService, type ClientInfo } from './token.service';
 
@@ -21,6 +23,7 @@ export class AuthService {
     private readonly otp: OtpService,
     private readonly tokens: TokenService,
     private readonly firebase: FirebasePhoneService,
+    private readonly google: FirebaseGoogleService,
   ) {}
 
   requestOtp(phone: string, client: ClientInfo): Promise<OtpRequestResponse> {
@@ -89,6 +92,24 @@ export class AuthService {
     }
     this.adminTries.clear(address);
     this.adminTries.clear(account);
+    return this.adminSession(user, client);
+  }
+
+  /**
+   * Google sign-in for the same admin account. Only the address in ADMIN_GOOGLE_EMAIL gets in, and it never creates an
+   * account or grants a role. Profile emails are not proof of anything (anyone can type one), so they are not looked at.
+   */
+  async adminGoogleLogin(idToken: string, client: ClientInfo): Promise<AuthSession> {
+    const { email, googleEmail } = config.admin;
+    if (!email || !googleEmail) throw new ForbiddenException({ message: 'Google sign-in is not set up yet. Use your email and password.', code: 'GOOGLE_NOT_SET_UP' });
+    const refused = new ForbiddenException({ message: 'This Google account is not allowed to open the admin panel', code: 'NOT_ALLOWED' });
+    if ((await this.google.verify(idToken)) !== googleEmail) throw refused;
+    const user = await this.prisma.user.findUnique({ where: { email }, include: meInclude });
+    if (!user || !user.roles.some((r) => r.role === 'ADMIN')) throw refused;
+    return this.adminSession(user, client);
+  }
+
+  private async adminSession(user: UserWithAll, client: ClientInfo): Promise<AuthSession> {
     if (user.status !== 'ACTIVE') throw new ForbiddenException({ message: 'This account is suspended', code: 'SUSPENDED' });
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     return this.session(user, client);

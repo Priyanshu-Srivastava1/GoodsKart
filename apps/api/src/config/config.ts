@@ -16,6 +16,11 @@ const websiteUrl = (process.env.WEBSITE_URL ?? '').trim().replace(/\/+$/, '');
 
 export const config = {
   firebaseProjectId: process.env.FIREBASE_PROJECT_ID?.trim() || 'goodskart-33e44',
+  /** The password admin (prisma/seed.ts), and the one Google account that may also open it. Empty = Google sign-in off. */
+  admin: {
+    email: (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase(),
+    googleEmail: (process.env.ADMIN_GOOGLE_EMAIL ?? '').trim().toLowerCase(),
+  },
   isProd: process.env.NODE_ENV === 'production',
   port: Number(process.env.PORT ?? 4000),
   corsOrigins: (process.env.CORS_ORIGINS ?? '')

@@ -33,6 +33,9 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      # The one Google account that may open the admin panel with "Continue with Google". Empty = off.
+      - key: ADMIN_GOOGLE_EMAIL
+        sync: false
       - key: FIREBASE_PROJECT_ID
         value: goodskart-33e44
       - key: WEBSITE_URL

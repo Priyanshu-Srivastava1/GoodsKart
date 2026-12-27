@@ -9,6 +9,7 @@ import { Logo } from '@/components/layout/Logo';
 import { Button, Field } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { googleIdToken } from '@/lib/google';
 
 /** The driver/supplier website. NEXT_PUBLIC_WEBSITE_URL on the live site; locally port 3000 on this same computer. */
 function websiteUrl(): string {
@@ -24,7 +25,7 @@ export default function AdminLoginPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string>();
   const [show, setShow] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<'password' | 'google'>();
   const [site, setSite] = useState('http://localhost:3000');
   useEffect(() => setSite(websiteUrl()), []);
 
@@ -38,7 +39,7 @@ export default function AdminLoginPage() {
     const parsed = adminLoginSchema.safeParse(form);
     if (!parsed.success) return setErrors(fieldErrors(parsed.error));
     setErrors({});
-    setLoading(true);
+    setLoading('password');
     try {
       const session = await api.auth.adminLogin(parsed.data.email, parsed.data.password);
       signIn(session);
@@ -46,7 +47,23 @@ export default function AdminLoginPage() {
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
     } finally {
-      setLoading(false);
+      setLoading(undefined);
+    }
+  };
+
+  const google = async () => {
+    setServerError(undefined);
+    setErrors({});
+    setLoading('google');
+    try {
+      const idToken = await googleIdToken();
+      if (!idToken) return;
+      signIn(await api.auth.adminGoogle(idToken));
+      router.replace('/overview');
+    } catch (err) {
+      setServerError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+    } finally {
+      setLoading(undefined);
     }
   };
 
@@ -126,10 +143,16 @@ export default function AdminLoginPage() {
                 {serverError}
               </p>
             ) : null}
-            <Button type="submit" loading={loading} className="h-13 w-full text-[15px]">
+            <Button type="submit" loading={loading === 'password'} disabled={!!loading} className="h-13 w-full text-[15px]">
               Sign in <ArrowRight className="size-4" />
             </Button>
           </form>
+          <div className="my-6 flex items-center gap-3 text-sm text-muted">
+            <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
+          </div>
+          <Button variant="secondary" onClick={google} loading={loading === 'google'} disabled={!!loading} className="h-13 w-full text-[15px]">
+            Continue with Google
+          </Button>
           <p className="mt-8 text-center text-sm text-muted">Trouble signing in? Contact your operations lead.</p>
         </div>
       </section>

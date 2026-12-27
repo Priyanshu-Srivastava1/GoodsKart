@@ -38,6 +38,7 @@ Base URL: `http://localhost:4000/api/v1`. JSON in, JSON out.
 | GET | `/health/live` | public | | `{ status }`, no database query (for hosting health checks) |
 | POST | `/auth/firebase/phone` | public | `{ idToken }` | `AuthSession` (tokens + user + needsOnboarding) |
 | POST | `/auth/admin/login` | public | `{ email, password }` | `AuthSession` |
+| POST | `/auth/admin/google` | public | `{ idToken }` (Firebase, Google provider) | `AuthSession` for the admin account; 403 unless the Google email is `ADMIN_GOOGLE_EMAIL` |
 | POST | `/auth/refresh` | public | `{ refreshToken }` | `TokenPair` (rotated) |
 | POST | `/auth/logout` | public | `{ refreshToken }` | 204 |
 | POST | `/auth/logout-all` | user | | 204 (revokes every session) |

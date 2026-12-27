@@ -39,6 +39,16 @@ Firebase sends the SMS and verifies the six-digit code. The website sends the re
 
 For an Android or iOS build, register `in.goodskart.app` in the same Firebase project. Put `google-services.json` or `GoogleService-Info.plist` in `apps/mobile` for the platform being built. Alternatively set the file path via `GOOGLE_SERVICES_JSON` or `GOOGLE_SERVICE_INFO_PLIST`. Register the Android signing certificate's SHA-1 and SHA-256 fingerprints. For iOS silent verification, configure APNs, push notifications and the remote notification background mode. Build the native app with these settings. Expo Go cannot load the native phone authentication module, so in Expo Go the app signs in with the API's local test codes instead: set `LOCAL_OTP_TOOLS=true` and `OTP_DEV_LOG=true` in `apps/api/.env` and restart the API. This never works against a production API. [Firebase web phone sign-in](https://firebase.google.com/docs/auth/web/phone-auth) · [Native phone sign-in](https://rnfirebase.io/auth/phone-auth)
 
+### Admin panel: Google sign-in
+
+"Continue with Google" opens the same admin account as `ADMIN_EMAIL` and `ADMIN_PASSWORD`, for one Google account only.
+
+1. In [Firebase sign-in providers](https://console.firebase.google.com/project/goodskart-33e44/authentication/providers), enable **Google**.
+2. In [Firebase Authentication settings](https://console.firebase.google.com/project/goodskart-33e44/authentication/settings), add the admin hostname (`goodskart-admin.vercel.app`) to **Authorized domains**.
+3. On the API, set `ADMIN_GOOGLE_EMAIL` to that Google address. Any other Google account is refused. Empty turns it off.
+
+Turn on 2-Step Verification for that Google account: whoever can open it can open the admin panel.
+
 ## What works on the website
 
 - **Address search**: Google or Ola Maps when a server key is set, otherwise our own list (`apps/api/data/in-places.tsv.gz`: 540,000 Indian places, 13,000 PIN codes; [GeoNames](https://www.geonames.org/), CC BY 4.0). To refresh it, see `apps/api/scripts/build-places.mjs`.

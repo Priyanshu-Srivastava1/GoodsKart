@@ -2,6 +2,8 @@ import { after, before, describe, it } from 'node:test';
 import type { INestApplication } from '@nestjs/common';
 import { bootApp, expect, fresh, PNG, type CapturingSms } from './helpers';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { config } from '../src/config/config';
+import { FirebaseGoogleService } from '../src/modules/auth/firebase-google.service';
 import { FirebasePhoneService } from '../src/modules/auth/firebase-phone.service';
 
 const P = '/api/v1';
@@ -48,6 +50,38 @@ describe('registration + OTP login', () => {
     expect((await login()).body.user.id).toBe(first.user.id);
     await http().get(`${P}/me`).set(bearer(first.accessToken)).expect(200);
     await http().post(`${P}/auth/firebase/phone`).send({ idToken: 'firebase-test-token', phone: fresh.phone() }).expect(400);
+  });
+
+  it('opens the admin account only for the approved Google account', async (t) => {
+    const before = { ...config.admin };
+    t.after(() => Object.assign(config.admin, before));
+    const prisma = app.get(PrismaService);
+    const google = t.mock.method(app.get(FirebaseGoogleService), 'verify', async () => 'owner@example.com');
+    const login = (status: number) => http().post(`${P}/auth/admin/google`).send({ idToken: 'firebase-test-token' }).expect(status);
+
+    config.admin.googleEmail = '';
+    expect((await login(403)).body.code).toBe('GOOGLE_NOT_SET_UP');
+
+    config.admin.googleEmail = 'owner@example.com';
+    const session = (await login(200)).body;
+    expect(session.user.email).toBe(before.email);
+    await http().get(`${P}/admin/overview`).set(bearer(session.accessToken)).expect(200);
+
+    // Any other Google account is refused, even one with the admin's own email, and no account is made for it.
+    for (const email of [`stranger-${fresh.phone()}@example.com`, before.email]) {
+      google.mock.mockImplementation(async () => email);
+      const users = await prisma.user.count();
+      expect((await login(403)).body.code).toBe('NOT_ALLOWED');
+      expect(await prisma.user.count()).toBe(users);
+    }
+
+    // The account behind ADMIN_EMAIL must really be an admin.
+    const phone = fresh.phone();
+    const plain = `plain-${phone}@example.com`;
+    await prisma.user.create({ data: { phone, email: plain } });
+    google.mock.mockImplementation(async () => 'owner@example.com');
+    config.admin.email = plain;
+    expect((await login(403)).body.code).toBe('NOT_ALLOWED');
   });
 
   it('registers a new user only after the OTP is verified', async () => {

@@ -140,6 +140,7 @@ export function createEndpoints(http: HttpClient) {
       register: (body: { name: string; phone: string; email?: string }) =>
         http.post<OtpRequestResponse>('/auth/register', { ...body, acceptTerms: true }),
       adminLogin: (email: string, password: string) => http.post<AuthSession>('/auth/admin/login', { email, password }),
+      adminGoogle: (idToken: string) => http.post<AuthSession>('/auth/admin/google', { idToken }),
       // Long timeout: giving up after the server has already swapped the token would lose the new one.
       refresh: (refreshToken: string) => http.post<TokenPair>('/auth/refresh', { refreshToken }, 60_000),
       logout: (refreshToken: string) => http.post<void>('/auth/logout', { refreshToken }),
