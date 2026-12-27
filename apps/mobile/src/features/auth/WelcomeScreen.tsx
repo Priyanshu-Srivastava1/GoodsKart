@@ -2,11 +2,13 @@ import { indianPhoneSchema } from '@goodskart/validation';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { AppText, Banner, Button, Icon, PasswordField, Screen, Segmented, TextField } from '@/components/ui';
+import { AppText, Banner, Button, GoogleLogo, Icon, PasswordField, Screen, Segmented, TextField } from '@/components/ui';
 import { LangChooser, useT } from '@/i18n';
 import { api } from '@/lib/api';
 import { homeRouteFor, useAuth } from '@/lib/auth';
+import { errorMessage } from '@/lib/use-api';
 import { requestPhoneCode } from './firebase-phone';
+import { googleAvailable, googleIdToken } from './google';
 import { newPasswordError } from './password-check';
 import { errorCode, phoneError, setNewPassword } from './phone-challenge';
 import { colors, radius, space } from '@/theme';
@@ -27,6 +29,7 @@ export function WelcomeScreen() {
   const [errors, setErrors] = useState<Partial<Record<keyof typeof form, string>>>({});
   const [serverError, setServerError] = useState<string>();
   const [loading, setLoading] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const sending = useRef(false);
 
   const choosing = mode === 'signup' || mode === 'reset';
@@ -82,6 +85,25 @@ export function WelcomeScreen() {
     }
   };
 
+  const google = async () => {
+    if (sending.current) return;
+    sending.current = true;
+    setServerError(undefined);
+    setGoogleBusy(true);
+    try {
+      const token = await googleIdToken(t);
+      if (!token) return;
+      const session = await api.auth.google(token);
+      await signIn(session);
+      router.replace(homeRouteFor(session.user, session.needsOnboarding));
+    } catch (err) {
+      setServerError(errorMessage(err));
+    } finally {
+      sending.current = false;
+      setGoogleBusy(false);
+    }
+  };
+
   const eye = { showLabel: t('showPassword'), hideLabel: t('hidePassword') };
   const page = (
     <Screen
@@ -89,7 +111,7 @@ export function WelcomeScreen() {
         <View style={{ gap: space.sm }}>
           {/* Next to the button, so it is seen even when a long form is scrolled. */}
           {serverError ? <Banner icon="alert-circle" tint="red" title={serverError} /> : null}
-          <Button title={t(sms ? 'getOtp' : mode === 'signup' ? 'createAccount' : 'signIn')} loading={loading} onPress={submit} />
+          <Button title={t(sms ? 'getOtp' : mode === 'signup' ? 'createAccount' : 'signIn')} loading={loading} onPress={submit} disabled={googleBusy} />
           {sms ? <AppText variant="caption" color="textMuted" align="center">{t('smsNote')}</AppText> : null}
         </View>
       }>
@@ -130,6 +152,16 @@ export function WelcomeScreen() {
           options={[{ value: 'signin', label: t('signIn') }, { value: 'signup', label: t('createAccount') }]}
         />
       )}
+      {googleAvailable && !sms ? (
+        <View style={{ gap: space.lg }}>
+          <Button title={t('continueGoogle')} variant="secondary" left={<GoogleLogo />} loading={googleBusy} disabled={loading} onPress={google} />
+          <View style={styles.or}>
+            <View style={styles.orLine} />
+            <AppText variant="caption" color="textMuted">{t('or')}</AppText>
+            <View style={styles.orLine} />
+          </View>
+        </View>
+      ) : null}
       {mode === 'signup' ? (
         <TextField label={t('yourName')} autoCapitalize="words" autoComplete="name" maxLength={80} value={form.name} onChangeText={set('name')} error={errors.name} />
       ) : null}
@@ -237,6 +269,8 @@ function SidePoint({ icon, title, text }: { icon: 'truck' | 'package' | 'smartph
 }
 
 const styles = StyleSheet.create({
+  or: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  orLine: { flex: 1, height: 1, backgroundColor: colors.border },
   links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space.md },
   split: { flex: 1, flexDirection: 'row', backgroundColor: colors.background },
   side: { width: '44%', maxWidth: 620, backgroundColor: colors.navy, padding: 56, gap: 40, justifyContent: 'center' },

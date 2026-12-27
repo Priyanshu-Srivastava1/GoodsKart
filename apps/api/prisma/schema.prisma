@@ -34,13 +34,15 @@ enum KycStatus {
 
 model User {
   id            String         @id @default(uuid()) @db.Uuid
-  /// 10-digit Indian mobile, no +91. Null only for staff accounts that sign in with email.
+  /// 10-digit Indian mobile, no +91. Null for staff accounts, and for Google sign-ups until they give a number.
   phone         String?        @unique
   phoneVerified Boolean        @default(false)
   name          String?
   email         String?        @unique
   /// scrypt hash. Null for users who have only ever signed in with an SMS code.
   passwordHash  String?
+  /// Google's own id for the connected Google account (never the email: anyone can type one into a profile).
+  googleId      String?        @unique
   status        UserStatus     @default(ACTIVE)
   avatarUrl     String?
   fcmTokens     String[]       @default([])

@@ -3,6 +3,7 @@ import type { Request } from 'express';
 import {
   changePasswordSchema,
   driverStatusSchema,
+  firebaseTokenSchema,
   selectRoleSchema,
   updateMeSchema,
   type ChangePasswordInput,
@@ -39,6 +40,14 @@ export class MeController {
   @HttpCode(204)
   changePassword(@CurrentUser() u: AuthUser, @Body(new ZodPipe(changePasswordSchema)) body: ChangePasswordInput) {
     return this.auth.changePassword(u, body);
+  }
+
+  /** Let this Google account open the signed-in user's account from now on. */
+  @Post('google')
+  @HttpCode(200)
+  async connectGoogle(@CurrentUser() u: AuthUser, @Body(new ZodPipe(firebaseTokenSchema)) body: { idToken: string }) {
+    await this.auth.connectGoogle(u, body.idToken);
+    return this.users.me(u.sub);
   }
 
   /** Grant SUPPLIER or DRIVER, then return new tokens that carry the role. */

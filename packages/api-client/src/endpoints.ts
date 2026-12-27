@@ -137,6 +137,8 @@ export function createEndpoints(http: HttpClient) {
       requestOtp: (phone: string) => http.post<OtpRequestResponse>('/auth/otp/request', { phone }),
       passwordSignUp: (body: { name: string; phone: string; password: string }) => http.post<AuthSession>('/auth/password/sign-up', body),
       passwordSignIn: (phone: string, password: string) => http.post<AuthSession>('/auth/password/sign-in', { phone, password }),
+      /** Drivers and suppliers: opens the account connected to this Google account, or makes a new one. */
+      google: (idToken: string) => http.post<AuthSession>('/auth/google', { idToken }),
       /** `newPassword` also resets the password ("forgot password"). */
       firebasePhone: (idToken: string, newPassword?: string) => http.post<AuthSession>('/auth/firebase/phone', { idToken, newPassword }),
       verifyOtp: (phone: string, code: string, newPassword?: string) => http.post<AuthSession>('/auth/otp/verify', { phone, code, newPassword }),
@@ -151,7 +153,8 @@ export function createEndpoints(http: HttpClient) {
 
     me: {
       get: () => http.get<Me>('/me'),
-      update: (body: { name?: string; email?: string }) => http.patch<Me>('/me', body),
+      update: (body: { name?: string; email?: string; phone?: string }) => http.patch<Me>('/me', body),
+      connectGoogle: (idToken: string) => http.post<Me>('/me/google', { idToken }),
       /** Signs out every other device. `currentPassword` is needed once the account has a password. */
       changePassword: (body: { currentPassword?: string; newPassword: string }) => http.post<void>('/me/password', body),
       /** Grants the role and returns a fresh session whose tokens carry it. */

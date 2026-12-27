@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { AppText, Avatar, Button, Card, CardSkeleton, ErrorState, Icon, IconTile, ListRow, Screen, SectionHeader, StatusPill } from '@/components/ui';
 import { LangToggle, useI18n } from '@/i18n';
+import { GoogleRow } from '@/features/account/GoogleRow';
 import { kycText } from '@/i18n/labels';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -141,6 +142,7 @@ export function ProfileScreen() {
         )}
         <ListRow icon="user" tint="blue" title={t('personalDetails')} onPress={() => router.push('/account/details')} />
         <ListRow icon="lock" tint="blue" title={t(user.hasPassword ? 'changePassword' : 'createPassword')} onPress={() => router.push('/account/password')} />
+        <GoogleRow />
         <ListRow icon="globe" tint="sky" title={t('language')} right={<LangToggle />} onPress={() => setLang(lang === 'en' ? 'hi' : 'en')} />
         <ListRow
           icon="help-circle"

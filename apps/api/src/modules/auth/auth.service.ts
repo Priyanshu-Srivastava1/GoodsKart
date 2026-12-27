@@ -5,6 +5,7 @@ import type { AuthUser } from '../../common/auth';
 import { AttemptLimiter } from '../../common/attempt-limiter';
 import { hashPassword, verifyPassword } from '../../common/crypto';
 import { config } from '../../config/config';
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { meInclude, needsOnboarding, toUser, type UserWithAll } from '../users/mappers';
 import { OtpService } from './otp.service';
@@ -29,6 +30,7 @@ const SIGN_UPS_PER_ADDRESS = 30;
 const noPassword = hashPassword('no such account');
 
 const welcome = { type: 'SYSTEM' as const, title: 'Welcome to GoodsKart', body: 'Finish setting up your account to get started.' };
+const isDuplicate = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
 const isAdmin = (user: UserWithAll) => user.roles.some((r) => r.role === 'ADMIN');
 
 @Injectable()
@@ -100,6 +102,54 @@ export class AuthService {
     return this.activeSession(user, client);
   }
 
+  /**
+   * Google sign-in for drivers and suppliers. The account is found by Google's own id and never by email, so it can't open
+   * an account just because that email was typed into it. Staff accounts are refused: they have their own sign-in.
+   */
+  async googleLogin(idToken: string, client: ClientInfo): Promise<AuthSession> {
+    const google = await this.google.identify(idToken);
+    const byId = () => this.prisma.user.findUnique({ where: { googleId: google.id }, include: meInclude });
+    let user = await byId();
+    if (!user) {
+      this.signUps.hit(client.ip ?? '', SIGN_UPS_PER_ADDRESS);
+      const staff = [config.admin.email, config.admin.googleEmail].includes(google.email);
+      const emailTaken = staff || !!(await this.prisma.user.findUnique({ where: { email: google.email }, select: { id: true } }));
+      try {
+        user = await this.prisma.user.create({
+          data: { googleId: google.id, name: google.name, email: emailTaken ? undefined : google.email, notifications: { create: welcome } },
+          include: meInclude,
+        });
+      } catch (e) {
+        // Two windows at the same moment: use the account the other one made.
+        if (!isDuplicate(e) || !(user = await byId())) throw e;
+      }
+    }
+    if (isAdmin(user)) throw new ForbiddenException({ message: 'Use the admin panel to sign in to this account', code: 'NOT_ALLOWED' });
+    return this.activeSession(user, client);
+  }
+
+  /** Connect a Google account to the signed-in user. */
+  async connectGoogle({ sub, sid }: AuthUser, idToken: string): Promise<void> {
+    await this.tokens.assertSignedIn(sub, sid);
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: sub }, include: meInclude });
+    if (user.status !== 'ACTIVE') throw new ForbiddenException({ message: 'This account is suspended', code: 'SUSPENDED' });
+    if (isAdmin(user)) throw new ForbiddenException({ message: 'Staff accounts use the admin sign-in', code: 'NOT_ALLOWED' });
+    const { id: googleId } = await this.google.identify(idToken);
+    if (user.googleId === googleId) return;
+    if (user.googleId) throw new ConflictException({ message: 'Another Google account is already connected', code: 'GOOGLE_SET' });
+    const taken = new ConflictException({ message: 'This Google account already opens another GoodsKart account', code: 'GOOGLE_TAKEN' });
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        // Someone who pressed "Continue with Google" first and then remembered their old account left an empty one behind:
+        // no number and no role, so there is nothing in it to lose.
+        await tx.user.deleteMany({ where: { googleId, phone: null, passwordHash: null, status: 'ACTIVE', roles: { none: {} }, supplier: null, driver: null } });
+        await tx.user.update({ where: { id: sub }, data: { googleId } });
+      });
+    } catch (e) {
+      throw isDuplicate(e) ? taken : e;
+    }
+  }
+
   /** Set or change the signed-in user's password and sign out every other device. */
   async changePassword({ sub, sid }: AuthUser, input: ChangePasswordInput): Promise<void> {
     await this.tokens.assertSignedIn(sub, sid);
@@ -120,8 +170,8 @@ export class AuthService {
   }
 
   /**
-   * Someone proved they hold this number. A password set by a person who never proved it (password sign-up, which sends no
-   * SMS) stops working here, and so do that person's sign-ins: otherwise anyone could sign up with a stranger's number
+   * Someone proved they hold this number. A password or Google account added by a person who never proved it (those sign-ups
+   * send no SMS) stops working here, and so do that person's sign-ins: otherwise anyone could sign up with a stranger's number
    * and keep a way into the account after its owner arrives.
    */
   private async phoneSession(phone: string, client: ClientInfo, pending: { name?: string; email?: string } = {}, newPassword?: string): Promise<AuthSession> {
@@ -130,15 +180,18 @@ export class AuthService {
     if (existing) {
       if (existing.status !== 'ACTIVE') throw new ForbiddenException({ message: 'This account is suspended. Contact support.', code: 'SUSPENDED' });
       if (newPassword && isAdmin(existing)) throw new ForbiddenException({ message: 'The admin password is set on the server', code: 'NOT_ALLOWED' });
-      const dropPassword = !newPassword && !existing.phoneVerified && !!existing.passwordHash && !isAdmin(existing);
-      if (newPassword || dropPassword) await this.tokens.revokeAllForUser(existing.id);
+      const unproven = !existing.phoneVerified && !isAdmin(existing);
+      const dropPassword = unproven && !newPassword && !!existing.passwordHash;
+      const dropGoogle = unproven && !!existing.googleId;
+      if (newPassword || dropPassword || dropGoogle) await this.tokens.revokeAllForUser(existing.id);
       user = await this.prisma.user.update({
         where: { id: existing.id },
         data: {
           phoneVerified: true,
           passwordHash: newPassword ? await hashPassword(newPassword) : dropPassword ? null : undefined,
-          notifications: dropPassword
-            ? { create: { type: 'SYSTEM', title: 'Mobile number confirmed', body: 'Your old password no longer works. Create a new one from Profile > Password.' } }
+          googleId: dropGoogle ? null : undefined,
+          notifications: dropPassword || dropGoogle
+            ? { create: { type: 'SYSTEM', title: 'Mobile number confirmed', body: `Sign-in methods added before this no longer work. ${dropGoogle ? 'Connect Google again' : 'Create a new password'} from Profile.` } }
             : undefined,
           lastLoginAt: new Date(),
           name: existing.name ?? pending.name,

@@ -155,6 +155,7 @@ export function toUser(u: UserWithAll): User {
     role: persona,
     kycStatus,
     hasPassword: !!u.passwordHash,
+    hasGoogle: !!u.googleId,
     avatarUrl: u.avatarUrl,
     createdAt: iso(u.createdAt),
   };

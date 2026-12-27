@@ -38,14 +38,16 @@ Base URL: `http://localhost:4000/api/v1`. JSON in, JSON out.
 | GET | `/health/live` | public | | `{ status }`, no database query (for hosting health checks) |
 | POST | `/auth/password/sign-up` | public | `{ name, phone, password }` | `AuthSession`; 409 `PHONE_TAKEN` |
 | POST | `/auth/password/sign-in` | public | `{ phone, password }` | `AuthSession`; 401 `BAD_CREDENTIALS` |
+| POST | `/auth/google` | public | `{ idToken }` (Firebase, Google provider) | `AuthSession`; makes the account the first time, without a phone |
 | POST | `/auth/firebase/phone` | public | `{ idToken, newPassword? }` (`newPassword` resets the password) | `AuthSession` (tokens + user + needsOnboarding) |
 | POST | `/auth/admin/login` | public | `{ email, password }` | `AuthSession` |
 | POST | `/auth/admin/google` | public | `{ idToken }` (Firebase, Google provider) | `AuthSession` for the admin account; 403 unless the Google email is `ADMIN_GOOGLE_EMAIL` |
 | POST | `/auth/refresh` | public | `{ refreshToken }` | `TokenPair` (rotated) |
 | POST | `/auth/logout` | public | `{ refreshToken }` | 204 |
 | POST | `/auth/logout-all` | user | | 204 (revokes every session) |
-| GET / PATCH | `/me` | user | PATCH `{ name?, email? }` | `Me` (user + supplierProfile + driverProfile) |
+| GET / PATCH | `/me` | user | PATCH `{ name?, email?, phone? }` (`phone` only while the account has none; 409 `PHONE_TAKEN`) | `Me` (user + supplierProfile + driverProfile) |
 | POST | `/me/password` | user | `{ currentPassword?, newPassword }` | 204; signs out other devices |
+| POST | `/me/google` | user | `{ idToken }` | `Me`; connects the Google account; 409 `GOOGLE_TAKEN` |
 | POST | `/me/role` | user | `{ role: SUPPLIER \| DRIVER }` | `AuthSession` (new tokens) |
 | GET / PUT | `/me/supplier-profile` | supplier | `{ businessName, gstin?, goodsCategory }` | `SupplierProfile` |
 | GET / PUT | `/me/driver-profile` | driver | `{ licenseNumber, licenseExpiry?, baseCity, baseState }` | `DriverProfile` |

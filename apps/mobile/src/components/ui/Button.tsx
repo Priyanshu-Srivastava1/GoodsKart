@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps, type ViewStyle } from 'react-native';
 import { colors, radius, space } from '@/theme';
 import { AppText } from './AppText';
@@ -12,6 +13,8 @@ export interface ButtonProps extends Omit<PressableProps, 'style' | 'children'> 
   size?: Size;
   loading?: boolean;
   iconLeft?: IconName;
+  /** Something else than an icon before the title, e.g. a logo. */
+  left?: ReactNode;
   iconRight?: IconName;
   fullWidth?: boolean;
   style?: ViewStyle;
@@ -37,6 +40,7 @@ export function Button({
   loading,
   disabled,
   iconLeft,
+  left,
   iconRight,
   fullWidth = true,
   style,
@@ -76,6 +80,7 @@ export function Button({
         <ActivityIndicator color={variant === 'primary' || variant === 'dark' || variant === 'success' ? '#fff' : colors.primary} />
       ) : (
         <View style={styles.row}>
+          {left}
           {iconLeft ? <Icon name={iconLeft} size={size === 'sm' ? 16 : 18} color={p.fg} /> : null}
           <AppText variant={size === 'sm' ? 'smallStrong' : 'bodyStrong'} color={p.fg}>
             {title}

@@ -86,8 +86,10 @@ export const updateMeSchema = z
   .object({
     name: z.string().trim().min(2, 'Enter your full name').max(80).optional(),
     email: z.union([z.literal(''), z.string().trim().toLowerCase().email('Enter a valid email')]).optional(),
+    /** Only for an account that has no number yet (Google sign-up). */
+    phone: indianPhoneSchema.optional(),
   })
-  .refine((v) => v.name !== undefined || v.email !== undefined, 'Nothing to update');
+  .refine((v) => v.name !== undefined || v.email !== undefined || v.phone !== undefined, 'Nothing to update');
 
 export const supplierProfileSchema = z.object({
   businessName: z.string().trim().min(2, 'Enter your business name').max(120),

@@ -52,6 +52,8 @@ export interface User {
   kycStatus: KycStatus;
   /** False for accounts that have only ever signed in with an SMS code. */
   hasPassword: boolean;
+  /** A Google account is connected and can open this account. */
+  hasGoogle: boolean;
   avatarUrl: string | null;
   createdAt: ISODateString;
 }

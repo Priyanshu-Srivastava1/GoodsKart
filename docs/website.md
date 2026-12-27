@@ -7,7 +7,7 @@ The phone app comes later from the **same code** (`apps/mobile`, Expo Router), s
 
 | What | Who | Sign-in | Address on your laptop |
 |---|---|---|---|
-| Website | Drivers and suppliers | Mobile number + password (or an SMS code) | <http://localhost:3000> |
+| Website | Drivers and suppliers | Google, or mobile number + password (or an SMS code) | <http://localhost:3000> |
 | Admin console | GoodsKart staff | Email + password | <http://localhost:3001/admin> |
 | API | (used by both) | | <http://localhost:4000/api/v1> |
 
@@ -31,6 +31,8 @@ The phone app (Expo Go, port 8081) is a separate task, **GoodsKart: phone app (E
 ## Sign-in
 
 Drivers and suppliers create an account with their name, mobile number and a password of their own, and need no SMS for it. "Forgot password?" and "Sign in with an SMS code" do need SMS to be working, as set up below.
+
+"Continue with Google" needs the **Google** provider switched on in Firebase and the website's hostname on the **Authorized domains** list. New people then add their mobile number; people who already have an account connect Google in Profile.
 
 Firebase sends the SMS and verifies the six-digit code. The website sends the resulting ID token to the GoodsKart API, which opens the account for the verified phone number.
 

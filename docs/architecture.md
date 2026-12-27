@@ -31,6 +31,11 @@ Errors always come back as `{ statusCode, message, code }` (see `HttpErrorFilter
 - Wrong passwords: 5 per number and address, 50 per number, every 15 minutes. Sign-ups: 30 per address an hour.
 - Changing the password signs out every other device.
 
+**Website: Google.**
+- `/auth/google` finds the account by Google's id (`User.googleId`), never by email. A first sign-in makes an account with no phone; choosing a role needs one.
+- `/me/google` connects Google to an existing account. Staff accounts are refused in both places.
+- Like a password, the Google link of a number that was never proven ends when someone proves the number with an SMS code.
+
 **Mobile: phone + 6-digit OTP.** The other way in, and the way back in after a forgotten password (`newPassword` in the same request).
 - Firebase sends and verifies the code. The app exchanges its ID token at `/auth/firebase/phone`. The API verifies the project, phone provider and Indian number before issuing a GoodsKart session.
 - The local OTP tools support console, Fast2SMS and MSG91 senders. Their endpoints are enabled for the test suite or with `LOCAL_OTP_TOOLS=true` in development.

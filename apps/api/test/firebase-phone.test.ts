@@ -49,3 +49,15 @@ it('accepts only a verified address from the Google provider for admin sign-in',
     bad.mock.restore();
   }
 });
+
+it("knows a driver or supplier by Google's own account id", async (t) => {
+  const claims = (identities?: object) =>
+    t.mock.method(getAuth(googleApp), 'verifyIdToken', async () => ({
+      firebase: { sign_in_provider: 'google.com', identities }, email: 'Meena@Example.com', email_verified: true, name: ' Meena Devi ',
+    }));
+  const good = claims({ 'google.com': ['1234567890'] });
+  assert.deepEqual(await googleService.identify('test-token'), { id: '1234567890', email: 'meena@example.com', name: 'Meena Devi' });
+  good.mock.restore();
+  claims({});
+  await assert.rejects(googleService.identify('test-token'), UnauthorizedException);
+});

@@ -232,6 +232,90 @@ describe('password sign-up and sign-in', () => {
   });
 });
 
+describe('Google sign-in for drivers and suppliers', () => {
+  let who = { id: '', email: '', name: 'Meena Devi' as string | undefined };
+  const person = () => ({ id: `g-${fresh.phone()}`, email: `g-${fresh.phone()}@example.com`, name: 'Meena Devi' });
+  const google = (status = 200) => http().post(`${P}/auth/google`).send({ idToken: 'firebase-test-token' }).expect(status);
+  const connect = (token: string, status = 200) => http().post(`${P}/me/google`).set(bearer(token)).send({ idToken: 'firebase-test-token' }).expect(status);
+  const patch = (token: string, body: object, status = 200) => http().patch(`${P}/me`).set(bearer(token)).send(body).expect(status);
+  const role = (token: string, status: number) => http().post(`${P}/me/role`).set(bearer(token)).send({ role: 'SUPPLIER' }).expect(status);
+  before(() => {
+    app.get(FirebaseGoogleService).identify = async () => who;
+  });
+
+  it('makes one account, asks for a number before a role, and opens it again', async () => {
+    who = person();
+    const s = (await google()).body;
+    expect(s.user).toMatchObject({ phone: null, name: 'Meena Devi', email: who.email, hasGoogle: true, hasPassword: false, roles: [] });
+    expect(s.needsOnboarding).toBe(true);
+    expect((await role(s.accessToken, 400)).body.code).toBe('PHONE_REQUIRED');
+    const phone = fresh.phone();
+    expect((await patch(s.accessToken, { phone })).body.phone).toBe(phone);
+    await role(s.accessToken, 201);
+    expect((await patch(s.accessToken, { phone: fresh.phone() }, 409)).body.code).toBe('PHONE_SET');
+    const again = (await google()).body;
+    expect(again.user.id).toBe(s.user.id);
+    expect(again.user.roles.join()).toBe('SUPPLIER');
+  });
+
+  it('never opens an account because of its email or number', async () => {
+    who = person();
+    const victim = await otpLogin(fresh.phone());
+    await patch(victim.accessToken, { email: who.email });
+    const s = (await google()).body;
+    expect(s.user.id).not.toBe(victim.user.id);
+    expect(s.user.email).toBeNull();
+    expect((await patch(s.accessToken, { phone: victim.user.phone }, 409)).body.code).toBe('PHONE_TAKEN');
+  });
+
+  it('never gives admin access', async () => {
+    who = { ...person(), email: config.admin.email };
+    const s = (await google()).body;
+    expect(s.user).toMatchObject({ roles: [], email: null });
+    await http().get(`${P}/admin/overview`).set(bearer(s.accessToken)).expect(403);
+    // Even if such an account were made staff, this way in stays closed.
+    await app.get(PrismaService).userRole.create({ data: { userId: s.user.id, role: 'ADMIN' } });
+    await google(403);
+    who = person();
+    await connect(s.accessToken, 403);
+  });
+
+  it('connects Google to an existing account, replacing only an empty one', async () => {
+    who = person();
+    const empty = (await google()).body;
+    const mine = await otpLogin(fresh.phone());
+    expect((await connect(mine.accessToken)).body.hasGoogle).toBe(true);
+    expect((await google()).body.user.id).toBe(mine.user.id);
+    expect(await app.get(PrismaService).user.findUnique({ where: { id: empty.user.id } })).toBeNull();
+
+    const other = await otpLogin(fresh.phone());
+    expect((await connect(other.accessToken, 409)).body.code).toBe('GOOGLE_TAKEN');
+    who = person();
+    expect((await connect(mine.accessToken, 409)).body.code).toBe('GOOGLE_SET');
+  });
+
+  it('gives an unproven number back to its real owner', async () => {
+    who = person();
+    const stranger = (await google()).body;
+    const phone = fresh.phone();
+    await patch(stranger.accessToken, { phone });
+    const owner = await otpLogin(phone);
+    expect(owner.user).toMatchObject({ id: stranger.user.id, hasGoogle: false });
+    await http().post(`${P}/auth/refresh`).send({ refreshToken: stranger.refreshToken }).expect(401);
+    await connect(stranger.accessToken, 401);
+    expect((await google()).body.user.id).not.toBe(owner.user.id);
+  });
+
+  it('keeps Google connected once the number is proven', async () => {
+    who = person();
+    const phone = fresh.phone();
+    const s = await otpLogin(phone);
+    await connect(s.accessToken);
+    await app.get(PrismaService).otpChallenge.deleteMany({ where: { phone } });
+    expect((await otpLogin(phone)).user.hasGoogle).toBe(true);
+  });
+});
+
 describe('refresh tokens', () => {
   it('rotates, detects reuse and revokes the family, and logs out', async () => {
     const s = await otpLogin(fresh.phone());

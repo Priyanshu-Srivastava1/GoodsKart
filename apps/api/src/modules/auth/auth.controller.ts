@@ -48,6 +48,13 @@ export class AuthController {
   }
 
   @Public()
+  @Post('google')
+  @HttpCode(200)
+  googleLogin(@Body(new ZodPipe(firebaseTokenSchema)) body: { idToken: string }, @Req() req: Request) {
+    return this.auth.googleLogin(body.idToken, clientInfo(req));
+  }
+
+  @Public()
   @Post('password/sign-up')
   @HttpCode(200)
   passwordSignUp(@Body(new ZodPipe(passwordSignUpSchema)) body: PasswordSignUpInput, @Req() req: Request) {

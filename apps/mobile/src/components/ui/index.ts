@@ -4,6 +4,7 @@ export * from './Badge';
 export * from './Button';
 export * from './Card';
 export * from './ChipGroup';
+export * from './GoogleLogo';
 export * from './Icon';
 export * from './IconTile';
 export * from './ListRow';
