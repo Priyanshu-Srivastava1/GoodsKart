@@ -28,7 +28,7 @@ export function SupplierHome() {
   return (
     <Screen refreshing={home.refreshing || active.refreshing} onRefresh={() => { void reload(); void home.refetch(); void active.refetch(); }}>
       <HomeHeader name={user?.name} />
-      <KycBanner status={user?.kycStatus} role="SUPPLIER" />
+      <KycBanner status={user?.kycStatus} hasProof={user?.hasProof} role="SUPPLIER" />
 
       {data ? (
         <View style={styles.stats}>

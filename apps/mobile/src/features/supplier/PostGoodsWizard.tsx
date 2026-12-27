@@ -1,4 +1,4 @@
-import { estimateFreight, findCity, formatINR, roadDistanceKm, TRUCK_CAPACITY_TONNES, type TruckType } from '@goodskart/shared-types';
+import { estimateFreight, findCity, formatINR, roadDistanceKm, suggestTruckType, TRUCK_CAPACITY_TONNES, truckFits, type TruckType } from '@goodskart/shared-types';
 import { addDaysISO, fieldErrors, postLoadSchema, todayIST } from '@goodskart/validation';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -66,7 +66,7 @@ export function PostGoodsWizard({ inTab = false }: { inTab?: boolean }) {
   const d = f.dropLat != null && f.dropLng != null ? { lat: f.dropLat, lng: f.dropLng } : findCity(f.dropCity, f.dropState);
   const km = routeInfo?.distanceKm ?? (p && d ? roadDistanceKm(p, d) : null);
   const weight = Number(f.weightTonnes) || 0;
-  const estType: TruckType | null = f.truckType || (weight ? ((Object.entries(TRUCK_CAPACITY_TONNES) as [TruckType, number][]).sort((a, b) => a[1] - b[1]).find(([, c]) => c >= weight)?.[0] ?? 'TRAILER') : null);
+  const estType: TruckType | null = f.truckType || (weight ? suggestTruckType(weight) : null);
   const estimate = km != null && estType ? estimateFreight(estType, km) : null;
 
   const today = todayIST();
@@ -148,7 +148,8 @@ export function PostGoodsWizard({ inTab = false }: { inTab?: boolean }) {
   }
 
   return (
-    <Screen footer={footer}>
+    // A new key per step: each step opens at the top, not where the last one was scrolled to.
+    <Screen key={step} footer={footer}>
       <TopRow back={step > 1 || !inTab} onBack={step > 1 ? () => setStep(step - 1) : undefined} />
       <StepBar step={step} total={TOTAL} label={t('stepOf', { a: step, b: TOTAL })} />
       <PageTitle eyebrow={book ? t('bookATruck') : t('postGoods')} title={titles[step - 1]!} />
@@ -214,11 +215,16 @@ export function PostGoodsWizard({ inTab = false }: { inTab?: boolean }) {
             <AppText variant="small" color="danger">{errors.pickupDate}</AppText>
           ) : null}
           <AppText variant="h3">{t('truckNeeded')}</AppText>
+          {errors.truckType ? <AppText variant="small" color="danger">{t('truckTooSmall')}</AppText> : null}
           <View style={{ gap: space.sm }}>
             <ChoiceRow icon="shuffle" title={t('anyTruck')} subtitle={estType && !f.truckType ? truckLabel(t, estType) : undefined} selected={!f.truckType} onPress={() => set('truckType', '')} />
-            {TRUCK_OPTIONS.map((o) => (
-              <ChoiceRow key={o.value} icon={o.icon} title={truckLabel(t, o.value)} subtitle={tonnes(t, TRUCK_CAPACITY_TONNES[o.value])} selected={f.truckType === o.value} onPress={() => set('truckType', o.value)} />
-            ))}
+            {TRUCK_OPTIONS.map((o) => {
+              const fits = truckFits(o.value, weight);
+              const size = tonnes(t, TRUCK_CAPACITY_TONNES[o.value]);
+              return (
+                <ChoiceRow key={o.value} icon={o.icon} title={truckLabel(t, o.value)} subtitle={fits ? size : `${size} · ${t('tooSmallFor', { w: tonnes(t, weight) })}`} disabled={!fits} selected={f.truckType === o.value} onPress={() => set('truckType', o.value)} />
+              );
+            })}
           </View>
         </>
       ) : null}

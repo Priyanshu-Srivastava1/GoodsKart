@@ -24,7 +24,9 @@ export const kycTone: Record<KycStatus, Tone> = {
   REJECTED: 'red',
 };
 
-export function KycBadge({ status }: { status: KycStatus }) {
+export function KycBadge({ status, hasProof }: { status: KycStatus; hasProof?: boolean }) {
+  // Details are saved but there is nothing to review: we are waiting for the user.
+  if (status === 'SUBMITTED' && hasProof === false) return <Badge tone="gray" dot>No documents yet</Badge>;
   return (
     <Badge tone={kycTone[status]} dot>
       {kycStatusLabel[status]}

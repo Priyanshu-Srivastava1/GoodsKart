@@ -1,7 +1,7 @@
 import { ApiError } from '@goodskart/api-client';
 import type { AuthSession, Me, User } from '@goodskart/shared-types';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, onApiUnauthorized, session } from './api';
+import { api, onApiUnauthorized, session, watchOtherTabs } from './api';
 import { closeTrackingSocket } from './live';
 import { stopSharing } from './trip-location';
 
@@ -93,6 +93,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
     };
   }, [clearLocal]);
+
+  // Start again from the home page with whatever sign-in is stored now.
+  const userId = user?.id;
+  useEffect(() => (userId ? watchOtherTabs(userId, () => window.location.replace('/')) : undefined), [userId]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

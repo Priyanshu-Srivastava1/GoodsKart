@@ -3,7 +3,7 @@
 import { ApiError } from '@goodskart/api-client';
 import type { AuthSession, User } from '@goodskart/shared-types';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { adminSession, api, onUnauthorized } from './api';
+import { adminSession, api, onUnauthorized, watchOtherTabs } from './api';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
@@ -60,6 +60,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(timer);
     };
   }, [clearLocal]);
+
+  // Load the page again with whatever sign-in is stored now, instead of showing the old account.
+  const userId = user?.id;
+  useEffect(() => (userId ? watchOtherTabs(userId, () => window.location.reload()) : undefined), [userId]);
 
   const value = useMemo<AuthValue>(
     () => ({

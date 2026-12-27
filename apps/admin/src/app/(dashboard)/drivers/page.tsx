@@ -61,7 +61,7 @@ const columns: Column<DriverProfile>[] = [
     ),
   },
   { key: 'joined', header: 'Joined', hideBelow: 'xl', cell: (d) => <span className="text-muted">{formatDate(d.createdAt)}</span> },
-  { key: 'kyc', header: 'KYC', cell: (d) => <KycBadge status={d.kycStatus} /> },
+  { key: 'kyc', header: 'KYC', cell: (d) => <KycBadge status={d.kycStatus} hasProof={d.hasProof} /> },
   {
     key: 'online',
     header: 'Status',

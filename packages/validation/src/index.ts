@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BookingStatus, DocumentType, KycStatus, LoadStatus, RegistryCheck, TruckType, VerificationAction, VerificationKind, VerificationStatus } from '@goodskart/shared-types';
+import { BookingStatus, DocumentType, KycStatus, LoadStatus, RegistryCheck, truckFits, TruckType, VerificationAction, VerificationKind, VerificationStatus } from '@goodskart/shared-types';
 
 /** Indian mobile: 10 digits starting 6-9, optional +91 / 0 prefix and spaces. Normalises to 10 digits. */
 export const indianPhoneSchema = z
@@ -191,6 +191,8 @@ const recordDate = z
   .optional()
   .or(z.literal('').transform(() => undefined));
 const manualResult = z.enum(['MATCHED', 'NOT_FOUND', 'MISMATCH']);
+/** "Record matches" is a claim about a government record, so it needs what the record showed: the status and a date. */
+const recordNotCopied = { message: 'Copy the status and at least one date from Parivahan, or choose another result', path: ['result'] };
 
 /** POST /admin/vehicles/:id/record-check: what the admin saw on the Parivahan website for this truck. */
 export const vehicleRecordCheckSchema = z.object({
@@ -201,7 +203,7 @@ export const vehicleRecordCheckSchema = z.object({
   insuranceValidUpto: recordDate,
   fitnessValidUpto: recordDate,
   note: optionalText(200),
-});
+}).refine((v) => v.result !== 'MATCHED' || (v.registrationStatus && (v.insuranceValidUpto || v.fitnessValidUpto)), recordNotCopied);
 
 /** POST /admin/users/:id/licence-check: what the admin saw on the Parivahan website for this licence. */
 export const licenceRecordCheckSchema = z.object({
@@ -211,7 +213,7 @@ export const licenceRecordCheckSchema = z.object({
   validUpto: recordDate,
   transportValidUpto: recordDate,
   note: optionalText(200),
-});
+}).refine((v) => v.result !== 'MATCHED' || (v.status && (v.validUpto || v.transportValidUpto)), recordNotCopied);
 
 /** PATCH /me/licence: driver corrects the licence number or expiry while it is not approved. */
 export const licenceUpdateSchema = z.object({
@@ -372,6 +374,8 @@ export const postLoadSchema = z
     if (dims > 0 && dims < 3) ctx.addIssue({ code: 'custom', path: ['lengthFt'], message: 'Enter length, width and height, or leave all three empty' });
     if (v.minCapacityTonnes !== undefined && v.minCapacityTonnes < v.weightTonnes)
       ctx.addIssue({ code: 'custom', path: ['minCapacityTonnes'], message: 'Capacity must be at least the goods weight' });
+    if (v.truckType && !truckFits(v.truckType, v.weightTonnes))
+      ctx.addIssue({ code: 'custom', path: ['truckType'], message: 'This truck is too small for the weight. Pick a bigger one, or any truck.' });
   });
 
 export const quoteSchema = z.object({

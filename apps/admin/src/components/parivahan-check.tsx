@@ -78,6 +78,7 @@ export function ParivahanCheck({
 
   const submit = async () => {
     if (!form.result) return setErr('Choose what Parivahan showed.');
+    if (form.result === 'MATCHED' && !(form.status?.trim() && (form.date1 || form.date2))) return setErr('Copy the status and at least one date from Parivahan. If it showed no record, choose "No record".');
     setErr(null);
     setBusy(true);
     try {

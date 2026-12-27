@@ -36,6 +36,7 @@ export function UserDetail() {
   if (!data) return null;
   const { user, driverProfile: dp, supplierProfile: sp } = data;
   const kyc: KycStatus = dp?.kycStatus ?? sp?.kycStatus ?? user.kycStatus;
+  const hasProof = dp?.hasProof ?? sp?.hasProof;
   const back = dp ? '/drivers' : '/suppliers';
 
   return (
@@ -54,7 +55,7 @@ export function UserDetail() {
         </div>
         <div className="flex gap-2">
           <Badge tone="blue">{dp ? 'Driver' : sp ? 'Supplier' : 'No role yet'}</Badge>
-          <KycBadge status={kyc} />
+          <KycBadge status={kyc} hasProof={hasProof} />
         </div>
       </div>
 
@@ -180,7 +181,7 @@ export function UserDetail() {
           ) : null}
         </div>
 
-        {dp || sp ? <KycReview userId={user.id} status={kyc} note={dp?.kycNote ?? sp?.kycNote ?? null} pendingDocs={data.documents.filter((d) => d.status === 'PENDING').length} onChanged={refetch} /> : null}
+        {dp || sp ? <KycReview userId={user.id} status={kyc} hasProof={hasProof} isDriver={!!dp} note={dp?.kycNote ?? sp?.kycNote ?? null} pendingDocs={data.documents.filter((d) => d.status === 'PENDING').length} onChanged={refetch} /> : null}
       </div>
     </>
   );
@@ -285,10 +286,11 @@ function DocumentRow({ doc, onChanged }: { doc: DocumentRecord; onChanged: () =>
   );
 }
 
-function KycReview({ userId, status, note, pendingDocs, onChanged }: { userId: string; status: KycStatus; note: string | null; pendingDocs: number; onChanged: () => Promise<void> }) {
+function KycReview({ userId, status, hasProof, isDriver, note, pendingDocs, onChanged }: { userId: string; status: KycStatus; hasProof: boolean | undefined; isDriver: boolean; note: string | null; pendingDocs: number; onChanged: () => Promise<void> }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const noLicence = isDriver && hasProof === false;
 
   const decide = async (next: 'VERIFIED' | 'REJECTED') => {
     if (next === 'REJECTED' && reason.trim().length < 3) return setErr('Write the reason. The user sees it in the app.');
@@ -309,7 +311,7 @@ function KycReview({ userId, status, note, pendingDocs, onChanged }: { userId: s
     <Card className="h-fit space-y-4 p-6">
       <div className="flex items-center justify-between">
         <h2 className="text-[17px] font-semibold">KYC review</h2>
-        <KycBadge status={status} />
+        <KycBadge status={status} hasProof={hasProof} />
       </div>
       {note ? <p className="rounded-xl bg-canvas px-4 py-3 text-sm text-muted">Last note: {note}</p> : null}
       {pendingDocs > 0 ? (
@@ -331,12 +333,16 @@ function KycReview({ userId, status, note, pendingDocs, onChanged }: { userId: s
         <Button variant="secondary" loading={busy === 'REJECTED'} disabled={status === 'REJECTED' && !reason} onClick={() => decide('REJECTED')}>
           Reject
         </Button>
-        <Button loading={busy === 'VERIFIED'} disabled={status === 'VERIFIED'} onClick={() => decide('VERIFIED')}>
+        <Button loading={busy === 'VERIFIED'} disabled={status === 'VERIFIED' || noLicence} title={noLicence ? 'Needs a driving licence' : undefined} onClick={() => decide('VERIFIED')}>
           Verify
         </Button>
       </div>
       {err ? <p className="text-sm text-danger">{err}</p> : null}
-      <p className="text-xs text-subtle">Verifying also approves this user&apos;s pending trucks that have an RC upload or a DigiLocker record. The user gets a notification either way.</p>
+      {noLicence ? <p className="text-sm text-muted">There is no driving licence to check. The driver has to upload it before you can verify them.</p> : null}
+      <p className="text-xs text-subtle">
+        {isDriver ? <>Verifying also approves the licence and the pending trucks that have an RC upload or a DigiLocker record, with their files. Open each file first. </> : null}
+        The user gets a notification either way.
+      </p>
     </Card>
   );
 }

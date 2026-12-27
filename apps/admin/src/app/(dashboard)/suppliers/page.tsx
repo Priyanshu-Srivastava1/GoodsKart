@@ -34,10 +34,10 @@ const columns: Column<SupplierProfile>[] = [
     hideBelow: 'lg',
     cell: (s) => (s.gstin ? <span className="font-mono text-[13px]">{s.gstin}</span> : <span className="text-subtle">Not added</span>),
   },
-  { key: 'city', header: 'Location', cell: (s) => <span>{s.city}, {s.state}</span> },
+  { key: 'city', header: 'Location', cell: (s) => <span>{[s.city, s.state].filter(Boolean).join(', ') || <span className="text-subtle">Not added</span>}</span> },
   { key: 'bookings', header: 'Bookings', className: 'text-right', cell: (s) => <span className="font-semibold tabular-nums">{s.totalBookings}</span> },
   { key: 'joined', header: 'Joined', hideBelow: 'xl', cell: (s) => <span className="text-muted">{formatDate(s.createdAt)}</span> },
-  { key: 'kyc', header: 'KYC', cell: (s) => <KycBadge status={s.kycStatus} /> },
+  { key: 'kyc', header: 'KYC', cell: (s) => <KycBadge status={s.kycStatus} hasProof={s.hasProof} /> },
 ];
 
 export default function SuppliersPage() {

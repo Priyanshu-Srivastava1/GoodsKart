@@ -43,9 +43,11 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : 'Something wen
 export const dateTime = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export function RegistryBadge({ check, source }: { check: RegistryCheck; source?: string | null }) {
-  const label = check === 'UNAVAILABLE' ? 'No online check (manual)' : registryCheckLabel[check];
+  // What an admin typed is not a record the government sent us, so it never says "Record found".
+  const byHand = check === 'MATCHED' && source === PARIVAHAN_SOURCE;
+  const label = check === 'UNAVAILABLE' ? 'No online check (manual)' : byHand ? 'Checked by hand' : registryCheckLabel[check];
   return (
-    <Badge tone={registryTone[check]} dot>
+    <Badge tone={byHand ? 'blue' : registryTone[check]} dot>
       {label}
       {check === 'MATCHED' && source ? ` · ${registrySourceLabel(source)}` : ''}
     </Badge>
@@ -113,7 +115,7 @@ export function RecordFields({ details, source }: { details: VehicleRegistryDeta
   const today = new Date().toISOString().slice(0, 10);
   // Only validity dates can be "expired"; a registration or issue date in the past is normal.
   const validity = new Set(['Insurance till', 'Fitness till', 'Valid till', 'Transport valid till']);
-  if (!rows.length) return <p className="text-sm text-muted">The record matches. No status or dates were entered.</p>;
+  if (!rows.length) return <p className="text-sm text-muted">An admin marked this as matching, without the status or dates. Check it on Parivahan again.</p>;
   return (
     <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
       {rows.map(([k, v]) => {
@@ -184,7 +186,7 @@ export function VehicleReviewCard({ row, onChanged, selected, onSelect }: { row:
 
       {v.registryCheck === 'MATCHED' && v.registryDetails ? (
         <div className="rounded-xl bg-canvas p-4">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-subtle">Government record{v.registrySource === PARIVAHAN_SOURCE ? ' · entered by admin' : ''}{v.registryCheckedAt ? ` · checked ${dateTime(v.registryCheckedAt)}` : ''}</p>
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-subtle">{v.registrySource === PARIVAHAN_SOURCE ? 'Copied from Parivahan by an admin' : 'Government record'}{v.registryCheckedAt ? ` · checked ${dateTime(v.registryCheckedAt)}` : ''}</p>
           <RecordFields details={v.registryDetails} source={v.registrySource} />
         </div>
       ) : row.lastCheck?.detail ? (
@@ -280,8 +282,8 @@ export function HistoryList({ items, showUser }: { items: (VerificationLogEntry 
           <span className="min-w-[200px] flex-1">
             <span className="font-mono text-[13px] font-semibold">{e.subject}</span>
             <span className="text-muted"> · {e.kind === 'VEHICLE_RC' ? 'Truck RC' : 'Licence'}</span>
-            {e.result ? <> · <RegistryBadge check={e.result} /></> : null}
-            {e.provider ? <span className="text-muted"> · via {registrySourceLabel(e.provider)}</span> : null}
+            {e.result ? <> · <RegistryBadge check={e.result} source={e.provider} /></> : null}
+            {e.provider && e.result !== 'MATCHED' ? <span className="text-muted"> · via {registrySourceLabel(e.provider)}</span> : null}
             {e.detail ? <span className="block text-muted">{e.detail}</span> : null}
             {e.fields.length ? <span className="block text-xs text-subtle">Stored: {e.fields.join(', ')}</span> : null}
           </span>

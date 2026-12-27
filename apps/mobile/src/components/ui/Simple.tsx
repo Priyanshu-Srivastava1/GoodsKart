@@ -102,9 +102,9 @@ export function HeroChip({ icon, label }: { icon: IconName; label: string }) {
 }
 
 /** Big tappable radio row (one question per screen). */
-export function ChoiceRow({ icon, title, subtitle, selected, onPress }: { icon?: IconName; title: string; subtitle?: string; selected: boolean; onPress: () => void }) {
+export function ChoiceRow({ icon, title, subtitle, selected, disabled, onPress }: { icon?: IconName; title: string; subtitle?: string; selected: boolean; disabled?: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={title} style={[styles.choice, selected && styles.choiceOn]}>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="radio" accessibilityState={{ selected, disabled }} accessibilityLabel={title} style={[styles.choice, selected && styles.choiceOn, disabled && { opacity: 0.5 }]}>
       {icon ? <Icon name={icon} size={22} color={selected ? 'primary' : 'textMuted'} /> : null}
       <View style={{ flex: 1, gap: 2 }}>
         <AppText variant="bodyStrong">{title}</AppText>

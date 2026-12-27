@@ -175,7 +175,8 @@ export function LeafletMapWeb(props: GKMapProps) {
 
   return (
     <View style={fill ? StyleSheet.absoluteFill : [styles.box, { height }]}>
-      <div ref={el} style={{ position: 'absolute', inset: 0 }} />
+      {/* Leaflet stacks its tiles at z-index 200-800. zIndex 0 keeps them inside this box, under the zoom buttons. */}
+      <div ref={el} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
       <MapControls insets={insets} onZoomIn={() => map.current?.zoomIn()} onZoomOut={() => map.current?.zoomOut()} onLocate={onLocate} locating={locating} active={locateActive} />
     </View>
   );

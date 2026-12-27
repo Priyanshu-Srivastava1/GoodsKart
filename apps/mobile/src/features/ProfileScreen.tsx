@@ -70,7 +70,7 @@ export function ProfileScreen() {
             <AppText variant="h2" numberOfLines={2}>{user.name ?? '—'}</AppText>
             <View style={styles.pills}>
               <StatusPill label={isDriver ? t('driver') : t('supplier')} tint="blue" />
-              <StatusPill label={kycText(t, user.kycStatus)} tint={kycTint[user.kycStatus]} />
+              <StatusPill label={kycText(t, user.kycStatus, user.hasProof)} tint={kycTint[user.kycStatus]} />
             </View>
             <AppText variant="small" color="textMuted">{user.phone ? formatIndianPhone(user.phone) : user.email}</AppText>
             {stats.data && (stats.data.completedTrips > 0 || stats.data.rating != null) ? (

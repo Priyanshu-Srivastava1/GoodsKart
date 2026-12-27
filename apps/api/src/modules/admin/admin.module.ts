@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
-import { hasRcEvidence, type AdminOverviewStats, type AdminUserDetail, type DocumentRecord, type Load, type Paginated } from '@goodskart/shared-types';
+import { BadRequestException, Body, Controller, Get, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
+import { hasLicenceEvidence, hasRcEvidence, type AdminOverviewStats, type AdminUserDetail, type DocumentRecord, type Load, type Paginated } from '@goodskart/shared-types';
 import { loadInclude, toLoad } from '../loads/load.mappers';
 import {
   bookingListQuerySchema,
@@ -18,10 +18,14 @@ import { ZodPipe } from '../../common/zod.pipe';
 import type { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { logInclude, logVerification, toLogEntry } from '../verification/verification-log';
+import { withEvidence } from '../verification/admin-verification.service';
 import { toLicenceStatus } from '../verification/verification.service';
 import {
   bookingInclude,
+  driverHasProof,
   meInclude,
+  proofDocs,
+  supplierHasProof,
   toAddress,
   toBooking,
   toDocument,
@@ -47,15 +51,16 @@ export class AdminService {
         this.prisma.driverProfile.count({ where: { isOnline: true } }),
         this.prisma.driverProfile.count(),
         this.prisma.supplierProfile.count(),
-        this.prisma.driverProfile.count({ where: { kycStatus: 'SUBMITTED' } }),
-        this.prisma.supplierProfile.count({ where: { kycStatus: 'SUBMITTED' } }),
+        // Only what someone can decide now: without a licence (drivers), or a GSTIN or document (suppliers), we are waiting for the user.
+        this.prisma.driverProfile.count({ where: { kycStatus: 'SUBMITTED', ...driverHasProof } }),
+        this.prisma.supplierProfile.count({ where: { kycStatus: 'SUBMITTED', ...supplierHasProof } }),
         this.prisma.document.count({ where: { status: 'PENDING' } }),
         this.prisma.booking.aggregate({ where: { createdAt: { gte: monthStart }, status: { not: 'CANCELLED' } }, _sum: { farePaise: true } }),
       ]);
     const [openLoads, pendingOffers, pendingVehicles] = await Promise.all([
       this.prisma.load.count({ where: { status: 'OPEN' } }),
       this.prisma.loadQuote.count({ where: { status: 'PENDING', load: { status: 'OPEN' } } }),
-      this.prisma.vehicle.count({ where: { status: 'PENDING' } }),
+      this.prisma.vehicle.count({ where: { status: 'PENDING', ...withEvidence } }),
     ]);
     return {
       totalBookings,
@@ -127,7 +132,7 @@ export class AdminService {
       this.prisma.driverProfile.count({ where }),
       this.prisma.driverProfile.findMany({
         where,
-        include: { vehicles: true, user: { select: { name: true, phone: true } } },
+        include: { vehicles: true, user: { select: { name: true, phone: true, documents: proofDocs } } },
         orderBy: { createdAt: 'desc' },
         skip: (q.page - 1) * q.pageSize,
         take: q.pageSize,
@@ -157,7 +162,7 @@ export class AdminService {
         where,
         include: {
           _count: { select: { bookings: true } },
-          user: { select: { name: true, phone: true, addresses: { where: { isDefault: true }, take: 1 } } },
+          user: { select: { name: true, phone: true, documents: proofDocs, addresses: { where: { isDefault: true }, take: 1 } } },
         },
         orderBy: { createdAt: 'desc' },
         skip: (q.page - 1) * q.pageSize,
@@ -191,14 +196,20 @@ export class AdminService {
     };
   }
 
-  /** Approve or reject a driver's/supplier's KYC. Approving a driver also approves pending trucks that have RC evidence. */
+  /**
+   * Approve or reject a driver's/supplier's KYC. A driver needs a driving licence to look at (an upload that is not
+   * rejected, or a DigiLocker record). Approving a driver also approves pending trucks that have RC evidence.
+   */
   async reviewKyc(reviewerId: string, id: string, input: KycReviewInput): Promise<AdminUserDetail> {
-    const u = await this.prisma.user.findUnique({ where: { id }, include: { driver: { include: { vehicles: { where: { status: 'PENDING' }, include: { documents: { where: { type: 'VEHICLE_RC' } } } } } }, supplier: true } });
+    const u = await this.prisma.user.findUnique({ where: { id }, include: { driver: { include: { vehicles: { where: { status: 'PENDING' }, include: { documents: { where: { type: 'VEHICLE_RC' } } } } } }, supplier: true, documents: { where: { type: 'DRIVING_LICENCE' } } } });
     // Verifying a driver also approves their pending trucks, but only trucks with evidence (an RC upload or a matched record).
     const ready = (u?.driver?.vehicles ?? []).filter((v) => hasRcEvidence(v, v.documents));
     if (!u || (!u.driver && !u.supplier)) throw new NotFoundException('This user has no profile to review');
     const data = { kycStatus: input.status, kycNote: input.note ?? null, kycReviewedAt: new Date() };
     const approved = input.status === 'VERIFIED';
+    if (approved && u.driver && !hasLicenceEvidence({ registryCheck: u.driver.dlRegistryCheck, registrySource: u.driver.dlRegistrySource }, u.documents)) {
+      throw new BadRequestException({ message: 'There is no driving licence to check. Ask the driver to upload it first.', code: 'NO_LICENCE_EVIDENCE' });
+    }
     await this.prisma.$transaction([
       ...(u.driver
         ? [
@@ -206,6 +217,11 @@ export class AdminService {
             ...(approved
               ? [
                   this.prisma.vehicle.updateMany({ where: { id: { in: ready.map((v) => v.id) } }, data: { status: 'APPROVED', reviewNote: null, reviewedAt: new Date(), reviewedById: reviewerId } }),
+                  // The files behind this decision do not wait for a second approval.
+                  this.prisma.document.updateMany({
+                    where: { userId: id, status: 'PENDING', OR: [{ type: 'DRIVING_LICENCE' }, { type: 'VEHICLE_RC', vehicleId: { in: ready.map((v) => v.id) } }] },
+                    data: { status: 'APPROVED', reviewedAt: new Date(), reviewedById: reviewerId },
+                  }),
                   ...ready.map((v) =>
                     logVerification(this.prisma, { userId: id, kind: 'VEHICLE_RC', action: 'ADMIN_APPROVED', subject: v.registrationNumber, vehicleId: v.id, actorId: reviewerId, detail: 'Approved with the driver' }),
                   ),

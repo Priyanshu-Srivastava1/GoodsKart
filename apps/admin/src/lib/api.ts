@@ -20,6 +20,25 @@ export const adminSession = {
   clear: () => window.localStorage.removeItem(SESSION_KEY),
 };
 
+/** Who the stored sign-in belongs to: the user id inside its access token. */
+function storedAccountId(): string | null {
+  try {
+    const body = adminSession.get()?.accessToken.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/');
+    return body ? ((JSON.parse(atob(body)) as { sub?: string }).sub ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Runs `onChange` when another tab signs out, or signs in as someone else. Returns the function that stops listening. */
+export function watchOtherTabs(userId: string, onChange: () => void): () => void {
+  const check = (e: StorageEvent) => {
+    if ((e.key === null || e.key === SESSION_KEY) && storedAccountId() !== userId) onChange();
+  };
+  window.addEventListener('storage', check);
+  return () => window.removeEventListener('storage', check);
+}
+
 let unauthorized: (() => void) | null = null;
 export const onUnauthorized = (fn: () => void) => {
   unauthorized = fn;

@@ -45,6 +45,8 @@ const uploadRc = (t: string, vehicleId?: string) => {
   return r.attach('file', PNG, { filename: 'rc.png', contentType: 'image/png' });
 };
 
+const uploadDl = (t: string) => http().post(`${P}/me/documents`).set(bearer(t)).field('type', 'DRIVING_LICENCE').attach('file', PNG, { filename: 'dl.png', contentType: 'image/png' });
+
 describe('record check without a provider', () => {
   it('reports "not configured" and never exposes secrets', async () => {
     const d = await driver();
@@ -78,6 +80,55 @@ describe('record check without a provider', () => {
 });
 
 describe('manual RC / licence review by admin', () => {
+  it('cannot verify a driver without a licence, and says nothing is being checked until one is uploaded', async () => {
+    const d = await driver();
+    const admin = bearer(await adminToken());
+    const verify = () => http().patch(`${P}/admin/users/${d.userId}/kyc`).set(admin).send({ status: 'VERIFIED' });
+    const me = async () => (await http().get(`${P}/me`).set(bearer(d.token)).expect(200)).body;
+    const pendingKyc = async () => (await http().get(`${P}/admin/overview`).set(admin).expect(200)).body.pendingKyc as number;
+    const before = await pendingKyc();
+
+    // An RC is not a licence, and a look-up by hand is not one either.
+    await uploadRc(d.token, d.vehicleId).expect(201);
+    await http().post(`${P}/admin/users/${d.userId}/licence-check`).set(admin).send({ licenceNumber: d.licence, result: 'MATCHED', status: 'ACTIVE', validUpto: '2030-01-31' }).expect(201);
+    expect((await verify().expect(400)).body.code).toBe('NO_LICENCE_EVIDENCE');
+    expect(await me()).toMatchObject({ kycStatus: 'SUBMITTED', hasProof: false, driverProfile: { hasProof: false } });
+    const notes = await http().get(`${P}/notifications`).set(bearer(d.token)).expect(200);
+    expect(JSON.stringify(notes.body)).not.toMatch(/You are verified/);
+
+    // A rejected licence does not count. A new one does.
+    const bad = (await uploadDl(d.token).expect(201)).body;
+    expect(await me()).toMatchObject({ hasProof: true });
+    expect(await pendingKyc()).toBe(before + 1);
+    await http().patch(`${P}/admin/documents/${bad.id}`).set(admin).send({ status: 'REJECTED', note: 'Too dark to read' }).expect(200);
+    await verify().expect(400);
+    const good = (await uploadDl(d.token).expect(201)).body;
+    const ok = (await verify().expect(200)).body;
+    expect(ok.driverProfile).toMatchObject({ kycStatus: 'VERIFIED', hasProof: true });
+    const status = (id: string) => ok.documents.find((x: { id: string }) => x.id === id).status;
+    expect([status(bad.id), status(good.id)]).toEqual(['REJECTED', 'APPROVED']);
+    // The truck was approved with the driver, and so was its RC.
+    expect(ok.documents.find((x: { type: string }) => x.type === 'VEHICLE_RC').status).toBe('APPROVED');
+  });
+
+  it('counts only trucks with an RC as "to verify", and approving the truck settles its RC', async () => {
+    const d = await driver();
+    const admin = bearer(await adminToken());
+    const count = async () => (await http().get(`${P}/admin/overview`).set(admin).expect(200)).body.pendingVehicles as number;
+    const ready = async () => (await http().get(`${P}/admin/verification/vehicles`).set(admin).query({ evidence: 'ready' }).expect(200)).body.total as number;
+    const n = await count();
+    expect(n).toBe(await ready());
+    await uploadRc(d.token, d.vehicleId).expect(201);
+    expect(await count()).toBe(n + 1);
+    await http().patch(`${P}/admin/vehicles/${d.vehicleId}`).set(admin).send({ status: 'APPROVED' }).expect(200);
+    expect(await count()).toBe(n);
+    const rc = async () => (await http().get(`${P}/me/documents`).set(bearer(d.token)).expect(200)).body[0].status;
+    expect(await rc()).toBe('APPROVED');
+    // A new number is a different truck: the old approval no longer counts.
+    await http().patch(`${P}/me/vehicles/${d.vehicleId}`).set(bearer(d.token)).send({ registrationNumber: fresh.reg() }).expect(200);
+    expect(await rc()).toBe('PENDING');
+  });
+
   it('requires the RC to name its truck, and logs uploads', async () => {
     const d = await driver();
     await uploadRc(d.token).expect(400);
@@ -149,6 +200,9 @@ describe('manual RC / licence review by admin', () => {
     const body = { registrationNumber: d.reg, result: 'MATCHED', registrationStatus: 'ACTIVE', insuranceValidUpto: '2027-05-01', fitnessValidUpto: '' };
     await http().post(path).set(bearer(d.token)).send(body).expect(403);
     await http().post(path).set(bearer(admin)).send({ ...body, result: 'UNAVAILABLE' }).expect(400);
+    // "Record matches" needs what the record showed: a status alone, or dates alone, are refused.
+    await http().post(path).set(bearer(admin)).send({ ...body, insuranceValidUpto: '' }).expect(400);
+    await http().post(path).set(bearer(admin)).send({ ...body, registrationStatus: ' ' }).expect(400);
     await http().post(path).set(bearer(admin)).send({ ...body, insuranceValidUpto: '2027-02-31' }).expect(400);
     const other = await http().post(path).set(bearer(admin)).send({ ...body, registrationNumber: fresh.reg() }).expect(409);
     expect(other.body.code).toBe('NUMBER_CHANGED');
@@ -162,6 +216,7 @@ describe('manual RC / licence review by admin', () => {
     });
     // The number exists, but that does not show the truck is this driver's: an RC upload is still needed.
     await http().patch(`${P}/admin/vehicles/${d.vehicleId}`).set(bearer(admin)).send({ status: 'APPROVED' }).expect(400);
+    await uploadDl(d.token).expect(201);
     await http().patch(`${P}/admin/users/${d.userId}/kyc`).set(bearer(admin)).send({ status: 'VERIFIED' }).expect(200);
     expect((await http().get(`${P}/me/vehicles`).set(bearer(d.token)).expect(200)).body[0].status).toBe('PENDING');
 
@@ -180,7 +235,8 @@ describe('manual RC / licence review by admin', () => {
     const admin = await adminToken();
     const path = `${P}/admin/users/${d.userId}/licence-check`;
     await http().post(path).set(bearer(d.token)).send({ licenceNumber: d.licence, result: 'MATCHED' }).expect(403);
-    await http().post(path).set(bearer(admin)).send({ licenceNumber: fresh.licence(), result: 'MATCHED' }).expect(409);
+    await http().post(path).set(bearer(admin)).send({ licenceNumber: fresh.licence(), result: 'MATCHED', status: 'ACTIVE', validUpto: '2028-01-31' }).expect(409);
+    await http().post(path).set(bearer(admin)).send({ licenceNumber: d.licence, result: 'MATCHED', status: 'active' }).expect(400);
     await http().post(path).set(bearer(admin)).send({ licenceNumber: d.licence, result: 'MATCHED', status: 'ACTIVE', transportValidUpto: '2028-01-31' }).expect(201);
     const mine = await http().get(`${P}/me/licence`).set(bearer(d.token)).expect(200);
     expect(mine.body).toMatchObject({ registryCheck: 'MATCHED', registrySource: 'parivahan', registryDetails: { status: 'ACTIVE', validUpto: null, transportValidUpto: '2028-01-31' } });
@@ -211,6 +267,7 @@ describe('manual RC / licence review by admin', () => {
     const token = d.token;
     const second = (await http().post(`${P}/me/vehicles`).set(bearer(token)).send({ registrationNumber: fresh.reg(), truckType: 'MINI_TRUCK', capacityTonnes: 1 }).expect(201)).body;
     await uploadRc(token, d.vehicleId).expect(201);
+    await uploadDl(token).expect(201);
     await http().patch(`${P}/admin/users/${d.userId}/kyc`).set(bearer(await adminToken())).send({ status: 'VERIFIED' }).expect(200);
     const vs = (await http().get(`${P}/me/vehicles`).set(bearer(token)).expect(200)).body as { id: string; status: string }[];
     expect(vs.find((v) => v.id === d.vehicleId)!.status).toBe('APPROVED');

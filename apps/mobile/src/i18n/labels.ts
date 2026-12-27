@@ -7,7 +7,8 @@ const has = (k: string): k is StringKey => k in STRINGS;
 export const truckLabel = (t: T, type: TruckType | null | undefined) => (type ? t(`tt_${type}`) : t('anyTruck'));
 export const bookingStatusText = (t: T, s: BookingStatus) => t(`st_${s}`);
 export const loadStatusText = (t: T, s: LoadStatus) => t(`ls_${s}`);
-export const kycText = (t: T, s: KycStatus) => t(`kyc_${s}`);
+/** Nothing uploaded yet: nobody is checking anything, so it does not say "Being checked". */
+export const kycText = (t: T, s: KycStatus, hasProof?: boolean) => t(s === 'SUBMITTED' && hasProof === false ? 'kyc_NOT_STARTED' : `kyc_${s}`);
 export const inviteText = (t: T, s: InviteStatus) => t(`inv_${s}`);
 /** Goods category stored in English in the database; shown translated when we know it. */
 export const categoryText = (t: T, value: string) => (has(`gc_${value}`) ? t(`gc_${value}` as StringKey) : value);

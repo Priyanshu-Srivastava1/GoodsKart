@@ -34,3 +34,15 @@ export const TRUCK_CAPACITY_TONNES: Record<TruckType, number> = {
   CONTAINER: 25,
   TANKER: 20,
 };
+
+/** Is this truck type usually big enough for the weight? */
+export const truckFits = (truckType: TruckType, weightTonnes: number): boolean => TRUCK_CAPACITY_TONNES[truckType] >= weightTonnes;
+
+/**
+ * The smallest truck type that carries this weight, for "Any truck" and price estimates. Never a tanker: it only
+ * carries liquids, so a supplier has to pick it. Heavier than every type: a trailer.
+ */
+export function suggestTruckType(weightTonnes: number): TruckType {
+  const types = (Object.keys(TRUCK_CAPACITY_TONNES) as TruckType[]).filter((x) => x !== 'TANKER');
+  return types.sort((a, b) => TRUCK_CAPACITY_TONNES[a] - TRUCK_CAPACITY_TONNES[b]).find((x) => truckFits(x, weightTonnes)) ?? 'TRAILER';
+}

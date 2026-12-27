@@ -111,12 +111,12 @@ Base URL: `http://localhost:4000/api/v1`. JSON in, JSON out.
 | GET | `/admin/loads` | admin | `page, pageSize, search, status` | `Paginated<Load>` |
 | GET | `/notifications` | user | | `AppNotification[]` |
 | POST | `/notifications/read-all` | user | | 204 |
-| GET | `/admin/overview` | admin | | `AdminOverviewStats` (includes `pendingKyc`, `pendingDocuments`, `pendingVehicles`, `openLoads`, `pendingOffers`) |
+| GET | `/admin/overview` | admin | | `AdminOverviewStats` (includes `pendingKyc`, `pendingDocuments`, `pendingVehicles`, `openLoads`, `pendingOffers`; the KYC and vehicle counts leave out people and trucks with nothing uploaded to check) |
 | GET | `/admin/bookings` | admin | `page, pageSize, search, status` | `Paginated<Booking>` |
 | GET | `/admin/drivers` | admin | `page, pageSize, search, kycStatus` | `Paginated<DriverProfile>` |
 | GET | `/admin/suppliers` | admin | `page, pageSize, search, kycStatus` | `Paginated<SupplierProfile>` |
 | GET | `/admin/users/:id` | admin | | `AdminUserDetail` (profile, vehicles, addresses, documents) |
-| PATCH | `/admin/users/:id/kyc` | admin | `{ status: VERIFIED \| REJECTED, note? }` | `AdminUserDetail` (VERIFIED also approves pending trucks that have a non-rejected RC upload or a MATCHED DigiLocker record; the user is notified) |
+| PATCH | `/admin/users/:id/kyc` | admin | `{ status: VERIFIED \| REJECTED, note? }` | `AdminUserDetail` (VERIFIED needs a non-rejected licence upload or a MATCHED DigiLocker licence for a driver, else 400 `NO_LICENCE_EVIDENCE`; it also approves the licence files, and pending trucks that have a non-rejected RC upload or a MATCHED DigiLocker record, with their RC files; the user is notified) |
 | PATCH | `/admin/documents/:id` | admin | `{ status: APPROVED \| REJECTED, note? }` (note of 3+ characters required when rejecting) | `DocumentRecord` |
 | GET | `/verification/config` | user | | `VerificationConfig` (`configured`, `provider`, `mode`, `consentVersion`) |
 | POST | `/me/vehicles/:id/verify` | driver | `{ consent: true, consentVersion, lang }` | `VerificationStartResult` (`UNAVAILABLE` when no provider is configured, `REDIRECT` + `redirectUrl` + `sessionId` for DigiLocker). Max 10 a day per user |

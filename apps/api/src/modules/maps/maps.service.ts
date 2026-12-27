@@ -503,11 +503,14 @@ export function citySuggestions(q: string): PlaceSuggestion[] {
 
 type Part = { long: string; short: string; types: string[] };
 
+/** Google writes the country as "IN"; Ola Maps writes "India" (or the Hindi name) in both fields. */
+const INDIA = /^(in|ind|india|bharat|भारत|इंडिया)$/i;
+
 /** Google address parts → GoodsKart place. Only places in India are accepted. */
 function toPlace(lat: number, lng: number, address: string, parts: Part[]): PlaceResult {
   const get = (...types: string[]) => types.map((t) => parts.find((p) => p.types.includes(t))?.long).find(Boolean);
-  const country = parts.find((p) => p.types.includes('country'))?.short;
-  if (country && country !== 'IN') throw new BadRequestException({ message: 'Choose a place in India', code: 'OUTSIDE_INDIA' });
+  const country = parts.find((p) => p.types.includes('country'));
+  if (country && ![country.short, country.long].some((x) => INDIA.test(x?.trim() ?? ''))) throw new BadRequestException({ message: 'Choose a place in India', code: 'OUTSIDE_INDIA' });
   const state = get('administrative_area_level_1');
   const city = get('locality', 'administrative_area_level_3', 'administrative_area_level_2', 'sublocality_level_1', 'sublocality');
   // Fall back to the nearest listed city for missing parts (rural points).

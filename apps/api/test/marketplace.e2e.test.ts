@@ -1,5 +1,6 @@
 import { after, before, describe, it } from 'node:test';
 import type { INestApplication } from '@nestjs/common';
+import { estimateFreight, suggestTruckType } from '@goodskart/shared-types';
 import { addDaysISO, todayIST } from '@goodskart/validation';
 import { bootApp, expect, fresh, PNG, type CapturingSms } from './helpers';
 
@@ -40,6 +41,7 @@ async function driver(name: string, base: string, truck: { truckType: string; ca
   const v = (await http().post(`${P}/me/vehicles`).set(bearer(t)).send({ registrationNumber: fresh.reg(), ...truck }).expect(201)).body;
   // Verifying a driver approves only trucks with RC evidence, so upload the RC first.
   if (verify) await http().post(`${P}/me/documents`).set(bearer(t)).field('type', 'VEHICLE_RC').field('vehicleId', v.id).attach('file', PNG, { filename: 'rc.png', contentType: 'image/png' }).expect(201);
+  if (verify) await http().post(`${P}/me/documents`).set(bearer(t)).field('type', 'DRIVING_LICENCE').attach('file', PNG, { filename: 'dl.png', contentType: 'image/png' }).expect(201);
   if (verify) await http().patch(`${P}/admin/users/${s.user.id}/kyc`).set(bearer(await adminToken())).send({ status: 'VERIFIED' }).expect(200);
   return { token: t, userId: s.user.id as string, vehicleId: v.id as string };
 }
@@ -63,6 +65,19 @@ const loadBody = (over: Record<string, unknown> = {}) => ({
   unloadingInstructions: 'Call 30 min before arrival',
   offerRupees: 18000,
   ...over,
+});
+
+describe('truck size', () => {
+  it('refuses a load on a truck type that is too small, and never suggests a tanker', async () => {
+    const sup = await supplier('Size Traders');
+    const small = await http().post(`${P}/loads`).set(bearer(sup.token)).send(loadBody({ weightTonnes: 2, truckType: 'MINI_TRUCK' })).expect(400);
+    expect(JSON.stringify(small.body)).toMatch(/too small/);
+    await http().post(`${P}/loads`).set(bearer(sup.token)).send(loadBody({ weightTonnes: 2, truckType: 'LCV_14FT' })).expect(201);
+    expect([0.8, 2, 9, 14, 20, 28, 45].map(suggestTruckType)).toEqual(['MINI_TRUCK', 'LCV_14FT', 'TRUCK_19FT', 'TRUCK_32FT', 'CONTAINER', 'TRAILER', 'TRAILER']);
+    // The server's own estimate for "Any truck" uses the same choice.
+    const any = (await http().post(`${P}/loads`).set(bearer(sup.token)).send(loadBody({ weightTonnes: 20 })).expect(201)).body;
+    expect(any.estimatedFreight).toBe(estimateFreight('CONTAINER', any.distanceKm));
+  });
 });
 
 describe('load marketplace: post → find → offer → supplier receives → book → deliver', () => {

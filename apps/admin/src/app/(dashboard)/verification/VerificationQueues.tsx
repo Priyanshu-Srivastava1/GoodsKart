@@ -22,12 +22,13 @@ import { cn } from '@/lib/cn';
 import { useApi, useDebounced } from '@/lib/use-api';
 
 const PAGE_SIZE = 10;
-type Tab = 'pending' | 'waiting' | 'approved' | 'rejected' | 'documents' | 'history';
+type Tab = 'pending' | 'waiting' | 'approved' | 'rejected' | 'to-check' | 'documents' | 'history';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'pending', label: 'Ready to check' },
   { id: 'waiting', label: 'Waiting for RC' },
   { id: 'approved', label: 'Approved trucks' },
   { id: 'rejected', label: 'Rejected trucks' },
+  { id: 'to-check', label: 'Documents to check' },
   { id: 'documents', label: 'Rejected documents' },
   { id: 'history', label: 'Verification history' },
 ];
@@ -70,8 +71,8 @@ export function VerificationQueues() {
       </div>
       {tab === 'pending' || tab === 'waiting' || tab === 'approved' || tab === 'rejected' ? (
         <TruckQueue key={tab} waiting={tab === 'waiting'} status={tab === 'pending' || tab === 'waiting' ? 'PENDING' : tab === 'approved' ? 'APPROVED' : 'REJECTED'} />
-      ) : tab === 'documents' ? (
-        <DocumentQueue />
+      ) : tab === 'documents' || tab === 'to-check' ? (
+        <DocumentQueue key={tab} status={tab === 'documents' ? 'REJECTED' : 'PENDING'} />
       ) : (
         <HistoryQueue />
       )}
@@ -146,12 +147,13 @@ function TruckQueue({ status, waiting }: { status: 'PENDING' | 'APPROVED' | 'REJ
 
 const DOC_TYPES: DocumentType[] = ['DRIVING_LICENCE', 'VEHICLE_RC', 'VEHICLE_INSURANCE', 'VEHICLE_PERMIT', 'PAN_CARD', 'GST_CERTIFICATE', 'OTHER'];
 
-function DocumentQueue() {
+function DocumentQueue({ status }: { status: 'PENDING' | 'REJECTED' }) {
+  const rejected = status === 'REJECTED';
   const [search, setSearch] = useState('');
   const [type, setType] = useState<DocumentType | ''>('');
   const [page, setPage] = useState(1);
   const q = useDebounced(search);
-  const { data, error, loading, refetch } = useApi(() => api.admin.documentQueue({ status: 'REJECTED', type: type || undefined, page, pageSize: PAGE_SIZE, search: q || undefined }), [type, page, q]);
+  const { data, error, loading, refetch } = useApi(() => api.admin.documentQueue({ status, type: type || undefined, page, pageSize: PAGE_SIZE, search: q || undefined }), [status, type, page, q]);
   return (
     <>
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -159,13 +161,13 @@ function DocumentQueue() {
         <FilterSelect label="Type" value={type} options={DOC_TYPES.map((t) => ({ value: t, label: documentTypeLabel[t] }))} onChange={(v) => { setType(v); setPage(1); }} />
       </div>
       <Card className="overflow-hidden">
-        <CardHeader title="Rejected documents" subtitle="With the reason the user was given" action={data ? <Badge tone="red">{data.total}</Badge> : null} />
+        <CardHeader title={rejected ? 'Rejected documents' : 'Documents to check'} subtitle={rejected ? 'With the reason the user was given' : 'Oldest first. Open the name to approve or reject.'} action={data ? <Badge tone={statusTone[status]}>{data.total}</Badge> : null} />
         {error ? (
           <ErrorState message={error} onRetry={refetch} />
         ) : loading && !data ? (
           <ListSkeleton />
         ) : !data?.items.length ? (
-          <EmptyState icon={FileText} title="No rejected documents" message="Documents you reject appear here with their reason." />
+          <EmptyState icon={FileText} title={rejected ? 'No rejected documents' : 'Nothing waiting'} message={rejected ? 'Documents you reject appear here with their reason.' : 'New uploads appear here.'} />
         ) : (
           <ul className="divide-y divide-line border-t border-line">
             {data.items.map(({ document: d, owner, vehicleNumber, reviewerName }) => (
@@ -180,7 +182,7 @@ function DocumentQueue() {
                     <Link href={`/users?id=${owner.userId}`} className="font-semibold text-primary hover:underline">{owner.name || 'Unnamed'}</Link>
                     {owner.phone ? ` · ${formatIndianPhone(owner.phone)}` : ''} · uploaded {formatDate(d.createdAt)}
                   </p>
-                  <p className="mt-1 text-danger">Reason: {d.reviewNote ?? '—'}</p>
+                  {rejected ? <p className="mt-1 text-danger">Reason: {d.reviewNote ?? '—'}</p> : null}
                   <p className="text-xs text-subtle">
                     {verificationStatusLabel[d.status]}{reviewerName ? ` by ${reviewerName}` : ''}{d.reviewedAt ? ` on ${formatDate(d.reviewedAt)}` : ''}
                   </p>

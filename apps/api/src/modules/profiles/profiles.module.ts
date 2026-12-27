@@ -12,7 +12,7 @@ import { findCity } from '@goodskart/shared-types';
 import { driverLocation, setDriverLocation } from '../../common/geo';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
-import { toDriverProfile, toSupplierProfile } from '../users/mappers';
+import { proofDocs, toDriverProfile, toSupplierProfile } from '../users/mappers';
 
 @Injectable()
 export class ProfilesService {
@@ -21,7 +21,7 @@ export class ProfilesService {
   async supplier(userId: string): Promise<SupplierProfile> {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      include: { supplier: { include: { _count: { select: { bookings: true } } } }, addresses: { where: { isDefault: true }, take: 1 } },
+      include: { supplier: { include: { _count: { select: { bookings: true } } } }, addresses: { where: { isDefault: true }, take: 1 }, documents: proofDocs },
     });
     if (!user.supplier) throw new NotFoundException({ message: 'No business profile yet', code: 'NO_PROFILE' });
     return toSupplierProfile(user.supplier, user, user.addresses[0]);
@@ -50,7 +50,7 @@ export class ProfilesService {
   }
 
   async driver(userId: string): Promise<DriverProfile> {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { driver: { include: { vehicles: true } } } });
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { driver: { include: { vehicles: true } }, documents: proofDocs } });
     if (!user.driver) throw new NotFoundException({ message: 'No driver profile yet', code: 'NO_PROFILE' });
     return toDriverProfile(user.driver, user);
   }
@@ -90,6 +90,8 @@ export class ProfilesService {
             : {}),
         },
       });
+      // An approval was for the old number.
+      if (licenceChanged) await this.prisma.document.updateMany({ where: { userId, type: 'DRIVING_LICENCE', status: 'APPROVED' }, data: { status: 'PENDING', reviewedAt: null, reviewedById: null } });
     }
     // Place a new driver at their base city until they share a current location (used by truck search).
     const saved = await this.prisma.driverProfile.findUniqueOrThrow({ where: { userId } });

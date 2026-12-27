@@ -28,7 +28,7 @@ import { truckReasons } from './auto-approve';
 import { toLicenceStatus } from './verification.service';
 
 /** Same rule as hasRcEvidence, as a database filter. */
-const withEvidence: Prisma.VehicleWhereInput = {
+export const withEvidence: Prisma.VehicleWhereInput = {
   OR: [{ registryCheck: 'MATCHED', registrySource: { not: PARIVAHAN_SOURCE } }, { documents: { some: { type: 'VEHICLE_RC', status: { not: 'REJECTED' } } } }],
 };
 const json = (d: object | null) => (d ? (d as Prisma.InputJsonValue) : Prisma.DbNull);
@@ -119,6 +119,8 @@ export class AdminVerificationService {
         where: { id },
         data: { status: input.status, reviewNote: approve ? null : (input.note ?? null), reviewedAt: new Date(), reviewedById: reviewerId },
       });
+      // The truck was approved on its RC, so the RC does not wait for a second approval.
+      if (approve) await tx.document.updateMany({ where: { vehicleId: id, type: 'VEHICLE_RC', status: 'PENDING' }, data: { status: 'APPROVED', reviewedAt: new Date(), reviewedById: reviewerId } });
       await logVerification(tx, {
         userId: v.driver.userId,
         kind: 'VEHICLE_RC',

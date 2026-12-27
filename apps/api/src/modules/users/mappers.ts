@@ -1,3 +1,4 @@
+import { hasLicenceEvidence, PARIVAHAN_SOURCE } from '@goodskart/shared-types';
 import type {
   Address,
   Booking,
@@ -15,12 +16,16 @@ import type {
 import type { Prisma } from '../../generated/prisma/client';
 import { mediaPath } from '../../common/media';
 
+/** What `hasProof` needs from the user row. */
+export const proofDocs = { select: { type: true, status: true } } satisfies Prisma.User$documentsArgs;
+
 /** Prisma include that loads everything needed to build a `Me`. */
 export const meInclude = {
   roles: true,
   supplier: { include: { _count: { select: { bookings: true } } } },
   driver: { include: { vehicles: { orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }] } } },
   addresses: { where: { isDefault: true }, take: 1 },
+  documents: proofDocs,
 } satisfies Prisma.UserInclude;
 
 export type UserWithAll = Prisma.UserGetPayload<{ include: typeof meInclude }>;
@@ -92,8 +97,20 @@ export function toDocument(d: Prisma.DocumentGetPayload<object>): DocumentRecord
 
 type DriverRow = Prisma.DriverProfileGetPayload<{ include: { vehicles: true } }>;
 type SupplierRow = Prisma.SupplierProfileGetPayload<{ include: { _count: { select: { bookings: true } } } }>;
-type UserLite = { name: string | null; phone: string | null };
+type UserLite = { name: string | null; phone: string | null; documents: DocLite[] };
+type DocLite = { type: DocumentRecord['type']; status: DocumentRecord['status'] };
 type AddressLite = { city: string; state: string } | undefined;
+
+const driverProof = (d: Pick<DriverRow, 'dlRegistryCheck' | 'dlRegistrySource'>, docs: DocLite[]) =>
+  hasLicenceEvidence({ registryCheck: d.dlRegistryCheck, registrySource: d.dlRegistrySource }, docs.filter((x) => x.type === 'DRIVING_LICENCE'));
+const supplierProof = (s: Pick<SupplierRow, 'gstin'>, docs: DocLite[]) => !!s.gstin || docs.some((x) => x.status !== 'REJECTED');
+/** The same two rules as database filters. */
+export const driverHasProof: Prisma.DriverProfileWhereInput = {
+  OR: [{ dlRegistryCheck: 'MATCHED', dlRegistrySource: { not: PARIVAHAN_SOURCE } }, { user: { documents: { some: { type: 'DRIVING_LICENCE', status: { not: 'REJECTED' } } } } }],
+};
+export const supplierHasProof: Prisma.SupplierProfileWhereInput = {
+  OR: [{ gstin: { not: null } }, { user: { documents: { some: { status: { not: 'REJECTED' } } } } }],
+};
 
 export function toDriverProfile(d: DriverRow, user: UserLite): DriverProfile {
   const primary = d.vehicles.find((v) => v.isPrimary) ?? d.vehicles[0] ?? null;
@@ -107,6 +124,7 @@ export function toDriverProfile(d: DriverRow, user: UserLite): DriverProfile {
     city: d.baseCity,
     state: d.baseState,
     kycStatus: d.kycStatus,
+    hasProof: driverProof(d, user.documents),
     kycNote: d.kycNote,
     isOnline: d.isOnline,
     rating: num(d.rating),
@@ -129,6 +147,7 @@ export function toSupplierProfile(s: SupplierRow, user: UserLite, address: Addre
     city: address?.city ?? '',
     state: address?.state ?? '',
     kycStatus: s.kycStatus,
+    hasProof: supplierProof(s, user.documents),
     kycNote: s.kycNote,
     totalBookings: s._count.bookings,
     createdAt: iso(s.createdAt),
@@ -154,6 +173,7 @@ export function toUser(u: UserWithAll): User {
     roles,
     role: persona,
     kycStatus,
+    hasProof: persona === 'DRIVER' ? !!u.driver && driverProof(u.driver, u.documents) : persona === 'SUPPLIER' ? !!u.supplier && supplierProof(u.supplier, u.documents) : false,
     hasPassword: !!u.passwordHash,
     hasGoogle: !!u.googleId,
     avatarUrl: u.avatarUrl,

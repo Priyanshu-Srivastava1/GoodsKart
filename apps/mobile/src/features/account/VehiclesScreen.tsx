@@ -12,7 +12,7 @@ import { api } from '@/lib/api';
 import { TRUCK_OPTIONS } from '@/lib/constants';
 import { errorMessage, useApi } from '@/lib/use-api';
 import { space, type Tint } from '@/theme';
-import { registryTint } from '../verification/RecordCheck';
+import { registryPill } from '../verification/RecordCheck';
 import { useForm } from './useForm';
 
 export const verificationTint: Record<VerificationStatus, Tint> = { PENDING: 'amber', APPROVED: 'green', REJECTED: 'red' };
@@ -73,6 +73,7 @@ export function VehiclesScreen() {
 
 function VehicleCard({ v, onOpen, onPhoto, onPrimary, onDelete }: { v: Vehicle; onOpen: () => void; onPhoto: () => void; onPrimary: () => void; onDelete: () => void }) {
   const { t } = useI18n();
+  const pill = registryPill(v.registryCheck, v.registrySource);
   return (
     <Card style={{ gap: space.sm }} onPress={onOpen}>
       <View style={{ flexDirection: 'row', gap: space.md }}>
@@ -85,7 +86,7 @@ function VehicleCard({ v, onOpen, onPhoto, onPrimary, onDelete }: { v: Vehicle; 
           <AppText variant="small" color="textMuted">{`${truckLabel(t, v.truckType)} · ${t('tonnes', { n: v.capacityTonnes })}${v.make ? ` · ${v.make} ${v.model ?? ''}` : ''}`}</AppText>
           <View style={{ flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' }}>
             <StatusPill label={t(`vs_${v.status}`)} tint={verificationTint[v.status]} />
-            <StatusPill label={t(`rc_${v.registryCheck}`)} tint={registryTint[v.registryCheck]} />
+            <StatusPill label={t(pill.label)} tint={pill.tint} />
           </View>
           {v.status === 'REJECTED' && v.reviewNote ? <AppText variant="small" color="danger">{t('rejectedReason', { reason: v.reviewNote })}</AppText> : null}
         </View>

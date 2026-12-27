@@ -1,4 +1,4 @@
-import { estimateFreight, type Load, type LoadForDriver, type LoadInvite, type LoadQuote, type QuoteDriverInfo, type QuoteVehicleInfo } from '@goodskart/shared-types';
+import { estimateFreight, suggestTruckType, type Load, type LoadForDriver, type LoadInvite, type LoadQuote, type QuoteDriverInfo, type QuoteVehicleInfo } from '@goodskart/shared-types';
 import type { Prisma } from '../../generated/prisma/client';
 import { mediaPath } from '../../common/media';
 import { dateOnly } from '../../common/geo';
@@ -20,7 +20,7 @@ export type LoadRow = Prisma.LoadGetPayload<{ include: typeof loadInclude }>;
 
 export function toLoad(l: LoadRow): Load {
   const addr = l.supplier.user.addresses[0];
-  const truckForEstimate = l.truckType ?? (Number(l.minCapacityTonnes) > 16 ? 'TRAILER' : Number(l.minCapacityTonnes) > 9 ? 'TRUCK_32FT' : Number(l.minCapacityTonnes) > 4 ? 'TRUCK_19FT' : 'LCV_14FT');
+  const truckForEstimate = l.truckType ?? suggestTruckType(Number(l.minCapacityTonnes));
   return {
     id: l.id,
     code: l.code,

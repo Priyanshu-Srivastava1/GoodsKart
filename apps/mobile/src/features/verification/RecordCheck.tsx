@@ -19,7 +19,11 @@ import { api } from '@/lib/api';
 import { errorMessage, useApi } from '@/lib/use-api';
 import { space, type Tint } from '@/theme';
 
-export const registryTint: Record<RegistryCheck, Tint> = { NOT_CHECKED: 'navy', MATCHED: 'green', NOT_FOUND: 'red', MISMATCH: 'red', UNAVAILABLE: 'amber' };
+const registryTint: Record<RegistryCheck, Tint> = { NOT_CHECKED: 'navy', MATCHED: 'green', NOT_FOUND: 'red', MISMATCH: 'red', UNAVAILABLE: 'amber' };
+
+/** The pill for a check. A look-up our team did by hand never claims that the government record answered us. */
+export const registryPill = (check: RegistryCheck, source: string | null): { label: StringKey; tint: Tint } =>
+  check === 'MATCHED' && source === PARIVAHAN_SOURCE ? { label: 'rc_BY_HAND', tint: 'blue' } : { label: `rc_${check}`, tint: registryTint[check] };
 
 interface Props {
   kind: VerificationKind;
@@ -103,13 +107,14 @@ export function RecordCheck({ kind, check, source, checkedAt, details, start, on
   };
 
   const provider = cfg.data?.providerLabel ?? '';
+  const pill = registryPill(check, source);
   const available = !!cfg.data?.configured && cfg.data.supports.includes(kind);
 
   return (
     <Card style={{ gap: space.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
         <AppText variant="h3" style={{ flex: 1 }}>{t(kind === 'VEHICLE_RC' ? 'step1Check' : 'step1Licence')}</AppText>
-        <StatusPill label={t(`rc_${check}`)} tint={registryTint[check]} />
+        <StatusPill label={t(pill.label)} tint={pill.tint} />
       </View>
 
       {cfg.loading ? null : !available ? (
@@ -184,7 +189,11 @@ function RecordDetails({ kind, details, source, checkedAt }: { kind: Verificatio
 
   return (
     <View style={{ gap: space.sm }}>
-      <Banner icon="check-circle" tint="green" title={t('recordFoundNote')} message={t('fromRecord', { source: registrySourceLabel(source), date: checkedAt ? shortDate(lang, checkedAt) : '' })} />
+      {source === PARIVAHAN_SOURCE ? (
+        <Banner icon="info" tint="blue" title={t('byHandNote')} message={t('byHandSub', { date: checkedAt ? shortDate(lang, checkedAt) : '' })} />
+      ) : (
+        <Banner icon="check-circle" tint="green" title={t('recordFoundNote')} message={t('fromRecord', { source: registrySourceLabel(source), date: checkedAt ? shortDate(lang, checkedAt) : '' })} />
+      )}
       {/* A check by hand has only the fields our team typed. */}
       {rows.filter(([, v]) => v || source !== PARIVAHAN_SOURCE).map(([k, v]) => (
         <KeyValue key={k} label={t(k)} value={v ?? t('notFromSource')} />

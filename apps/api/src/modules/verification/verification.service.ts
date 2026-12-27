@@ -276,6 +276,8 @@ export class VerificationService {
             : {}),
         },
       });
+      // An approval was for the old number.
+      if (changed) await tx.document.updateMany({ where: { userId, type: 'DRIVING_LICENCE', status: 'APPROVED' }, data: { status: 'PENDING', reviewedAt: null, reviewedById: null } });
       await logVerification(tx, {
         userId,
         kind: 'DRIVING_LICENCE',

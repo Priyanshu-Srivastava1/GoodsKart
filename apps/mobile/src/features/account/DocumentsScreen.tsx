@@ -18,7 +18,7 @@ const SUPPLIER_DOCS: DocumentType[] = ['GST_CERTIFICATE', 'PAN_CARD', 'AADHAAR',
 
 /** Account > Documents: upload KYC documents (photo or PDF) and see their review status. */
 export function DocumentsScreen() {
-  const { user } = useAuth();
+  const { user, reload } = useAuth();
   const t = useT();
   const types = user?.role === 'DRIVER' ? DRIVER_DOCS : SUPPLIER_DOCS;
   const q = useApi(() => api.me.documents());
@@ -41,6 +41,7 @@ export function DocumentsScreen() {
       setType(undefined);
       setNumber('');
       await q.refetch();
+      void reload();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -53,6 +54,7 @@ export function DocumentsScreen() {
     try {
       await api.me.deleteDocument(d.id);
       await q.refetch();
+      void reload();
     } catch (e) {
       setError(errorMessage(e));
     }

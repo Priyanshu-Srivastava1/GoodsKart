@@ -50,6 +50,8 @@ export interface User {
   role: UserRole | null;
   /** KYC of the persona's profile; NOT_STARTED until onboarding is submitted. */
   kycStatus: KycStatus;
+  /** Is there anything for the team to check? SUBMITTED without it means we are waiting for the user, not the other way round. */
+  hasProof: boolean;
   /** False for accounts that have only ever signed in with an SMS code. */
   hasPassword: boolean;
   /** A Google account is connected and can open this account. */
@@ -246,6 +248,8 @@ export interface DriverProfile {
   city: string;
   state: string;
   kycStatus: KycStatus;
+  /** A driving licence is uploaded (and not rejected) or shared from DigiLocker. */
+  hasProof: boolean;
   kycNote: string | null;
   isOnline: boolean;
   rating: number | null;
@@ -267,6 +271,8 @@ export interface SupplierProfile {
   city: string;
   state: string;
   kycStatus: KycStatus;
+  /** A GSTIN is given, or a document is uploaded (and not rejected). */
+  hasProof: boolean;
   kycNote: string | null;
   totalBookings: number;
   createdAt: ISODateString;

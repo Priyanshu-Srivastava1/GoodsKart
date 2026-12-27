@@ -98,7 +98,8 @@ Rules the code enforces:
 - Secrets are read from the API environment only. The app and admin get `GET /verification/config`, which says only whether a check is on and which provider.
 - Consent is versioned and recorded before any call. Checks are limited to 10 a day per user.
 - Only the driver who owns a truck can check it; only admins can see the queues and history.
-- A record check changes the truck or KYC status only through the rules in section 2a. An admin approves a truck only if it has an RC upload that is not rejected, or a matched DigiLocker record (else 400 `NO_RC_EVIDENCE`). Verifying a driver's KYC approves only the pending trucks with that evidence.
+- A record check changes the truck or KYC status only through the rules in section 2a. An admin approves a truck only if it has an RC upload that is not rejected, or a matched DigiLocker record (else 400 `NO_RC_EVIDENCE`). Approving the truck also approves its waiting RC files. A driver can be verified only with a driving licence upload that is not rejected, or a matched DigiLocker licence (else 400 `NO_LICENCE_EVIDENCE`). Verifying a driver's KYC approves only the pending trucks with that evidence.
+- A look-up an admin did by hand on Parivahan can be saved as "matches" only with the status and at least one date. The admin panel shows it as "Checked by hand", and the driver sees that our team looked it up, never "Found in the government record".
 - Changing a truck's registration number clears its record check and sends it back to review. Changing the licence number clears the licence record check.
 
 ## 5. Adding another provider (for example a direct MoRTH/NIC API)

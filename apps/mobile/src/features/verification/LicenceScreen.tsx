@@ -38,7 +38,7 @@ export function LicenceScreen() {
         <ErrorState message={q.error ?? ''} onRetry={q.refetch} />
       ) : (
         <>
-          <PageTitle eyebrow={t('verifyLicenceKicker')} title={t('drivingLicence')} subtitle={l.licenceNumber} right={user ? <StatusPill label={kycText(t, user.kycStatus)} tint={kycTint[user.kycStatus]} /> : undefined} />
+          <PageTitle eyebrow={t('verifyLicenceKicker')} title={t('drivingLicence')} subtitle={l.licenceNumber} right={user ? <StatusPill label={kycText(t, user.kycStatus, user.hasProof)} tint={kycTint[user.kycStatus]} /> : undefined} />
 
           <RecordCheck
             kind="DRIVING_LICENCE"
@@ -50,7 +50,7 @@ export function LicenceScreen() {
             onResult={q.refetch}
           />
 
-          <DocUploadCard title={t('step2Dl')} button={t('uploadDl')} docs={l.documents} upload={(file) => api.me.uploadDocument({ type: 'DRIVING_LICENCE', file, number: l.licenceNumber })} onDone={q.refetch} />
+          <DocUploadCard title={t('step2Dl')} button={t('uploadDl')} docs={l.documents} upload={(file) => api.me.uploadDocument({ type: 'DRIVING_LICENCE', file, number: l.licenceNumber })} onDone={async () => { await q.refetch(); await reload(); }} />
 
           <Card style={{ gap: space.md }}>
             <AppText variant="h3">{t('step3Details')}</AppText>

@@ -28,6 +28,7 @@ export function flow(http: Awaited<ReturnType<typeof bootApp>>['http'], sms: Cap
     await http().put(`${P}/me/driver-profile`).set(bearer(t)).send({ licenseNumber: fresh.licence(), baseCity: base, baseState: 'Maharashtra' }).expect(200);
     const v = (await http().post(`${P}/me/vehicles`).set(bearer(t)).send({ registrationNumber: fresh.reg(), truckType: 'TRUCK_19FT', capacityTonnes: 9 }).expect(201)).body;
     await http().post(`${P}/me/documents`).set(bearer(t)).field('type', 'VEHICLE_RC').field('vehicleId', v.id).attach('file', PNG, { filename: 'rc.png', contentType: 'image/png' }).expect(201);
+    await http().post(`${P}/me/documents`).set(bearer(t)).field('type', 'DRIVING_LICENCE').attach('file', PNG, { filename: 'dl.png', contentType: 'image/png' }).expect(201);
     await http().patch(`${P}/admin/users/${s.user.id}/kyc`).set(bearer(await adminToken())).send({ status: 'VERIFIED' }).expect(200);
     return { token: t, userId: s.user.id as string, vehicleId: v.id as string, registrationNumber: v.registrationNumber as string };
   }

@@ -56,6 +56,32 @@ export const session = {
   refreshToken: () => tokens?.refreshToken ?? null,
 };
 
+/** Who the stored sign-in belongs to (the user id inside its access token). Website only: another tab may have changed it. */
+function storedAccountId(): string | null {
+  try {
+    const pair = JSON.parse(globalThis.localStorage.getItem(SESSION_KEY) ?? 'null') as TokenPair | null;
+    const body = pair?.accessToken.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/');
+    return body ? ((JSON.parse(atob(body)) as { sub?: string }).sub ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Tabs share one stored sign-in. When another tab signs out, or signs in as someone else, `onChange` runs so this tab
+ * does not keep showing the old account. Returns the function that stops listening.
+ */
+export function watchOtherTabs(userId: string, onChange: () => void): () => void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return () => undefined;
+  const check = (e: StorageEvent) => {
+    if (e.key !== null && e.key !== SESSION_KEY) return;
+    if (storedAccountId() !== userId) onChange();
+    else void session.load(); // same account, newer tokens
+  };
+  window.addEventListener('storage', check);
+  return () => window.removeEventListener('storage', check);
+}
+
 export const onApiUnauthorized = (fn: () => void) => {
   unauthorizedHandler = fn;
 };

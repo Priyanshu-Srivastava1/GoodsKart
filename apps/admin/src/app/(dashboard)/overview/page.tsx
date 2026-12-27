@@ -46,7 +46,7 @@ export default function OverviewPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <AttentionTile href="/drivers" icon={ShieldAlert} tone="warning" label="KYC waiting for review" value={s?.pendingKyc} loading={stats.loading} />
           <AttentionTile href="/verification" icon={Truck} tone="warning" label="Trucks to verify" value={s?.pendingVehicles} loading={stats.loading} />
-          <AttentionTile href="/verification?tab=documents" icon={FileText} tone="warning" label="Documents to check" value={s?.pendingDocuments} loading={stats.loading} />
+          <AttentionTile href="/verification?tab=to-check" icon={FileText} tone="warning" label="Documents to check" value={s?.pendingDocuments} loading={stats.loading} />
           <AttentionTile href="/loads" icon={Boxes} tone="primary" label="Open loads looking for a truck" value={s?.openLoads} loading={stats.loading} />
           <AttentionTile href="/loads" icon={MessageSquare} tone="primary" label="Driver offers awaiting suppliers" value={s?.pendingOffers} loading={stats.loading} />
         </div>

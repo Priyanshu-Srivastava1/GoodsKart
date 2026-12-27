@@ -96,6 +96,8 @@ export class VehiclesService {
       ((input.truckType !== undefined && input.truckType !== v.truckType) || (input.capacityTonnes !== undefined && Number(input.capacityTonnes) !== Number(v.capacityTonnes)));
     const updated = await this.prisma.$transaction(async (tx) => {
       if (input.isPrimary) await tx.vehicle.updateMany({ where: { driverId: v.driverId, isPrimary: true, NOT: { id } }, data: { isPrimary: false } });
+      // An approved RC was for the old number.
+      if (reverify) await tx.document.updateMany({ where: { vehicleId: id, type: 'VEHICLE_RC', status: 'APPROVED' }, data: { status: 'PENDING', reviewedAt: null, reviewedById: null } });
       return tx.vehicle.update({
         where: { id },
         data: {

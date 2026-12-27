@@ -178,6 +178,8 @@ export const STRINGS = {
   tt_CONTAINER: ['Container', 'कंटेनर'],
   tt_TANKER: ['Tanker', 'टैंकर'],
   anyTruck: ['Any truck', 'कोई भी ट्रक'],
+  tooSmallFor: ['Too small for {w}', '{w} के लिए छोटा'],
+  truckTooSmall: ['This truck is too small for the weight. Pick a bigger one, or any truck.', 'यह ट्रक इस वज़न के लिए छोटा है। बड़ा ट्रक या "कोई भी ट्रक" चुनें।'],
 
   // ---------- goods categories (values stay in English in the database)
   gc_FMCG: ['Boxes / Cartons', 'डिब्बे / कार्टन'],
@@ -444,6 +446,7 @@ export const STRINGS = {
   vs_REJECTED: ['Needs changes', 'बदलाव ज़रूरी'],
   rc_NOT_CHECKED: ['Record not checked', 'रिकॉर्ड जाँचा नहीं'],
   rc_MATCHED: ['Found in govt record', 'सरकारी रिकॉर्ड में मिला'],
+  rc_BY_HAND: ['Checked by our team', 'हमारी टीम ने जाँचा'],
   rc_NOT_FOUND: ['Not found in record', 'रिकॉर्ड में नहीं मिला'],
   rc_MISMATCH: ['Record does not match', 'रिकॉर्ड मेल नहीं खाता'],
   rc_UNAVAILABLE: ['Team will check', 'टीम जाँच करेगी'],
@@ -470,6 +473,8 @@ export const STRINGS = {
   openAgain: ['Open {name} again', '{name} फिर से खोलें'],
   fromRecord: ['From government record ({source}), {date}', 'सरकारी रिकॉर्ड से ({source}), {date}'],
   notFromSource: ['Not available from this source', 'इस स्रोत से उपलब्ध नहीं'],
+  byHandNote: ['Our team looked this number up on Parivahan', 'हमारी टीम ने यह नंबर परिवहन वेबसाइट पर देखा'],
+  byHandSub: ['Details noted by our team, {date}', 'जानकारी हमारी टीम ने लिखी, {date}'],
   recordFoundNote: ['Found in the government record', 'सरकारी रिकॉर्ड में मिल गया'],
   f_registrationNumber: ['Registration number', 'रजिस्ट्रेशन नंबर'],
   f_registrationDate: ['Registration date', 'रजिस्ट्रेशन तारीख'],

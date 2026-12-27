@@ -400,7 +400,7 @@ export function DriverHome() {
           </View>
         </>
       ) : null}
-      <KycBanner status={user?.kycStatus} role="DRIVER" />
+      <KycBanner status={user?.kycStatus} hasProof={user?.hasProof} role="DRIVER" />
 
       {requests.length ? (
         <Pressable onPress={() => router.push(`/market/load/${requests[0]!.loadId}`)} accessibilityRole="button">

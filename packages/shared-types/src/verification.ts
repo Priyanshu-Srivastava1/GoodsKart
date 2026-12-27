@@ -19,6 +19,9 @@ export const hasRcEvidence = (
   rcDocuments: { status: VerificationStatus }[],
 ): boolean => (v.registryCheck === 'MATCHED' && v.registrySource !== PARIVAHAN_SOURCE) || rcDocuments.some((d) => d.status !== 'REJECTED');
 
+/** May this driver be verified? The same rule for the driving licence: an upload, or a record they shared themselves. */
+export const hasLicenceEvidence = hasRcEvidence;
+
 /**
  * Consent shown to the driver before any government record check. The API stores the version
  * with each consent, so change VERIFICATION_CONSENT_VERSION whenever the words change.
