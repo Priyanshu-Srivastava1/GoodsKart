@@ -20,7 +20,7 @@ export async function verifyPassword(password: string, stored: string | null | u
 }
 
 export const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
-export const hmac = (secret: string, v: string) => createHmac('sha256', secret).update(v).digest('hex');
+export const hmac = (secret: string, v: string | Buffer) => createHmac('sha256', secret).update(v).digest('hex');
 export const randomToken = (bytes = 48) => randomBytes(bytes).toString('base64url');
 
 export function safeEqualHex(a: string, b: string): boolean {

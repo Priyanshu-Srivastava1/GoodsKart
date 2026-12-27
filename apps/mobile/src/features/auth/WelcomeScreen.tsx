@@ -1,6 +1,7 @@
 import { indianPhoneSchema } from '@goodskart/validation';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import type { PhoneLoginMethod } from '@goodskart/shared-types';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText, Banner, Button, GoogleLogo, Icon, PasswordField, Screen, Segmented, TextField } from '@/components/ui';
 import { LangChooser, useT } from '@/i18n';
@@ -11,13 +12,14 @@ import { requestPhoneCode } from './firebase-phone';
 import { googleAvailable, googleIdToken } from './google';
 import { newPasswordError } from './password-check';
 import { errorCode, phoneError, setNewPassword } from './phone-challenge';
+import { phoneLoginMethod, startWhatsappLogin } from './whatsapp-login';
 import { colors, radius, space } from '@/theme';
 
 type Mode = 'signin' | 'signup' | 'code' | 'reset';
 
 /**
- * Sign in or create an account with a mobile number and a password. An SMS code is the other way in, and the way back
- * in after a forgotten password. On a computer screen a short "what is GoodsKart" panel sits on the left.
+ * Sign in or create an account with a mobile number and a password. A WhatsApp message (or an SMS code: the server picks)
+ * is the other way in, and the way back in after a forgotten password. On a computer screen a short "what is GoodsKart" panel sits on the left.
  */
 export function WelcomeScreen() {
   const t = useT();
@@ -30,10 +32,17 @@ export function WelcomeScreen() {
   const [serverError, setServerError] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [method, setMethod] = useState<PhoneLoginMethod>();
   const sending = useRef(false);
 
+  useEffect(() => {
+    phoneLoginMethod().then(setMethod, () => undefined);
+  }, []);
+
   const choosing = mode === 'signup' || mode === 'reset';
-  const sms = mode === 'code' || mode === 'reset';
+  /** Proving the number instead of typing a password. */
+  const proving = mode === 'code' || mode === 'reset';
+  const whatsapp = method === 'whatsapp';
 
   const go = (next: Mode) => {
     setMode(next);
@@ -62,7 +71,10 @@ export function WelcomeScreen() {
     sending.current = true;
     setLoading(true);
     try {
-      if (sms) {
+      if (proving && (await phoneLoginMethod()) === 'whatsapp') {
+        await startWhatsappLogin(phone, mode === 'reset' ? form.password : undefined);
+        router.push({ pathname: '/whatsapp', params: { phone } });
+      } else if (proving) {
         setNewPassword(mode === 'reset' ? { phone, password: form.password } : undefined);
         await requestPhoneCode(phone);
         router.push({ pathname: '/verify', params: { phone } });
@@ -111,8 +123,8 @@ export function WelcomeScreen() {
         <View style={{ gap: space.sm }}>
           {/* Next to the button, so it is seen even when a long form is scrolled. */}
           {serverError ? <Banner icon="alert-circle" tint="red" title={serverError} /> : null}
-          <Button title={t(sms ? 'getOtp' : mode === 'signup' ? 'createAccount' : 'signIn')} loading={loading} onPress={submit} disabled={googleBusy} />
-          {sms ? <AppText variant="caption" color="textMuted" align="center">{t('smsNote')}</AppText> : null}
+          <Button title={t(proving ? (whatsapp ? 'waContinue' : 'getOtp') : mode === 'signup' ? 'createAccount' : 'signIn')} loading={loading} onPress={submit} disabled={googleBusy} />
+          {proving ? <AppText variant="caption" color="textMuted" align="center">{t(whatsapp ? 'waNote' : 'smsNote')}</AppText> : null}
         </View>
       }>
       {/* Language first, in both scripts, so a Hindi reader can switch before reading anything else. */}
@@ -143,7 +155,7 @@ export function WelcomeScreen() {
       {mode === 'reset' ? (
         <View style={{ gap: space.xs }}>
           <AppText variant="h2">{t('forgotPassword')}</AppText>
-          <AppText variant="body" color="textMuted">{t('forgotSub')}</AppText>
+          <AppText variant="body" color="textMuted">{t(whatsapp ? 'waForgotSub' : 'forgotSub')}</AppText>
         </View>
       ) : (
         <Segmented
@@ -152,9 +164,10 @@ export function WelcomeScreen() {
           options={[{ value: 'signin', label: t('signIn') }, { value: 'signup', label: t('createAccount') }]}
         />
       )}
-      {googleAvailable && !sms ? (
+      {(googleAvailable || whatsapp) && !proving ? (
         <View style={{ gap: space.lg }}>
-          <Button title={t('continueGoogle')} variant="secondary" left={<GoogleLogo />} loading={googleBusy} disabled={loading} onPress={google} />
+          {googleAvailable ? <Button title={t('continueGoogle')} variant="secondary" left={<GoogleLogo />} loading={googleBusy} disabled={loading} onPress={google} /> : null}
+          {whatsapp ? <Button title={t('waContinue')} variant="secondary" left={<Icon name="message-circle" size={20} color="success" />} disabled={loading || googleBusy} onPress={() => go('code')} /> : null}
           <View style={styles.or}>
             <View style={styles.orLine} />
             <AppText variant="caption" color="textMuted">{t('or')}</AppText>
@@ -195,7 +208,7 @@ export function WelcomeScreen() {
       {mode === 'signup' ? null : (
         <View style={styles.links}>
           {mode === 'signin' ? <TextLink label={t('forgotPassword')} onPress={() => go('reset')} /> : null}
-          <TextLink label={t(mode === 'signin' ? 'useSmsCode' : 'usePassword')} onPress={() => go(mode === 'signin' ? 'code' : 'signin')} />
+          {mode === 'signin' && whatsapp ? null : <TextLink label={t(mode === 'signin' ? 'useSmsCode' : 'usePassword')} onPress={() => go(mode === 'signin' ? 'code' : 'signin')} />}
         </View>
       )}
       <AppText variant="caption" color="textSubtle">{t('termsNote')}</AppText>

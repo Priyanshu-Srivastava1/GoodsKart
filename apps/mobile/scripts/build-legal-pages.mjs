@@ -47,7 +47,7 @@ const pages = {
 <h2>1. What ${B} does</h2>
 <p>${B} is an online marketplace that connects people and businesses who need goods moved ("Suppliers") with truck owners and drivers ("Drivers"). Suppliers post loads, Drivers offer trucks, and the two agree a trip through the Platform. ${B} provides the listing, booking, tracking and payment tools. Unless a booking says otherwise, the Driver carries the goods and is responsible for the transport.</p>
 <h2>2. Accounts</h2>
-<p>You sign in with your own Indian mobile number and a password you choose, a one-time code sent by SMS, or your Google account. You must be 18 or older, give true details, and keep your password and phone secure. Drivers must upload a valid driving licence, vehicle RC and other documents we ask for, and keep them up to date. We may verify documents and may suspend accounts that give false information or misuse the Platform.</p>
+<p>You sign in with your own Indian mobile number and a password you choose, a one-time code by SMS or WhatsApp, or your Google account. You must be 18 or older, give true details, and keep your password and phone secure. Drivers must upload a valid driving licence, vehicle RC and other documents we ask for, and keep them up to date. We may verify documents and may suspend accounts that give false information or misuse the Platform.</p>
 <h2>3. Bookings and fares</h2>
 <p>The fare is shown before a Supplier confirms a booking. Prices are in Indian Rupees (INR) and include applicable taxes unless stated. Loading, unloading, tolls, waiting charges and similar extras are as agreed in the booking.</p>
 <h2>4. Payments</h2>
@@ -78,7 +78,7 @@ const pages = {
 <h2>Why we use it</h2>
 <p>To create your account and sign you in, verify Drivers, match loads and trucks, show live tracking, take payments and refunds, send booking messages and OTPs, prevent fraud, and meet legal duties (for example tax records).</p>
 <h2>Who we share it with</h2>
-<p>The other party in your booking (for example the Driver's name, phone and truck number with the Supplier); service providers who work for us (Razorpay for payments, SMS providers for OTPs, Google Maps for maps and routes, our hosting provider); and authorities when the law requires. We do not sell personal data.</p>
+<p>The other party in your booking (for example the Driver's name, phone and truck number with the Supplier); service providers who work for us (Razorpay for payments, SMS providers for OTPs, WhatsApp (Meta) if you confirm your number with a WhatsApp message, Google Maps for maps and routes, our hosting provider); and authorities when the law requires. We do not sell personal data.</p>
 <h2>How long we keep it</h2>
 <p>While your account is open, and after that only as long as tax, accounting or legal rules require (usually up to 8 years for payment records). Live location points are kept only for the trip record.</p>
 <h2>Your choices</h2>

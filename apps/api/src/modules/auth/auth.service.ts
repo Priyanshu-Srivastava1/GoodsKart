@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
-import type { AuthSession, OtpRequestResponse } from '@goodskart/shared-types';
+import type { AuthSession, OtpRequestResponse, WhatsappLoginResult } from '@goodskart/shared-types';
 import type { ChangePasswordInput, PasswordSignUpInput } from '@goodskart/validation';
 import type { AuthUser } from '../../common/auth';
 import { AttemptLimiter } from '../../common/attempt-limiter';
@@ -12,6 +12,7 @@ import { OtpService } from './otp.service';
 import { FirebaseGoogleService } from './firebase-google.service';
 import { FirebasePhoneService } from './firebase-phone.service';
 import { TokenService, type ClientInfo } from './token.service';
+import { WhatsappLoginService } from './whatsapp-login.service';
 
 /** Wrong admin passwords allowed per 15 minutes: from one address, and for one account from everywhere. */
 const ADMIN_TRIES_PER_ADDRESS = 5;
@@ -45,6 +46,7 @@ export class AuthService {
     private readonly tokens: TokenService,
     private readonly firebase: FirebasePhoneService,
     private readonly google: FirebaseGoogleService,
+    private readonly whatsapp: WhatsappLoginService,
   ) {}
 
   requestOtp(phone: string, client: ClientInfo): Promise<OtpRequestResponse> {
@@ -67,6 +69,13 @@ export class AuthService {
 
   async firebaseLogin(idToken: string, client: ClientInfo, newPassword?: string): Promise<AuthSession> {
     return this.phoneSession(await this.firebase.verify(idToken), client, {}, newPassword);
+  }
+
+  /** Signs in once the person's WhatsApp message has arrived; until then says what we are waiting for. */
+  async whatsappFinish(secret: string, client: ClientInfo, newPassword?: string): Promise<WhatsappLoginResult> {
+    const result = await this.whatsapp.finish(secret);
+    if (!('phone' in result)) return result;
+    return { status: 'done', session: await this.phoneSession(result.phone, client, {}, newPassword) };
   }
 
   /**

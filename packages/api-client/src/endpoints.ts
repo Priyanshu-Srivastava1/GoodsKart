@@ -15,6 +15,9 @@ import type {
   Me,
   OtpRequestResponse,
   Paginated,
+  PhoneLoginMethod,
+  WhatsappLoginResult,
+  WhatsappLoginStart,
   SupplierHomeSummary,
   SupplierProfile,
   TokenPair,
@@ -141,6 +144,11 @@ export function createEndpoints(http: HttpClient) {
       google: (idToken: string) => http.post<AuthSession>('/auth/google', { idToken }),
       /** `newPassword` also resets the password ("forgot password"). */
       firebasePhone: (idToken: string, newPassword?: string) => http.post<AuthSession>('/auth/firebase/phone', { idToken, newPassword }),
+      /** Which way a mobile number is proven right now (server setting PHONE_LOGIN). */
+      phoneLogin: () => http.get<{ method: PhoneLoginMethod }>('/auth/phone-login'),
+      whatsappStart: (phone: string) => http.post<WhatsappLoginStart>('/auth/whatsapp/start', { phone }),
+      /** Ask again every few seconds until the message has arrived. */
+      whatsappFinish: (secret: string, newPassword?: string) => http.post<WhatsappLoginResult>('/auth/whatsapp/finish', { secret, newPassword }),
       verifyOtp: (phone: string, code: string, newPassword?: string) => http.post<AuthSession>('/auth/otp/verify', { phone, code, newPassword }),
       register: (body: { name: string; phone: string; email?: string }) =>
         http.post<OtpRequestResponse>('/auth/register', { ...body, acceptTerms: true }),

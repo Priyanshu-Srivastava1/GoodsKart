@@ -36,6 +36,15 @@ services:
       # The one Google account that may open the admin panel with "Continue with Google". Empty = off.
       - key: ADMIN_GOOGLE_EMAIL
         sync: false
+      # Mobile number sign-in: whatsapp (needs the three values below, SMS until they are set) or sms. docs/whatsapp-login.md
+      - key: PHONE_LOGIN
+        value: whatsapp
+      - key: WHATSAPP_NUMBER
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
       - key: FIREBASE_PROJECT_ID
         value: goodskart-33e44
       - key: WEBSITE_URL

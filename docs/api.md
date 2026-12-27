@@ -40,6 +40,10 @@ Base URL: `http://localhost:4000/api/v1`. JSON in, JSON out.
 | POST | `/auth/password/sign-in` | public | `{ phone, password }` | `AuthSession`; 401 `BAD_CREDENTIALS` |
 | POST | `/auth/google` | public | `{ idToken }` (Firebase, Google provider) | `AuthSession`; makes the account the first time, without a phone |
 | POST | `/auth/firebase/phone` | public | `{ idToken, newPassword? }` (`newPassword` resets the password) | `AuthSession` (tokens + user + needsOnboarding) |
+| GET | `/auth/phone-login` | public | | `{ method }`: `whatsapp` or `sms` (server setting `PHONE_LOGIN`) |
+| POST | `/auth/whatsapp/start` | public | `{ phone }` | `WhatsappLoginStart`: the code to send, our number, and a secret for this browser; 503 `WHATSAPP_OFF` |
+| POST | `/auth/whatsapp/finish` | public | `{ secret, newPassword? }` | `WhatsappLoginResult`: `waiting`, `wrong_number`, `hidden_number`, or `done` with the `AuthSession`; 400 `WHATSAPP_EXPIRED` |
+| GET / POST | `/auth/whatsapp/webhook` | Meta only | POST signed with the app secret | |
 | POST | `/auth/admin/login` | public | `{ email, password }` | `AuthSession` |
 | POST | `/auth/admin/google` | public | `{ idToken }` (Firebase, Google provider) | `AuthSession` for the admin account; 403 unless the Google email is `ADMIN_GOOGLE_EMAIL` |
 | POST | `/auth/refresh` | public | `{ refreshToken }` | `TokenPair` (rotated) |

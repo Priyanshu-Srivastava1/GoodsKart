@@ -341,6 +341,23 @@ export interface OtpRequestResponse {
   devCode?: string;
 }
 
+/** How a mobile number is proven at sign-in: the person sends us a WhatsApp message, or we send an SMS code. */
+export type PhoneLoginMethod = 'whatsapp' | 'sms';
+
+export interface WhatsappLoginStart {
+  /** Kept by this browser only; exchanges the confirmed number for a session. */
+  secret: string;
+  /** Must be inside the WhatsApp message, e.g. GK-7KQ2M9XF. */
+  code: string;
+  /** Our WhatsApp number with country code, digits only. */
+  number: string;
+  expiresInSeconds: number;
+}
+
+export type WhatsappLoginResult =
+  | { status: 'waiting' | 'wrong_number' | 'hidden_number' }
+  | { status: 'done'; session: AuthSession };
+
 export interface TokenPair {
   accessToken: string;
   accessTokenExpiresAt: ISODateString;

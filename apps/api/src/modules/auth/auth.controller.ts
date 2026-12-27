@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, NotFoundException, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, HttpCode, NotFoundException, Post, Query, Req, UseGuards, type RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
 import {
   adminLoginSchema,
@@ -10,6 +10,7 @@ import {
   registerSchema,
   requestOtpSchema,
   verifyOtpSchema,
+  whatsappFinishSchema,
   type AdminLoginInput,
   type FirebasePhoneInput,
   type PasswordSignInInput,
@@ -17,11 +18,14 @@ import {
   type RegisterInput,
   type RequestOtpInput,
   type VerifyOtpInput,
+  type WhatsappFinishInput,
 } from '@goodskart/validation';
 import { CurrentUser, Public, type AuthUser } from '../../common/auth';
 import { ZodPipe } from '../../common/zod.pipe';
+import { phoneLoginMethod } from '../../config/config';
 import { AuthService } from './auth.service';
 import { TokenService, type ClientInfo } from './token.service';
+import { WhatsappLoginService } from './whatsapp-login.service';
 
 export const clientInfo = (req: Request): ClientInfo => ({ ip: req.ip, userAgent: req.headers['user-agent'] });
 
@@ -38,7 +42,45 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly tokens: TokenService,
+    private readonly whatsapp: WhatsappLoginService,
   ) {}
+
+  @Public()
+  @Get('phone-login')
+  phoneLogin() {
+    return { method: phoneLoginMethod() };
+  }
+
+  @Public()
+  @Post('whatsapp/start')
+  @HttpCode(200)
+  whatsappStart(@Body(new ZodPipe(requestOtpSchema)) body: RequestOtpInput, @Req() req: Request) {
+    return this.whatsapp.start(body.phone, req.ip);
+  }
+
+  @Public()
+  @Post('whatsapp/finish')
+  @HttpCode(200)
+  whatsappFinish(@Body(new ZodPipe(whatsappFinishSchema)) body: WhatsappFinishInput, @Req() req: Request) {
+    return this.auth.whatsappFinish(body.secret, clientInfo(req), body.newPassword);
+  }
+
+  /** Meta calls this once, when the webhook address is saved on its page. */
+  @Public()
+  @Get('whatsapp/webhook')
+  @Header('Content-Type', 'text/plain')
+  whatsappWebhookCheck(@Query() query: Record<string, unknown>) {
+    return this.whatsapp.webhookChallenge(query);
+  }
+
+  /** Every message people send to our WhatsApp number. */
+  @Public()
+  @Post('whatsapp/webhook')
+  @HttpCode(200)
+  async whatsappWebhook(@Req() req: RawBodyRequest<Request>, @Headers('x-hub-signature-256') signature?: string) {
+    await this.whatsapp.receive(req.rawBody, signature);
+    return { ok: true };
+  }
 
   @Public()
   @Post('firebase/phone')

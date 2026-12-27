@@ -42,6 +42,20 @@ export const config = {
     maxAttempts: 5,
     devLog: process.env.OTP_DEV_LOG === 'true' && process.env.NODE_ENV !== 'production',
   },
+  /**
+   * How a mobile number is proven at sign-in. PHONE_LOGIN=sms sends an SMS code (Firebase). Anything else uses WhatsApp
+   * as soon as its three values are set, and SMS until then. See phoneLoginMethod().
+   */
+  phoneLogin: (process.env.PHONE_LOGIN ?? 'whatsapp').trim().toLowerCase(),
+  whatsapp: {
+    /** Our own WhatsApp number, digits only with country code. People send their sign-in code to it. */
+    number: (process.env.WHATSAPP_NUMBER ?? '').replace(/\D/g, '').replace(/^(?=[6-9]\d{9}$)/, '91'),
+    /** Meta app secret: proves an incoming message really comes from WhatsApp. */
+    appSecret: (process.env.WHATSAPP_APP_SECRET ?? '').trim(),
+    /** Any words you choose; typed once more on the Meta webhook page. */
+    verifyToken: (process.env.WHATSAPP_VERIFY_TOKEN ?? '').trim(),
+    ttlSeconds: 10 * 60,
+  },
   sms: {
     provider: (process.env.SMS_PROVIDER ?? 'console').trim().toLowerCase() as 'console' | 'msg91' | 'fast2sms',
     msg91AuthKey: process.env.MSG91_AUTH_KEY ?? '',
@@ -134,3 +148,8 @@ export const config = {
   /** Where the hosted checkout sends the phone back to after paying (phone app). The website passes its own page. */
   appReturnUrl: (process.env.PAYMENTS_APP_RETURN_URL ?? 'goodskart://payment-done').trim(),
 };
+
+export function phoneLoginMethod(): 'whatsapp' | 'sms' {
+  const { number, appSecret, verifyToken } = config.whatsapp;
+  return config.phoneLogin !== 'sms' && number && appSecret && verifyToken ? 'whatsapp' : 'sms';
+}

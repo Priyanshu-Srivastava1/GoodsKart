@@ -28,6 +28,7 @@
     "expo-web-browser": "~58.1.0",
     "firebase": "^13.5.0",
     "leaflet": "^1.9.4",
+    "qrcode-generator": "^2.0.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",

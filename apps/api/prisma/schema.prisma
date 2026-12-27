@@ -91,6 +91,32 @@ model OtpChallenge {
   @@index([phone, createdAt])
 }
 
+/// "Sign in with WhatsApp": the person sends us a code from their own WhatsApp, which proves the number.
+model WhatsappLogin {
+  id         String    @id @default(uuid()) @db.Uuid
+  /// The number typed on the sign-in page. Only a message from this number counts.
+  phone      String
+  /// HMAC-SHA256(OTP_SECRET, code). The code travels in the WhatsApp message.
+  codeHash   String    @unique
+  /// SHA-256 of the secret kept by the browser that asked. The code alone never signs anyone in.
+  secretHash String    @unique
+  state      WhatsappLoginState @default(WAITING)
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([expiresAt])
+}
+
+enum WhatsappLoginState {
+  WAITING
+  /// The code came from a different number.
+  WRONG_NUMBER
+  /// WhatsApp did not tell us the sender's number (people with a WhatsApp username can hide it).
+  HIDDEN_NUMBER
+  CONFIRMED
+}
+
 /// Opaque refresh tokens, stored hashed, rotated on every use. `familyId` groups a login session
 /// so that reuse of an already-rotated token revokes the whole family.
 model RefreshToken {

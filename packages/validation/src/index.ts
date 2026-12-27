@@ -62,6 +62,7 @@ export const requestOtpSchema = z.object({ phone: indianPhoneSchema });
 export const firebaseTokenSchema = z.object({ idToken: z.string().min(1).max(16384) }).strict();
 /** `newPassword` = "forgot password": whoever proves the number may choose a new password. */
 export const firebasePhoneSchema = firebaseTokenSchema.extend({ newPassword: newPasswordSchema.optional() }).strict();
+export const whatsappFinishSchema = z.object({ secret: z.string().min(20).max(200), newPassword: newPasswordSchema.optional() }).strict();
 export const verifyOtpSchema = z.object({ phone: indianPhoneSchema, code: otpSchema, newPassword: newPasswordSchema.optional() });
 
 export const registerSchema = z.object({
@@ -263,6 +264,7 @@ export const verificationLogQuerySchema = listQuerySchema.extend({
 });
 
 export type RequestOtpInput = z.infer<typeof requestOtpSchema>;
+export type WhatsappFinishInput = z.infer<typeof whatsappFinishSchema>;
 export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
 export type FirebasePhoneInput = z.infer<typeof firebasePhoneSchema>;
 export type PasswordSignUpInput = z.infer<typeof passwordSignUpSchema>;

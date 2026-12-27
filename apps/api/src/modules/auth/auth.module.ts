@@ -6,10 +6,11 @@ import { FirebasePhoneService } from './firebase-phone.service';
 import { OtpService } from './otp.service';
 import { smsSenderProvider } from './sms/sms.sender';
 import { TokenService } from './token.service';
+import { WhatsappLoginService } from './whatsapp-login.service';
 
 @Module({
   controllers: [AuthController],
-  providers: [AuthService, FirebaseGoogleService, FirebasePhoneService, OtpService, TokenService, smsSenderProvider],
+  providers: [AuthService, FirebaseGoogleService, FirebasePhoneService, OtpService, TokenService, WhatsappLoginService, smsSenderProvider],
   exports: [AuthService, TokenService],
 })
 export class AuthModule {}

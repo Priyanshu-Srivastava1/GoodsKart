@@ -40,6 +40,11 @@ Errors always come back as `{ statusCode, message, code }` (see `HttpErrorFilter
 - Firebase sends and verifies the code. The app exchanges its ID token at `/auth/firebase/phone`. The API verifies the project, phone provider and Indian number before issuing a GoodsKart session.
 - The local OTP tools support console, Fast2SMS and MSG91 senders. Their endpoints are enabled for the test suite or with `LOCAL_OTP_TOOLS=true` in development.
 
+**Mobile: WhatsApp message.** Replaces the SMS code while `PHONE_LOGIN` is `whatsapp` and the three `WHATSAPP_` values are set ([guide](whatsapp-login.md)).
+- We send nothing. The page shows a code, the person sends it to our WhatsApp number, and Meta's signed webhook tells us which number it came from.
+- A sign-in needs the message from the typed number and a secret that only the asking browser holds. `WhatsappLogin` stores hashes of both; a code lives 10 minutes and works once.
+- What it can't stop: someone who talks a person into sending the message for them, as with reading out an SMS code. The message itself warns about this.
+
 **Tokens.**
 - The access JWT lasts 15 min.
 - The refresh token lasts 30 days and rotates on every use. Only its hash is stored, and reuse revokes the token family.
