@@ -22,8 +22,8 @@ Use a number that is not on WhatsApp or WhatsApp Business. Its SIM must be able 
 3. Set the four settings above on the API and let it restart.
 4. On the same Production setup page, open **Configure Webhooks**: callback URL `https://<API address>/api/v1/auth/whatsapp/webhook`, your verify token, **Verify and save**. Then subscribe to **messages**.
 5. The wizard does not finish the registration. Run `scripts/connect-whatsapp.ps1`: it registers the number and connects its messages to the app. It asks for the access token and the two IDs shown on **API Setup**.
-6. In **App settings > Basic**, add the privacy policy address, an icon and a category. Then choose **Publish**: an unpublished app may not pass on messages from the public.
-7. Sign in on the website from a phone that has nothing to do with the app.
+6. In **App settings > Basic**, add the privacy policy address, an icon and a category. Then choose **Publish**: Meta passes on no real messages, not even yours, until the app is published.
+7. Sign in on the website with WhatsApp.
 
 ## If a message does not arrive
 

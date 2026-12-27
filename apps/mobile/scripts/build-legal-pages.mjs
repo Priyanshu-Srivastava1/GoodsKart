@@ -15,6 +15,9 @@ const L = esc(d.legalName);
 const gst = d.gstin ? `<br>GSTIN: ${esc(d.gstin)}` : '';
 const mail = `<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>`;
 
+// No phone in details.json: the pages show the email only.
+const phone = esc(d.phone ?? '');
+
 const nav = [
   ['terms', 'Terms'], ['privacy', 'Privacy'], ['refund', 'Refunds & Cancellation'], ['shipping', 'Service Delivery'], ['contact', 'Contact'],
 ];
@@ -36,14 +39,14 @@ nav{font-size:14px;margin:0 0 18px;line-height:2}a{color:#1E5EFF}footer{text-ali
 <main><nav>${links}</nav><h1>${title}</h1><p class="muted">Last updated: ${esc(d.updated)}</p>
 ${body}
 </main>
-<footer>${B} is operated by ${L}, ${esc(d.address)}. Support: ${mail} · ${esc(d.phone)}</footer>
+<footer>${B} is operated by ${L}, ${esc(d.address)}. Support: ${mail}${phone && ` · ${phone}`}</footer>
 </body></html>
 `;
 }
 
 const pages = {
   terms: ['Terms and Conditions', `
-<p>These terms apply to the ${B} website and app (the "Platform"), operated by ${L} ("${B}", "we", "us"), a ${esc(d.businessType)} at ${esc(d.address)}. By creating an account or using the Platform you agree to them.</p>
+<p>These terms apply to the ${B} website and app (the "Platform"), operated by ${L} ("${B}", "we", "us"), ${esc(d.businessType)} at ${esc(d.address)}. By creating an account or using the Platform you agree to them.</p>
 <h2>1. What ${B} does</h2>
 <p>${B} is an online marketplace that connects people and businesses who need goods moved ("Suppliers") with truck owners and drivers ("Drivers"). Suppliers post loads, Drivers offer trucks, and the two agree a trip through the Platform. ${B} provides the listing, booking, tracking and payment tools. Unless a booking says otherwise, the Driver carries the goods and is responsible for the transport.</p>
 <h2>2. Accounts</h2>
@@ -63,7 +66,7 @@ const pages = {
 <h2>9. Law and disputes</h2>
 <p>These terms are governed by the laws of India. Courts at ${esc(d.city)}, ${esc(d.state)} have jurisdiction. Please contact us first at ${mail}; we aim to resolve complaints within 30 days.</p>
 <h2>10. Grievance officer</h2>
-<p>Under the Information Technology Act, 2000 and the Consumer Protection (E-Commerce) Rules, 2020, complaints can be sent to our grievance officer at ${mail}, ${esc(d.phone)}, ${esc(d.address)}. We acknowledge complaints within 48 hours.</p>`],
+<p>Under the Information Technology Act, 2000 and the Consumer Protection (E-Commerce) Rules, 2020, complaints can be sent to our grievance officer at ${mail}${phone && `, ${phone}`}, ${esc(d.address)}. We acknowledge complaints within 48 hours.</p>`],
 
   privacy: ['Privacy Policy', `
 <p>This policy explains how ${L} ("${B}") collects and uses personal data on the ${B} Platform, in line with the Digital Personal Data Protection Act, 2023 and the Information Technology Act, 2000.</p>
@@ -86,7 +89,7 @@ const pages = {
 <h2>Security</h2>
 <p>Data is sent over HTTPS, stored on secured servers, and access is limited to staff who need it.</p>
 <h2>Contact</h2>
-<p>Grievance officer: ${mail}, ${esc(d.phone)}, ${esc(d.address)}.</p>`],
+<p>Grievance officer: ${mail}${phone && `, ${phone}`}, ${esc(d.address)}.</p>`],
 
   refund: ['Refund and Cancellation Policy', `
 <p>This policy applies to payments made on ${B} to ${L} for truck bookings.</p>
@@ -104,7 +107,7 @@ const pages = {
 <h2>How refunds are paid</h2>
 <p>Refunds go back to the original payment method (card, UPI, net banking or wallet) through Razorpay. Once we approve a refund it is started within 2 working days and normally reaches you within 5 to 7 working days, depending on your bank.</p>
 <h2>How to ask</h2>
-<p>Write to ${mail} or call ${esc(d.phone)} (${esc(d.hours)}) with your booking number.</p>`],
+<p>Write to ${mail} ${phone && `or call ${phone} (${esc(d.hours)}) `}with your booking number.</p>`],
 
   shipping: ['Shipping and Service Delivery Policy', `
 <p>${B} does not ship physical products. It is a service: booking a truck to move your goods.</p>
@@ -115,12 +118,12 @@ const pages = {
 <h2>Service area</h2>
 <p>Bookings can be made across India, subject to a truck being available for the route.</p>
 <h2>Delays or problems</h2>
-<p>Contact us at ${mail} or ${esc(d.phone)} and we will help with the Driver and, where our <a href="/refund.html">Refund Policy</a> applies, with a refund.</p>`],
+<p>Contact us at ${mail}${phone && ` or ${phone}`} and we will help with the Driver and, where our <a href="/refund.html">Refund Policy</a> applies, with a refund.</p>`],
 
   contact: ['Contact Us', `
 <p>We are happy to help with bookings, payments, refunds or your account.</p>
 <p><b>${L}</b><br>${esc(d.address)}${gst}</p>
-<p>Email: ${mail}<br>Phone: ${esc(d.phone)}<br>Hours: ${esc(d.hours)}</p>
+<p>Email: ${mail}${phone && `<br>Phone: ${phone}`}<br>Hours: ${esc(d.hours)}</p>
 <p>Please include your booking number if your question is about a booking. We reply within 1 working day.</p>
 <h2>Grievance officer</h2>
 <p>Complaints under the IT Act and Consumer Protection (E-Commerce) Rules: ${mail}. We acknowledge within 48 hours and aim to resolve within 30 days.</p>`],
