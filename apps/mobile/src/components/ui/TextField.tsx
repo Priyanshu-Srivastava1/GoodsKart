@@ -1,5 +1,5 @@
-import { forwardRef, useState, type ComponentRef } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { forwardRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { colors, fonts, radius, space } from '@/theme';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
@@ -11,10 +11,12 @@ export interface TextFieldProps extends TextInputProps {
   prefix?: string;
   icon?: IconName;
   optional?: boolean;
+  /** Something to press at the end of the field. */
+  right?: ReactNode;
 }
 
 export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldProps>(function TextField(
-  { label, error, hint, prefix, icon, optional, style, onFocus, onBlur, ...rest },
+  { label, error, hint, prefix, icon, optional, right, style, onFocus, onBlur, ...rest },
   ref,
 ) {
   const [focused, setFocused] = useState(false);
@@ -47,6 +49,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
           accessibilityLabel={label}
           {...rest}
         />
+        {right}
       </View>
       {error ? (
         <AppText variant="small" color="danger">
@@ -58,6 +61,29 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
         </AppText>
       ) : null}
     </View>
+  );
+});
+
+/** Password with a show/hide eye. */
+export const PasswordField = forwardRef<ComponentRef<typeof TextInput>, TextFieldProps & { showLabel: string; hideLabel: string }>(function PasswordField(
+  { showLabel, hideLabel, ...rest },
+  ref,
+) {
+  const [shown, setShown] = useState(false);
+  return (
+    <TextField
+      ref={ref}
+      secureTextEntry={!shown}
+      autoCapitalize="none"
+      autoCorrect={false}
+      maxLength={100}
+      {...rest}
+      right={
+        <Pressable onPress={() => setShown((s) => !s)} hitSlop={12} accessibilityRole="button" accessibilityLabel={shown ? hideLabel : showLabel}>
+          <Icon name={shown ? 'eye-off' : 'eye'} size={20} color="textMuted" />
+        </Pressable>
+      }
+    />
   );
 });
 

@@ -39,7 +39,7 @@ model User {
   phoneVerified Boolean        @default(false)
   name          String?
   email         String?        @unique
-  /// scrypt hash; only set for ADMIN staff accounts (mobile users sign in with OTP).
+  /// scrypt hash. Null for users who have only ever signed in with an SMS code.
   passwordHash  String?
   status        UserStatus     @default(ACTIVE)
   avatarUrl     String?

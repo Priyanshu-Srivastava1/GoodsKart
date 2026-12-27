@@ -135,8 +135,11 @@ export function createEndpoints(http: HttpClient) {
 
     auth: {
       requestOtp: (phone: string) => http.post<OtpRequestResponse>('/auth/otp/request', { phone }),
-      firebasePhone: (idToken: string) => http.post<AuthSession>('/auth/firebase/phone', { idToken }),
-      verifyOtp: (phone: string, code: string) => http.post<AuthSession>('/auth/otp/verify', { phone, code }),
+      passwordSignUp: (body: { name: string; phone: string; password: string }) => http.post<AuthSession>('/auth/password/sign-up', body),
+      passwordSignIn: (phone: string, password: string) => http.post<AuthSession>('/auth/password/sign-in', { phone, password }),
+      /** `newPassword` also resets the password ("forgot password"). */
+      firebasePhone: (idToken: string, newPassword?: string) => http.post<AuthSession>('/auth/firebase/phone', { idToken, newPassword }),
+      verifyOtp: (phone: string, code: string, newPassword?: string) => http.post<AuthSession>('/auth/otp/verify', { phone, code, newPassword }),
       register: (body: { name: string; phone: string; email?: string }) =>
         http.post<OtpRequestResponse>('/auth/register', { ...body, acceptTerms: true }),
       adminLogin: (email: string, password: string) => http.post<AuthSession>('/auth/admin/login', { email, password }),
@@ -149,6 +152,8 @@ export function createEndpoints(http: HttpClient) {
     me: {
       get: () => http.get<Me>('/me'),
       update: (body: { name?: string; email?: string }) => http.patch<Me>('/me', body),
+      /** Signs out every other device. `currentPassword` is needed once the account has a password. */
+      changePassword: (body: { currentPassword?: string; newPassword: string }) => http.post<void>('/me/password', body),
       /** Grants the role and returns a fresh session whose tokens carry it. */
       selectRole: (role: AppRole) => http.post<AuthSession>('/me/role', { role }),
 

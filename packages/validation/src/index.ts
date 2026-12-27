@@ -42,9 +42,27 @@ export const drivingLicenceSchema = z
 
 export const pincodeSchema = z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a valid 6-digit PIN code');
 
+/** A password someone picks for their own account. Length matters most; only the most guessable choices are refused. */
+export const newPasswordSchema = z
+  .string()
+  .min(8, 'Use at least 8 characters')
+  .max(100, 'Use at most 100 characters')
+  .refine((v) => !/^(.)\1*$/.test(v) && !/^(0?123456789?0?|password\d*|qwerty\d*)$/i.test(v), 'This password is too easy to guess');
+const notThePhone = (v: { phone: string; password: string }) => !v.password.replace(/\D/g, '').endsWith(v.phone);
+const passwordIsPhone = { message: 'Do not use your mobile number as the password', path: ['password'] };
+
+export const passwordSignUpSchema = z
+  .object({ name: z.string().trim().min(2, 'Enter your full name').max(80), phone: indianPhoneSchema, password: newPasswordSchema })
+  .refine(notThePhone, passwordIsPhone);
+export const passwordSignInSchema = z.object({ phone: indianPhoneSchema, password: z.string().min(1, 'Enter your password').max(100) });
+/** `currentPassword` is needed once the account has a password. */
+export const changePasswordSchema = z.object({ currentPassword: z.string().max(100).optional(), newPassword: newPasswordSchema });
+
 export const requestOtpSchema = z.object({ phone: indianPhoneSchema });
 export const firebaseTokenSchema = z.object({ idToken: z.string().min(1).max(16384) }).strict();
-export const verifyOtpSchema = z.object({ phone: indianPhoneSchema, code: otpSchema });
+/** `newPassword` = "forgot password": whoever proves the number may choose a new password. */
+export const firebasePhoneSchema = firebaseTokenSchema.extend({ newPassword: newPasswordSchema.optional() }).strict();
+export const verifyOtpSchema = z.object({ phone: indianPhoneSchema, code: otpSchema, newPassword: newPasswordSchema.optional() });
 
 export const registerSchema = z.object({
   name: z.string().trim().min(2, 'Enter your full name').max(80),
@@ -244,6 +262,10 @@ export const verificationLogQuerySchema = listQuerySchema.extend({
 
 export type RequestOtpInput = z.infer<typeof requestOtpSchema>;
 export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
+export type FirebasePhoneInput = z.infer<typeof firebasePhoneSchema>;
+export type PasswordSignUpInput = z.infer<typeof passwordSignUpSchema>;
+export type PasswordSignInInput = z.infer<typeof passwordSignInSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type SelectRoleInput = z.infer<typeof selectRoleSchema>;
 export type SupplierOnboardingInput = z.infer<typeof supplierOnboardingSchema>;

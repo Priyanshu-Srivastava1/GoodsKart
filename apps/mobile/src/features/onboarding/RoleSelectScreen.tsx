@@ -9,7 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { errorMessage } from '@/lib/use-api';
 import { space } from '@/theme';
 
-/** Sign-up step 3: driver or supplier, and the person's name. */
+/** After sign-up: driver or supplier, and the person's name. */
 export function RoleSelectScreen() {
   const t = useT();
   const { user, signIn, setUser } = useAuth();
@@ -46,7 +46,7 @@ export function RoleSelectScreen() {
         </View>
       }>
       <TopRow right={<LangToggle />} />
-      <StepBar step={3} total={4} />
+      <StepBar step={1} total={2} />
       <AppText variant="h1">{t('whoAreYou')}</AppText>
       <ChoiceRow icon="truck" title={t('iDrive')} subtitle={t('iDriveSub')} selected={role === 'DRIVER'} onPress={() => { setRole('DRIVER'); setErrors((x) => ({ ...x, role: undefined })); }} />
       <ChoiceRow icon="package" title={t('iSend')} subtitle={t('iSendSub')} selected={role === 'SUPPLIER'} onPress={() => { setRole('SUPPLIER'); setErrors((x) => ({ ...x, role: undefined })); }} />

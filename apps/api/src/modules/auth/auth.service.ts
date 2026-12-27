@@ -1,7 +1,9 @@
-import { ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import type { AuthSession, OtpRequestResponse } from '@goodskart/shared-types';
+import type { ChangePasswordInput, PasswordSignUpInput } from '@goodskart/validation';
+import type { AuthUser } from '../../common/auth';
 import { AttemptLimiter } from '../../common/attempt-limiter';
-import { verifyPassword } from '../../common/crypto';
+import { hashPassword, verifyPassword } from '../../common/crypto';
 import { config } from '../../config/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { meInclude, needsOnboarding, toUser, type UserWithAll } from '../users/mappers';
@@ -14,9 +16,26 @@ import { TokenService, type ClientInfo } from './token.service';
 const ADMIN_TRIES_PER_ADDRESS = 5;
 const ADMIN_TRIES_PER_ACCOUNT = 50;
 
+/**
+ * The same limits for drivers and suppliers, plus one per address across all numbers (guessing one password on many
+ * numbers). The per-address ones are loose because Indian mobile networks put many phones behind one address.
+ */
+const USER_TRIES_PER_ADDRESS = 5;
+const USER_TRIES_PER_ACCOUNT = 50;
+const SIGN_INS_PER_ADDRESS = 200;
+const SIGN_UPS_PER_ADDRESS = 30;
+
+/** Compared when the number has no password, so the answer takes as long and doesn't reveal who has an account. */
+const noPassword = hashPassword('no such account');
+
+const welcome = { type: 'SYSTEM' as const, title: 'Welcome to GoodsKart', body: 'Finish setting up your account to get started.' };
+const isAdmin = (user: UserWithAll) => user.roles.some((r) => r.role === 'ADMIN');
+
 @Injectable()
 export class AuthService {
   private readonly adminTries = new AttemptLimiter(15 * 60_000);
+  private readonly userTries = new AttemptLimiter(15 * 60_000);
+  private readonly signUps = new AttemptLimiter(60 * 60_000);
 
   constructor(
     private readonly prisma: PrismaService,
@@ -39,24 +58,88 @@ export class AuthService {
   }
 
   /** Verify the OTP, then find or create the account. The phone number is the identity. */
-  async verifyOtp(phone: string, code: string, client: ClientInfo): Promise<AuthSession> {
+  async verifyOtp(phone: string, code: string, client: ClientInfo, newPassword?: string): Promise<AuthSession> {
     const pending = await this.otp.verify(phone, code);
-    return this.phoneSession(phone, client, pending);
+    return this.phoneSession(phone, client, pending, newPassword);
   }
 
-  async firebaseLogin(idToken: string, client: ClientInfo): Promise<AuthSession> {
-    return this.phoneSession(await this.firebase.verify(idToken), client);
+  async firebaseLogin(idToken: string, client: ClientInfo, newPassword?: string): Promise<AuthSession> {
+    return this.phoneSession(await this.firebase.verify(idToken), client, {}, newPassword);
   }
 
-  private async phoneSession(phone: string, client: ClientInfo, pending: { name?: string; email?: string } = {}): Promise<AuthSession> {
+  /**
+   * New account with a password. No SMS is sent, so the number stays unverified (phoneVerified = false) until its owner
+   * signs in with a code; see phoneSession for what happens then. Never touches an account that already exists.
+   */
+  async passwordSignUp(input: PasswordSignUpInput, client: ClientInfo): Promise<AuthSession> {
+    this.signUps.hit(client.ip ?? '', SIGN_UPS_PER_ADDRESS);
+    const taken = new ConflictException({ message: 'This mobile number already has an account. Sign in instead.', code: 'PHONE_TAKEN' });
+    if (await this.prisma.user.findUnique({ where: { phone: input.phone }, select: { id: true } })) throw taken;
+    const passwordHash = await hashPassword(input.password);
+    // skipDuplicates: two sign-ups at the same moment can't both win.
+    const made = await this.prisma.user.createMany({ data: [{ phone: input.phone, name: input.name, passwordHash, lastLoginAt: new Date() }], skipDuplicates: true });
+    if (made.count !== 1) throw taken;
+    const { id } = await this.prisma.user.findUniqueOrThrow({ where: { phone: input.phone }, select: { id: true } });
+    const user = await this.prisma.user.update({ where: { id }, data: { notifications: { create: welcome } }, include: meInclude });
+    return this.session(user, client);
+  }
+
+  /** Drivers and suppliers only: staff accounts use the admin sign-in. */
+  async passwordSignIn(phone: string, password: string, client: ClientInfo): Promise<AuthSession> {
+    const address = `${phone}|${client.ip ?? ''}`;
+    this.userTries.hit(`ip|${client.ip ?? ''}`, SIGN_INS_PER_ADDRESS);
+    this.userTries.hit(address, USER_TRIES_PER_ADDRESS);
+    this.userTries.hit(phone, USER_TRIES_PER_ACCOUNT);
+    const user = await this.prisma.user.findUnique({ where: { phone }, include: meInclude });
+    const ok = await verifyPassword(password, user?.passwordHash ?? (await noPassword));
+    if (!user?.passwordHash || !ok || isAdmin(user)) {
+      throw new UnauthorizedException({ message: 'Mobile number or password is incorrect', code: 'BAD_CREDENTIALS' });
+    }
+    this.userTries.clear(address);
+    this.userTries.clear(phone);
+    return this.activeSession(user, client);
+  }
+
+  /** Set or change the signed-in user's password and sign out every other device. */
+  async changePassword({ sub, sid }: AuthUser, input: ChangePasswordInput): Promise<void> {
+    await this.tokens.assertSignedIn(sub, sid);
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: sub }, include: meInclude });
+    if (user.status !== 'ACTIVE') throw new ForbiddenException({ message: 'This account is suspended', code: 'SUSPENDED' });
+    if (isAdmin(user)) throw new ForbiddenException({ message: 'The admin password is set on the server', code: 'NOT_ALLOWED' });
+    if (user.passwordHash) {
+      const key = `change|${sub}`;
+      this.userTries.hit(key, USER_TRIES_PER_ADDRESS);
+      // 400, not 401: the app treats a 401 as an expired sign-in.
+      if (!(await verifyPassword(input.currentPassword ?? '', user.passwordHash))) {
+        throw new BadRequestException({ message: 'Your current password is incorrect', code: 'WRONG_PASSWORD' });
+      }
+      this.userTries.clear(key);
+    }
+    await this.prisma.user.update({ where: { id: sub }, data: { passwordHash: await hashPassword(input.newPassword) } });
+    await this.tokens.revokeAllForUser(sub, sid);
+  }
+
+  /**
+   * Someone proved they hold this number. A password set by a person who never proved it (password sign-up, which sends no
+   * SMS) stops working here, and so do that person's sign-ins: otherwise anyone could sign up with a stranger's number
+   * and keep a way into the account after its owner arrives.
+   */
+  private async phoneSession(phone: string, client: ClientInfo, pending: { name?: string; email?: string } = {}, newPassword?: string): Promise<AuthSession> {
     const existing = await this.prisma.user.findUnique({ where: { phone }, include: meInclude });
     let user: UserWithAll;
     if (existing) {
       if (existing.status !== 'ACTIVE') throw new ForbiddenException({ message: 'This account is suspended. Contact support.', code: 'SUSPENDED' });
+      if (newPassword && isAdmin(existing)) throw new ForbiddenException({ message: 'The admin password is set on the server', code: 'NOT_ALLOWED' });
+      const dropPassword = !newPassword && !existing.phoneVerified && !!existing.passwordHash && !isAdmin(existing);
+      if (newPassword || dropPassword) await this.tokens.revokeAllForUser(existing.id);
       user = await this.prisma.user.update({
         where: { id: existing.id },
         data: {
           phoneVerified: true,
+          passwordHash: newPassword ? await hashPassword(newPassword) : dropPassword ? null : undefined,
+          notifications: dropPassword
+            ? { create: { type: 'SYSTEM', title: 'Mobile number confirmed', body: 'Your old password no longer works. Create a new one from Profile > Password.' } }
+            : undefined,
           lastLoginAt: new Date(),
           name: existing.name ?? pending.name,
           email: existing.email ?? pending.email,
@@ -68,10 +151,11 @@ export class AuthService {
         data: {
           phone,
           phoneVerified: true,
+          passwordHash: newPassword ? await hashPassword(newPassword) : undefined,
           name: pending.name,
           email: pending.email,
           lastLoginAt: new Date(),
-          notifications: { create: { type: 'SYSTEM', title: 'Welcome to GoodsKart', body: 'Finish setting up your account to get started.' } },
+          notifications: { create: welcome },
         },
         include: meInclude,
       });
@@ -87,12 +171,12 @@ export class AuthService {
     this.adminTries.hit(account, ADMIN_TRIES_PER_ACCOUNT);
     const user = await this.prisma.user.findUnique({ where: { email: account }, include: meInclude });
     const ok = !!user && (await verifyPassword(password, user.passwordHash));
-    if (!user || !ok || !user.roles.some((r) => r.role === 'ADMIN')) {
+    if (!user || !ok || !isAdmin(user)) {
       throw new UnauthorizedException({ message: 'Email or password is incorrect', code: 'BAD_CREDENTIALS' });
     }
     this.adminTries.clear(address);
     this.adminTries.clear(account);
-    return this.adminSession(user, client);
+    return this.activeSession(user, client);
   }
 
   /**
@@ -105,11 +189,11 @@ export class AuthService {
     const refused = new ForbiddenException({ message: 'This Google account is not allowed to open the admin panel', code: 'NOT_ALLOWED' });
     if ((await this.google.verify(idToken)) !== googleEmail) throw refused;
     const user = await this.prisma.user.findUnique({ where: { email }, include: meInclude });
-    if (!user || !user.roles.some((r) => r.role === 'ADMIN')) throw refused;
-    return this.adminSession(user, client);
+    if (!user || !isAdmin(user)) throw refused;
+    return this.activeSession(user, client);
   }
 
-  private async adminSession(user: UserWithAll, client: ClientInfo): Promise<AuthSession> {
+  private async activeSession(user: UserWithAll, client: ClientInfo): Promise<AuthSession> {
     if (user.status !== 'ACTIVE') throw new ForbiddenException({ message: 'This account is suspended', code: 'SUSPENDED' });
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     return this.session(user, client);

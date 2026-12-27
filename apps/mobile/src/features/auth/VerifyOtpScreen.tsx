@@ -2,15 +2,15 @@ import { formatIndianPhone } from '@goodskart/shared-types';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { AppText, Banner, Button, OtpInput, Screen, StepBar, TopRow } from '@/components/ui';
+import { AppText, Banner, Button, OtpInput, Screen, TopRow } from '@/components/ui';
 import { useT } from '@/i18n';
 import { api } from '@/lib/api';
 import { homeRouteFor, useAuth } from '@/lib/auth';
 import { space } from '@/theme';
 import { requestPhoneCode } from './firebase-phone';
-import { getChallenge, phoneError, setChallenge } from './phone-challenge';
+import { getChallenge, getNewPassword, phoneError, setChallenge, setNewPassword } from './phone-challenge';
 
-/** Sign-up step 2: the 6-digit code. Existing users go straight to Home. */
+/** The 6-digit SMS code: signs in, and saves the new password when the person came from "Forgot password?". */
 export function VerifyOtpScreen() {
   const t = useT();
   const { phone = '' } = useLocalSearchParams<{ phone: string }>();
@@ -37,14 +37,15 @@ export function VerifyOtpScreen() {
     try {
       let session;
       if (challenge.localSignIn) {
-        session = await challenge.localSignIn(value ?? '');
+        session = await challenge.localSignIn(value ?? '', getNewPassword(phone));
       } else {
         const token = await challenge.token!(value);
         setConfirmed(true);
-        session = await api.auth.firebasePhone(token);
+        session = await api.auth.firebasePhone(token, getNewPassword(phone));
       }
       await signIn(session);
       setChallenge();
+      setNewPassword();
       router.replace(homeRouteFor(session.user, session.needsOnboarding));
     } catch (e) {
       setError(phoneError(e, t));
@@ -53,7 +54,7 @@ export function VerifyOtpScreen() {
       busy.current = false;
       setLoading(false);
     }
-  }, [challenge, signIn, t]);
+  }, [challenge, phone, signIn, t]);
 
   useEffect(() => challenge?.onAutomaticVerification?.(() => void verify()), [challenge, verify]);
 
@@ -79,7 +80,6 @@ export function VerifyOtpScreen() {
   return (
     <Screen footer={<Button title={t(confirmed ? 'retry' : 'verify')} loading={loading} disabled={!challenge || (!confirmed && code.length !== 6)} onPress={() => verify(code)} />}>
       <TopRow back />
-      <StepBar step={2} total={4} />
       <View style={{ gap: space.xs }}>
         <AppText variant="h1">{t('enterCode')}</AppText>
         <AppText variant="body" color="textMuted">{t('sentTo', { phone: formatIndianPhone(phone) })}</AppText>

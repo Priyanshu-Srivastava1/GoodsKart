@@ -47,7 +47,7 @@ const pages = {
 <h2>1. What ${B} does</h2>
 <p>${B} is an online marketplace that connects people and businesses who need goods moved ("Suppliers") with truck owners and drivers ("Drivers"). Suppliers post loads, Drivers offer trucks, and the two agree a trip through the Platform. ${B} provides the listing, booking, tracking and payment tools. Unless a booking says otherwise, the Driver carries the goods and is responsible for the transport.</p>
 <h2>2. Accounts</h2>
-<p>You sign in with your Indian mobile number and a one-time password. You must be 18 or older, give true details, and keep your phone secure. Drivers must upload a valid driving licence, vehicle RC and other documents we ask for, and keep them up to date. We may verify documents and may suspend accounts that give false information or misuse the Platform.</p>
+<p>You sign in with your own Indian mobile number and a password you choose, or a one-time code sent by SMS. You must be 18 or older, give true details, and keep your password and phone secure. Drivers must upload a valid driving licence, vehicle RC and other documents we ask for, and keep them up to date. We may verify documents and may suspend accounts that give false information or misuse the Platform.</p>
 <h2>3. Bookings and fares</h2>
 <p>The fare is shown before a Supplier confirms a booking. Prices are in Indian Rupees (INR) and include applicable taxes unless stated. Loading, unloading, tolls, waiting charges and similar extras are as agreed in the booking.</p>
 <h2>4. Payments</h2>
@@ -69,7 +69,7 @@ const pages = {
 <p>This policy explains how ${L} ("${B}") collects and uses personal data on the ${B} Platform, in line with the Digital Personal Data Protection Act, 2023 and the Information Technology Act, 2000.</p>
 <h2>What we collect</h2>
 <ul>
-<li><b>Account:</b> mobile number, name, role (Driver or Supplier), business name, addresses.</li>
+<li><b>Account:</b> mobile number, name, password (stored only in scrambled form, so we cannot read it), role (Driver or Supplier), business name, addresses.</li>
 <li><b>Driver documents:</b> driving licence, vehicle RC, truck photos and details you upload for verification. Our team may look up the RC and licence numbers on the government Parivahan website and keep the result and validity dates.</li>
 <li><b>Location:</b> a Driver's live location only while a trip page is open and sharing is on, so the Supplier can track the shipment. Pickup and drop addresses for loads.</li>
 <li><b>Payments:</b> payment status, amount and Razorpay reference ids. Card, UPI and bank details are handled by Razorpay, not us.</li>

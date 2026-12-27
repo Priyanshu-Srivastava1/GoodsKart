@@ -12,6 +12,8 @@ export interface ClientInfo {
   userAgent?: string;
 }
 
+const signedOut = () => new UnauthorizedException({ message: 'Please sign in again.', code: 'SIGNED_OUT' });
+
 /**
  * Access tokens: short-lived JWTs (15 min) carrying user id + roles.
  * Refresh tokens: random 48-byte strings, stored as SHA-256, 30-day expiry, rotated on every use.
@@ -73,8 +75,15 @@ export class TokenService {
   /** Re-issue for the same login after roles change (e.g. role selection). */
   async reissue(userId: string, familyId: string, client: ClientInfo): Promise<TokenPair> {
     const roles = (await this.prisma.userRole.findMany({ where: { userId } })).map((r) => r.role);
-    await this.revokeFamily(familyId);
+    // A login that was signed out must not come back through an access token that has a few minutes left.
+    if ((await this.revokeFamily(familyId)).count === 0) throw signedOut();
     return this.issue(userId, roles, client, familyId);
+  }
+
+  /** Access tokens outlive a sign-out by up to 15 minutes. Call this before anything that would let the holder back in. */
+  async assertSignedIn(userId: string, familyId: string) {
+    const live = await this.prisma.refreshToken.findFirst({ where: { userId, familyId, revokedAt: null }, select: { id: true } });
+    if (!live) throw signedOut();
   }
 
   async revoke(refreshToken: string) {
@@ -85,7 +94,11 @@ export class TokenService {
     return this.prisma.refreshToken.updateMany({ where: { familyId, revokedAt: null }, data: { revokedAt: new Date() } });
   }
 
-  revokeAllForUser(userId: string) {
-    return this.prisma.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+  /** `keepFamilyId`: the login that stays signed in. */
+  revokeAllForUser(userId: string, keepFamilyId?: string) {
+    return this.prisma.refreshToken.updateMany({
+      where: { userId, revokedAt: null, ...(keepFamilyId ? { NOT: { familyId: keepFamilyId } } : {}) },
+      data: { revokedAt: new Date() },
+    });
   }
 }

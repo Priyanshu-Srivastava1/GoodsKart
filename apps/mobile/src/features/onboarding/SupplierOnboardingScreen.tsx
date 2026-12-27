@@ -19,7 +19,7 @@ export function SupplierOnboardingScreen() {
   return (
     <Screen footer={<Button title={t('startUsing')} loading={loading} onPress={onSubmit} />}>
       <TopRow back onBack={() => router.replace('/role')} />
-      <StepBar step={4} total={4} />
+      <StepBar step={2} total={2} />
       <View style={{ gap: space.xs }}>
         <AppText variant="h1">{t('setupTitleSupplier')}</AppText>
         <AppText variant="body" color="textMuted">{t('setupSubSupplier')}</AppText>

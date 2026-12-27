@@ -36,7 +36,7 @@ Open three terminals (or VS Code: Terminal > Run Task > "GoodsKart: start all"):
 
 ```bash
 npm run dev:api      # http://localhost:4000/api/v1
-npm run dev:web      # http://localhost:3000           WEBSITE for drivers and suppliers, mobile number + OTP only
+npm run dev:web      # http://localhost:3000           WEBSITE for drivers and suppliers, mobile number + password
 npm run dev:admin    # http://localhost:3001/admin     admin console for staff (ADMIN_EMAIL / ADMIN_PASSWORD)
 ```
 
@@ -85,7 +85,7 @@ npm run export:web -w @goodskart/mobile   # Expo web bundle (catches bundling er
 ## What is real and what is next
 
 **Real today**
-- Firebase phone OTP registration and login for drivers and suppliers.
+- Sign-up and sign-in with mobile number and password for drivers and suppliers, or with a Firebase SMS code.
 - 15-minute access tokens and rotating 30-day refresh tokens, with reuse detection and server-side logout.
 - Role-based access control (supplier, driver, admin).
 - Supplier and driver profiles, vehicles, addresses with PostGIS points, and KYC document upload.

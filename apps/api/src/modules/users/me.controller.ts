@@ -1,9 +1,11 @@
-import { Body, Controller, Get, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import {
+  changePasswordSchema,
   driverStatusSchema,
   selectRoleSchema,
   updateMeSchema,
+  type ChangePasswordInput,
   type SelectRoleInput,
   type UpdateMeInput,
 } from '@goodskart/validation';
@@ -30,6 +32,13 @@ export class MeController {
   @Patch()
   update(@CurrentUser() u: AuthUser, @Body(new ZodPipe(updateMeSchema)) body: UpdateMeInput) {
     return this.users.update(u.sub, body);
+  }
+
+  /** Set or change the password. Every other device is signed out. */
+  @Post('password')
+  @HttpCode(204)
+  changePassword(@CurrentUser() u: AuthUser, @Body(new ZodPipe(changePasswordSchema)) body: ChangePasswordInput) {
+    return this.auth.changePassword(u, body);
   }
 
   /** Grant SUPPLIER or DRIVER, then return new tokens that carry the role. */

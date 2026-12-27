@@ -59,7 +59,7 @@ export function DriverOnboardingScreen() {
   return (
     <Screen footer={<Button title={part === 1 ? t('next') : t('startUsing')} loading={loading} onPress={submit} />}>
       <TopRow back onBack={() => (part === 2 ? setPart(1) : router.replace('/role'))} />
-      <StepBar step={4} total={4} label={`${part} / 2`} />
+      <StepBar step={2} total={2} label={`${part} / 2`} />
       {part === 1 ? (
         <>
           <View style={{ gap: space.xs }}>

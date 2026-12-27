@@ -2,12 +2,18 @@ import { Body, Controller, HttpCode, NotFoundException, Post, Req, UseGuards } f
 import type { Request } from 'express';
 import {
   adminLoginSchema,
+  firebasePhoneSchema,
   firebaseTokenSchema,
+  passwordSignInSchema,
+  passwordSignUpSchema,
   refreshSchema,
   registerSchema,
   requestOtpSchema,
   verifyOtpSchema,
   type AdminLoginInput,
+  type FirebasePhoneInput,
+  type PasswordSignInInput,
+  type PasswordSignUpInput,
   type RegisterInput,
   type RequestOtpInput,
   type VerifyOtpInput,
@@ -37,8 +43,22 @@ export class AuthController {
   @Public()
   @Post('firebase/phone')
   @HttpCode(200)
-  firebasePhone(@Body(new ZodPipe(firebaseTokenSchema)) body: { idToken: string }, @Req() req: Request) {
-    return this.auth.firebaseLogin(body.idToken, clientInfo(req));
+  firebasePhone(@Body(new ZodPipe(firebasePhoneSchema)) body: FirebasePhoneInput, @Req() req: Request) {
+    return this.auth.firebaseLogin(body.idToken, clientInfo(req), body.newPassword);
+  }
+
+  @Public()
+  @Post('password/sign-up')
+  @HttpCode(200)
+  passwordSignUp(@Body(new ZodPipe(passwordSignUpSchema)) body: PasswordSignUpInput, @Req() req: Request) {
+    return this.auth.passwordSignUp(body, clientInfo(req));
+  }
+
+  @Public()
+  @Post('password/sign-in')
+  @HttpCode(200)
+  passwordSignIn(@Body(new ZodPipe(passwordSignInSchema)) body: PasswordSignInInput, @Req() req: Request) {
+    return this.auth.passwordSignIn(body.phone, body.password, clientInfo(req));
   }
 
   @Public()
@@ -62,7 +82,7 @@ export class AuthController {
   @UseGuards(localOtpGuard)
   @HttpCode(200)
   verifyOtp(@Body(new ZodPipe(verifyOtpSchema)) body: VerifyOtpInput, @Req() req: Request) {
-    return this.auth.verifyOtp(body.phone, body.code, clientInfo(req));
+    return this.auth.verifyOtp(body.phone, body.code, clientInfo(req), body.newPassword);
   }
 
   @Public()

@@ -50,6 +50,8 @@ export interface User {
   role: UserRole | null;
   /** KYC of the persona's profile; NOT_STARTED until onboarding is submitted. */
   kycStatus: KycStatus;
+  /** False for accounts that have only ever signed in with an SMS code. */
+  hasPassword: boolean;
   avatarUrl: string | null;
   createdAt: ISODateString;
 }

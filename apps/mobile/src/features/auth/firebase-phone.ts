@@ -10,7 +10,7 @@ import { setChallenge } from './phone-challenge';
 async function requestLocalCode(phone: string) {
   try {
     const { devCode } = await api.auth.requestOtp(phone);
-    setChallenge({ phone, testCode: devCode, localSignIn: (code) => api.auth.verifyOtp(phone, code) });
+    setChallenge({ phone, testCode: devCode, localSignIn: (code, newPassword) => api.auth.verifyOtp(phone, code, newPassword) });
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) throw new Error('Expo Go needs LOCAL_OTP_TOOLS=true in apps/api/.env. Set it and restart the API.');
     throw e;

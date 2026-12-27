@@ -1,52 +1,96 @@
 import { indianPhoneSchema } from '@goodskart/validation';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Linking, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { AppText, Banner, Button, Icon, Screen, TextField } from '@/components/ui';
+import { Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AppText, Banner, Button, Icon, PasswordField, Screen, Segmented, TextField } from '@/components/ui';
 import { LangChooser, useT } from '@/i18n';
+import { api } from '@/lib/api';
+import { homeRouteFor, useAuth } from '@/lib/auth';
 import { requestPhoneCode } from './firebase-phone';
-import { phoneError } from './phone-challenge';
+import { newPasswordError } from './password-check';
+import { errorCode, phoneError, setNewPassword } from './phone-challenge';
 import { colors, radius, space } from '@/theme';
 
+type Mode = 'signin' | 'signup' | 'code' | 'reset';
+
 /**
- * Sign-up / sign-in, step 1: mobile number. New and returning users use the same screen. This is the only
- * way in for drivers and suppliers (no email, no password). On a computer screen a short "what is GoodsKart"
- * panel sits on the left.
+ * Sign in or create an account with a mobile number and a password. An SMS code is the other way in, and the way back
+ * in after a forgotten password. On a computer screen a short "what is GoodsKart" panel sits on the left.
  */
 export function WelcomeScreen() {
   const t = useT();
+  const { signIn } = useAuth();
   const wide = useWindowDimensions().width >= 960;
-  const [phone, setPhone] = useState('');
-  const [error, setError] = useState<string>();
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode] = useState<Mode>(params.mode === 'signup' ? 'signup' : 'signin');
+  const [form, setForm] = useState({ name: '', phone: '', password: '', again: '' });
+  const [errors, setErrors] = useState<Partial<Record<keyof typeof form, string>>>({});
   const [serverError, setServerError] = useState<string>();
   const [loading, setLoading] = useState(false);
   const sending = useRef(false);
 
+  const choosing = mode === 'signup' || mode === 'reset';
+  const sms = mode === 'code' || mode === 'reset';
+
+  const go = (next: Mode) => {
+    setMode(next);
+    setErrors({});
+    setServerError(undefined);
+    setForm((f) => ({ ...f, password: '', again: '' }));
+  };
+  const set = (k: keyof typeof form) => (v: string) => {
+    setForm((f) => ({ ...f, [k]: k === 'phone' ? v.replace(/\D/g, '') : v }));
+    setErrors((e) => ({ ...e, [k]: undefined }));
+  };
+
   const submit = async () => {
     if (sending.current) return;
     setServerError(undefined);
-    const parsed = indianPhoneSchema.safeParse(phone);
-    if (!parsed.success) return setError(t('phoneInvalid'));
-    setError(undefined);
+    const parsed = indianPhoneSchema.safeParse(form.phone);
+    const e: typeof errors = {
+      name: mode === 'signup' && form.name.trim().length < 2 ? t('nameRequired') : undefined,
+      phone: parsed.success ? undefined : t('phoneInvalid'),
+      password: choosing ? newPasswordError(form.password, form.phone, t) : mode === 'signin' && !form.password ? t('passwordRequired') : undefined,
+      again: choosing && form.again !== form.password ? t('passwordMismatch') : undefined,
+    };
+    setErrors(e);
+    if (!parsed.success || Object.values(e).some(Boolean)) return;
+    const phone = parsed.data;
     sending.current = true;
     setLoading(true);
     try {
-      await requestPhoneCode(parsed.data);
-      router.push({ pathname: '/verify', params: { phone: parsed.data } });
-    } catch (e) {
-      setServerError(phoneError(e, t));
+      if (sms) {
+        setNewPassword(mode === 'reset' ? { phone, password: form.password } : undefined);
+        await requestPhoneCode(phone);
+        router.push({ pathname: '/verify', params: { phone } });
+      } else {
+        const session = mode === 'signup'
+          ? await api.auth.passwordSignUp({ name: form.name.trim(), phone, password: form.password })
+          : await api.auth.passwordSignIn(phone, form.password);
+        await signIn(session);
+        router.replace(homeRouteFor(session.user, session.needsOnboarding));
+      }
+    } catch (err) {
+      const code = errorCode(err);
+      if (code === 'PHONE_TAKEN') {
+        go('signin');
+        setServerError(t('phoneTaken'));
+      } else setServerError(code === 'BAD_CREDENTIALS' ? t('loginWrong') : phoneError(err, t));
     } finally {
       sending.current = false;
       setLoading(false);
     }
   };
 
-  const form = (
+  const eye = { showLabel: t('showPassword'), hideLabel: t('hidePassword') };
+  const page = (
     <Screen
       footer={
         <View style={{ gap: space.sm }}>
-          <Button title={t('getOtp')} loading={loading} onPress={submit} disabled={phone.replace(/\D/g, '').length < 10} />
-          <AppText variant="caption" color="textMuted" align="center">{t('smsNote')}</AppText>
+          {/* Next to the button, so it is seen even when a long form is scrolled. */}
+          {serverError ? <Banner icon="alert-circle" tint="red" title={serverError} /> : null}
+          <Button title={t(sms ? 'getOtp' : mode === 'signup' ? 'createAccount' : 'signIn')} loading={loading} onPress={submit} />
+          {sms ? <AppText variant="caption" color="textMuted" align="center">{t('smsNote')}</AppText> : null}
         </View>
       }>
       {/* Language first, in both scripts, so a Hindi reader can switch before reading anything else. */}
@@ -56,7 +100,7 @@ export function WelcomeScreen() {
           <AppText variant="h1">{t('welcomeTitle')}</AppText>
           <AppText variant="body" color="textMuted">{t('welcomeSub')}</AppText>
         </View>
-      ) : (
+      ) : mode === 'reset' ? null : (
         <View style={styles.hero}>
           <View style={styles.heroGlow} />
           <View style={styles.heroRoad}>
@@ -74,6 +118,21 @@ export function WelcomeScreen() {
           </View>
         </View>
       )}
+      {mode === 'reset' ? (
+        <View style={{ gap: space.xs }}>
+          <AppText variant="h2">{t('forgotPassword')}</AppText>
+          <AppText variant="body" color="textMuted">{t('forgotSub')}</AppText>
+        </View>
+      ) : (
+        <Segmented
+          value={mode === 'signup' ? 'signup' : 'signin'}
+          onChange={go}
+          options={[{ value: 'signin', label: t('signIn') }, { value: 'signup', label: t('createAccount') }]}
+        />
+      )}
+      {mode === 'signup' ? (
+        <TextField label={t('yourName')} autoCapitalize="words" autoComplete="name" maxLength={80} value={form.name} onChangeText={set('name')} error={errors.name} />
+      ) : null}
       <TextField
         label={t('mobileNumber')}
         prefix="+91"
@@ -81,19 +140,38 @@ export function WelcomeScreen() {
         inputMode="numeric"
         autoComplete={(Platform.OS === 'web' ? 'tel-national' : 'tel') as 'tel'}
         maxLength={10}
-        autoFocus
-        value={phone}
-        onChangeText={(v) => { setPhone(v.replace(/\D/g, '')); setError(undefined); }}
-        onSubmitEditing={submit}
-        error={error}
+        value={form.phone}
+        onChangeText={set('phone')}
+        onSubmitEditing={mode === 'code' ? submit : undefined}
+        error={errors.phone}
       />
-      {serverError ? <Banner icon="alert-circle" tint="red" title={serverError} /> : null}
+      {mode === 'code' ? null : (
+        <PasswordField
+          {...eye}
+          label={t(mode === 'reset' ? 'newPassword' : 'password')}
+          autoComplete={choosing ? 'new-password' : 'current-password'}
+          value={form.password}
+          onChangeText={set('password')}
+          onSubmitEditing={mode === 'signin' ? submit : undefined}
+          error={errors.password}
+          hint={choosing ? t('passwordHint') : undefined}
+        />
+      )}
+      {choosing ? (
+        <PasswordField {...eye} label={t('confirmPassword')} autoComplete="new-password" value={form.again} onChangeText={set('again')} onSubmitEditing={submit} error={errors.again} />
+      ) : null}
+      {mode === 'signup' ? null : (
+        <View style={styles.links}>
+          {mode === 'signin' ? <TextLink label={t('forgotPassword')} onPress={() => go('reset')} /> : null}
+          <TextLink label={t(mode === 'signin' ? 'useSmsCode' : 'usePassword')} onPress={() => go(mode === 'signin' ? 'code' : 'signin')} />
+        </View>
+      )}
       <AppText variant="caption" color="textSubtle">{t('termsNote')}</AppText>
       <PolicyLinks />
     </Screen>
   );
 
-  if (!wide) return form;
+  if (!wide) return page;
   return (
     <View style={styles.split}>
       <View style={styles.side}>
@@ -109,8 +187,16 @@ export function WelcomeScreen() {
           <SidePoint icon="smartphone" title={t('webHeroPhoneTitle')} text={t('webHeroPhone')} />
         </View>
       </View>
-      <View style={{ flex: 1 }}>{form}</View>
+      <View style={{ flex: 1 }}>{page}</View>
     </View>
+  );
+}
+
+function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={10} accessibilityRole="button">
+      <AppText variant="smallStrong" color="primary">{label}</AppText>
+    </Pressable>
   );
 }
 
@@ -151,6 +237,7 @@ function SidePoint({ icon, title, text }: { icon: 'truck' | 'package' | 'smartph
 }
 
 const styles = StyleSheet.create({
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space.md },
   split: { flex: 1, flexDirection: 'row', backgroundColor: colors.background },
   side: { width: '44%', maxWidth: 620, backgroundColor: colors.navy, padding: 56, gap: 40, justifyContent: 'center' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: space.sm, position: 'absolute', top: 40, left: 56 },

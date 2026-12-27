@@ -140,6 +140,7 @@ export function ProfileScreen() {
           </>
         )}
         <ListRow icon="user" tint="blue" title={t('personalDetails')} onPress={() => router.push('/account/details')} />
+        <ListRow icon="lock" tint="blue" title={t(user.hasPassword ? 'changePassword' : 'createPassword')} onPress={() => router.push('/account/password')} />
         <ListRow icon="globe" tint="sky" title={t('language')} right={<LangToggle />} onPress={() => setLang(lang === 'en' ? 'hi' : 'en')} />
         <ListRow
           icon="help-circle"
