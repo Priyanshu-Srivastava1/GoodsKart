@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BookingStatus, DocumentType, KycStatus, LoadStatus, RegistryCheck, truckFits, TruckType, VerificationAction, VerificationKind, VerificationStatus } from '@goodskart/shared-types';
+import { BookingStatus, DocumentType, FareMethod, KycStatus, LoadStatus, RegistryCheck, truckFits, TruckType, VerificationAction, VerificationKind, VerificationStatus } from '@goodskart/shared-types';
 
 /** Indian mobile: 10 digits starting 6-9, optional +91 / 0 prefix and spaces. Normalises to 10 digits. */
 export const indianPhoneSchema = z
@@ -39,6 +39,13 @@ export const drivingLicenceSchema = z
   .toUpperCase()
   .transform((v) => v.replace(/[\s-]/g, ''))
   .pipe(z.string().regex(/^[A-Z]{2}\d{2}\d{4}\d{7}$/, 'Enter a valid 15-character licence number'));
+
+/** UPI ID, e.g. 9876543210@ybl. The part after @ has no dot, which also catches e-mail addresses. */
+export const upiIdSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9._-]{2,64}@[a-z][a-z0-9]{1,30}$/, 'Enter a valid UPI ID, e.g. 9876543210@ybl');
 
 export const pincodeSchema = z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a valid 6-digit PIN code');
 
@@ -495,6 +502,10 @@ export const checkoutVerifySchema = z.object({
   razorpay_signature: z.string().regex(/^[a-f0-9]{64}$/i, 'Bad signature'),
 });
 
+export const fareMethodSchema = z.object({ method: z.enum(FareMethod) });
+/** An empty UPI ID removes it. */
+export const driverUpiSchema = z.object({ upiId: z.union([z.literal(''), upiIdSchema]) });
+
 export const refundSchema = z.object({
   /** Rupees; omit for a full refund of what is left. */
   amount: z.coerce.number().positive('Amount must be more than 0').max(10_000_000).optional(),
@@ -509,6 +520,8 @@ export type TripActionInput = z.infer<typeof tripActionSchema>;
 export type TrackingLocationBody = z.infer<typeof trackingLocationSchema>;
 export type BookingLocationInput = z.infer<typeof bookingLocationSchema>;
 export type CheckoutVerifyInput = z.infer<typeof checkoutVerifySchema>;
+export type FareMethodInput = z.infer<typeof fareMethodSchema>;
+export type DriverUpiInput = z.infer<typeof driverUpiSchema>;
 export type RefundInput = z.infer<typeof refundSchema>;
 export type AdminPaymentsQuery = z.infer<typeof adminPaymentsQuerySchema>;
 

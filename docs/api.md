@@ -96,6 +96,11 @@ Base URL: `http://localhost:4000/api/v1`. JSON in, JSON out.
 | POST | `/bookings/:id/location` | driver of that booking | `{ lat, lng, accuracyM?, heading?, speedKmph?, at? }` | `{ ok, stored, broadcast }` (409 `TRACKING_OFF` when the trip is not live; older fixes are ignored) |
 | GET | `/maps/config` | user | | `MapsConfig` (`provider google\|none`) |
 | GET | `/payments/config` | user | | `PaymentsConfig` (`enabled`, `mode test\|live`, `webhook`) |
+| GET | `/bookings/:id/fare` | supplier or driver of that booking | | `FarePayment` (`NOT_DUE \| DUE \| CUSTOMER_PAID \| RECEIVED \| PAID_ONLINE \| NOT_PAYABLE`); the supplier gets the driver's UPI ID only while the fare is due |
+| POST | `/bookings/:id/fare/method` | supplier of that booking | `{ method: UPI \| CASH }` | `FarePayment` (409 `NO_DRIVER_UPI`, `ALREADY_PAID`, `NOT_PAYABLE`) |
+| POST | `/bookings/:id/fare/paid` | supplier of that booking | | `FarePayment`; asks the driver to check, does not mark it paid |
+| POST | `/bookings/:id/fare/received` | driver of that booking | `{ method: UPI \| CASH }` | `FarePayment`; final |
+| GET, PUT | `/me/driver/upi` | driver | `{ upiId }` (empty removes it) | `DriverUpi` |
 | GET | `/bookings/:id/payment` | supplier of that booking | | `BookingPaymentState` (`NOT_CONFIGURED \| UNPAID \| PENDING \| PAID \| PARTIALLY_REFUNDED \| REFUNDED \| NOT_PAYABLE`) |
 | POST | `/bookings/:id/payment/checkout` | supplier of that booking | `{ returnUrl? }` (goodskart:// or exp:// only) | `CheckoutStart` (`orderId`, `amount` paise, `checkoutUrl`); 409 `ALREADY_PAID`, `NOT_PAYABLE`; 503 when Razorpay keys are missing |
 | POST | `/payments/verify` | supplier | `{ razorpay_order_id, razorpay_payment_id, razorpay_signature }` | `PaymentRecord` (400 `BAD_SIGNATURE`) |

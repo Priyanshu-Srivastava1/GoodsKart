@@ -21,7 +21,8 @@ export function PaymentCard({ bookingId }: { bookingId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const p = q.data;
-  if (!p) return null;
+  // Gateway off (no keys on the server): the fare goes straight to the driver, see FareCard.
+  if (!p || p.state === 'NOT_CONFIGURED') return null;
 
   const pay = async () => {
     setBusy(true);
@@ -48,13 +49,11 @@ export function PaymentCard({ bookingId }: { bookingId: string }) {
   return (
     <Card style={{ gap: space.sm }}>
       <View style={styles.row}>
-        <AppText variant="bodyStrong" style={{ flex: 1 }}>{t('payment')}</AppText>
+        <AppText variant="bodyStrong" style={{ flex: 1 }}>{t('payOnline')}</AppText>
         <StatusPill label={t(`pay_${p.state}`)} tint={tint[p.state]} />
       </View>
       <AppText variant="h2">{formatINR(p.amount)}</AppText>
       {p.state === 'PARTIALLY_REFUNDED' || p.state === 'REFUNDED' ? <AppText variant="small" color="textMuted">{t('refundedAmount', { amount: formatINR(p.latest?.refunded ?? 0) })}</AppText> : null}
-      {p.state === 'NOT_CONFIGURED' ? <AppText variant="small" color="textMuted">{t('payNotSetUp')}</AppText> : null}
-      {p.state === 'NOT_CONFIGURED' && __DEV__ ? <AppText variant="caption" color="warning">{t('payKeysDev')}</AppText> : null}
       {p.latest?.status === 'FAILED' && p.canPay ? <AppText variant="small" color="danger">{p.latest.errorDescription ?? t('payFailed')}</AppText> : null}
       {p.canPay ? <Button title={t('payNow', { amount: formatINR(p.amount) })} iconLeft="credit-card" size="md" loading={busy} onPress={pay} /> : null}
       {p.config.mode === 'test' && (p.canPay || p.latest) ? <AppText variant="caption" color="textSubtle">{t('testModeNote')}</AppText> : null}

@@ -6,8 +6,8 @@ import { useApi } from '@/lib/use-api';
 import { colors, space } from '@/theme';
 
 /**
- * Booking flow: shows how payment works before the supplier confirms, and whether online payment (Razorpay) is on.
- * In development, when the Razorpay keys are missing, it says exactly what to add.
+ * Booking flow: shows how payment works before the supplier confirms: straight to the driver, and online too when
+ * the gateway (Razorpay) is on.
  */
 export function PaymentInfoCard() {
   const t = useT();
@@ -17,9 +17,9 @@ export function PaymentInfoCard() {
   return (
     <Card style={{ gap: space.sm }}>
       <View style={styles.row}>
-        <Icon name="credit-card" color={c.enabled ? 'primary' : 'textMuted'} />
+        <Icon name="credit-card" color="primary" />
         <AppText variant="bodyStrong" style={{ flex: 1 }}>{t('howYouPay')}</AppText>
-        <StatusPill label={c.enabled ? (c.mode === 'test' ? t('razorpayTest') : t('razorpayOn')) : t('payOff')} tint={c.enabled ? (c.mode === 'test' ? 'amber' : 'green') : 'navy'} />
+        <StatusPill label={c.enabled ? (c.mode === 'test' ? t('razorpayTest') : t('razorpayOn')) : t('upiOrCash')} tint={c.enabled && c.mode === 'test' ? 'amber' : 'green'} />
       </View>
       <View style={styles.steps}>
         {[t('payStep1'), t('payStep2'), t('payStep3')].map((s, i) => (
@@ -29,14 +29,7 @@ export function PaymentInfoCard() {
           </View>
         ))}
       </View>
-      {c.enabled ? (
-        <AppText variant="caption" color="textSubtle">{c.mode === 'test' ? t('testModeNote') : t('payMethods')}</AppText>
-      ) : (
-        <>
-          <AppText variant="small" color="textMuted">{t('payNotSetUp')}</AppText>
-          {__DEV__ ? <AppText variant="caption" color="warning">{t('payKeysDev')}</AppText> : null}
-        </>
-      )}
+      {c.enabled ? <AppText variant="caption" color="textSubtle">{c.mode === 'test' ? t('testModeNote') : t('payMethods')}</AppText> : null}
     </Card>
   );
 }

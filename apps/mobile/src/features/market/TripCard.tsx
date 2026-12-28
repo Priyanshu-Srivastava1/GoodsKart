@@ -1,4 +1,4 @@
-import type { Booking, TripStage } from '@goodskart/shared-types';
+import { formatINR, isFareDue, type Booking, type TripStage } from '@goodskart/shared-types';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
@@ -52,6 +52,7 @@ export function TripCard({ booking, role, onChanged }: { booking: Booking; role:
   const [error, setError] = useState<string>();
   const b = booking;
   const live = b.status === 'ACCEPTED' || b.status === 'IN_TRANSIT';
+  const due = isFareDue(b);
   const started = b.tripStage !== 'NOT_STARTED';
 
   const cancel = async () => {
@@ -71,7 +72,7 @@ export function TripCard({ booking, role, onChanged }: { booking: Booking; role:
 
   return (
     <View style={{ gap: space.sm }}>
-      <BookingSummary booking={b} onPress={live ? open : undefined}>
+      <BookingSummary booking={b} onPress={live || due ? open : undefined}>
         {live ? (
           <>
             {otherName ? (
@@ -102,6 +103,8 @@ export function TripCard({ booking, role, onChanged }: { booking: Booking; role:
             </View>
           </>
         ) : null}
+        {due ? <Button title={t(role === 'DRIVER' ? 'collectFare' : 'payDriver')} size="md" iconLeft="credit-card" onPress={open} /> : null}
+        {b.status === 'DELIVERED' && !due ? <AppText variant="small" color="success">{t(b.fareReceived === 'CASH' ? 'farePaidCash' : b.fareReceived === 'UPI' ? 'farePaidUpi' : 'farePaidOnline', { amount: formatINR(b.fare) })}</AppText> : null}
       </BookingSummary>
       {b.status === 'ACCEPTED' && !started && role === 'SUPPLIER' ? <ConfirmButton title={t('cancel')} variant="ghost" iconLeft="x" loading={busy} onConfirm={cancel} /> : null}
       {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}

@@ -65,7 +65,21 @@ GPS sharing:
 - When the trip completes the room is closed and the truck position is no longer returned.
 - Single API process today. With more than one API server add the Socket.IO Redis adapter (`REDIS_URL` is reserved).
 
-## 5. Payments (Razorpay test mode)
+## 5. Payments
+
+### Straight to the driver: UPI QR or cash (always on, no keys, no fee)
+
+1. The driver saves their UPI ID in Profile → My UPI ID.
+2. The customer picks **UPI QR** or **Cash** on Track Shipment.
+3. Once the delivery starts, both phones show a QR with the driver's UPI ID and the fare in it (`upi://pay?...`).
+4. The driver checks their UPI app (or takes the cash) and taps **received**. Only that marks the fare as paid: no gateway
+   is involved, so GoodsKart cannot see the money. The customer's "I have paid" only asks the driver to check.
+
+Limits set by UPI, not by us: apps refuse a QR photo from the gallery above ₹2,000 for person-to-person payments (a camera
+scan or typing the UPI ID is fine), and most banks allow ₹1 lakh a day. A "Pay with UPI app" link is left out on purpose:
+UPI apps block links that pay a personal UPI ID. Code: `modules/payments/fare.service.ts`, `features/payments/FareCard.tsx`.
+
+### Online gateway (Razorpay test mode, off until its keys are set)
 
 What happens:
 1. Supplier taps **Pay** on Track Shipment. The server creates a Razorpay order for the agreed amount (paise) and stores it.
@@ -81,7 +95,7 @@ What happens:
 What it is not:
 - **No escrow.** Money goes to GoodsKart's own Razorpay account for that booking. The app says so on the checkout page and in admin.
 - No driver payouts yet (needs Razorpay Route or payouts, KYC of drivers, and a policy).
-- Nothing is marked paid without Razorpay's signature or Razorpay's own answer. There is no "mark as paid" button.
+- Nothing is marked paid without Razorpay's signature or Razorpay's own answer. The only manual confirmation is the driver's, for a fare paid straight to them.
 
 Testing in test mode: use Razorpay's test card / UPI details from Razorpay's "Test Card Details" docs page. No real money moves.
 

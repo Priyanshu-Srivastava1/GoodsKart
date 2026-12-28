@@ -54,7 +54,8 @@ const pages = {
 <h2>3. Bookings and fares</h2>
 <p>The fare is shown before a Supplier confirms a booking. Prices are in Indian Rupees (INR) and include applicable taxes unless stated. Loading, unloading, tolls, waiting charges and similar extras are as agreed in the booking.</p>
 <h2>4. Payments</h2>
-<p>Online payments are processed by Razorpay, a licensed payment aggregator. We do not see or store your card, UPI PIN or bank login. A booking counts as paid only after Razorpay confirms the payment. Refunds follow our <a href="/refund.html">Refund and Cancellation Policy</a>.</p>
+<p>The Supplier pays the fare directly to the Driver, by the Driver's own UPI QR code shown on ${B} or in cash. That money goes straight to the Driver: ${B} does not receive, hold or guarantee it. Such a fare is shown as paid once the Driver confirms receiving it.</p>
+<p>Where online payment is offered, it is processed by Razorpay, a licensed payment aggregator, and counts as paid only after Razorpay confirms it. We do not see or store your card, UPI PIN or bank login. Refunds follow our <a href="/refund.html">Refund and Cancellation Policy</a>.</p>
 <h2>5. Goods you may not send</h2>
 <p>Suppliers must not book transport for illegal, prohibited, hazardous or undeclared goods, and must pack goods properly and give correct weight and description. Drivers may refuse a load that does not match its description.</p>
 <h2>6. Conduct</h2>
@@ -75,13 +76,13 @@ const pages = {
 <li><b>Account:</b> mobile number, name, password (stored only in scrambled form, so we cannot read it), your Google name, email and account id if you use Google sign-in, role (Driver or Supplier), business name, addresses.</li>
 <li><b>Driver documents:</b> driving licence, vehicle RC, truck photos and details you upload for verification. Our team may look up the RC and licence numbers on the government Parivahan website and keep the result and validity dates.</li>
 <li><b>Location:</b> a Driver's live location only while a trip page is open and sharing is on, so the Supplier can track the shipment. Pickup and drop addresses for loads.</li>
-<li><b>Payments:</b> payment status, amount and Razorpay reference ids. Card, UPI and bank details are handled by Razorpay, not us.</li>
+<li><b>Payments:</b> payment status and amount, how the fare was paid, and Razorpay reference ids for online payments. Card and bank details are handled by Razorpay, not us. A Driver may add a UPI ID to be paid by QR code.</li>
 <li><b>Technical:</b> device and browser type, IP address and logs needed to run and secure the service.</li>
 </ul>
 <h2>Why we use it</h2>
 <p>To create your account and sign you in, verify Drivers, match loads and trucks, show live tracking, take payments and refunds, send booking messages and OTPs, prevent fraud, and meet legal duties (for example tax records).</p>
 <h2>Who we share it with</h2>
-<p>The other party in your booking (for example the Driver's name, phone and truck number with the Supplier); service providers who work for us (Razorpay for payments, SMS providers for OTPs, WhatsApp (Meta) if you confirm your number with a WhatsApp message, Google Maps for maps and routes, our hosting provider); and authorities when the law requires. We do not sell personal data.</p>
+<p>The other party in your booking (for example the Driver's name, phone, truck number and UPI ID with the Supplier); service providers who work for us (Razorpay for payments, SMS providers for OTPs, WhatsApp (Meta) if you confirm your number with a WhatsApp message, Google Maps for maps and routes, our hosting provider); and authorities when the law requires. We do not sell personal data.</p>
 <h2>How long we keep it</h2>
 <p>While your account is open, and after that only as long as tax, accounting or legal rules require (usually up to 8 years for payment records). Live location points are kept only for the trip record.</p>
 <h2>Your choices</h2>
@@ -92,7 +93,7 @@ const pages = {
 <p>Grievance officer: ${mail}${phone && `, ${phone}`}, ${esc(d.address)}.</p>`],
 
   refund: ['Refund and Cancellation Policy', `
-<p>This policy applies to payments made on ${B} to ${L} for truck bookings.</p>
+<p>This policy applies to payments made on ${B} to ${L} for truck bookings. A fare paid directly to the Driver, by UPI or in cash, never reaches us, so we cannot refund it: settle it with the Driver, and contact us if you need help.</p>
 <h2>Cancellation by the Supplier</h2>
 <ul>
 <li><b>Before a truck is assigned:</b> cancel free of charge. Any amount paid is refunded in full.</li>

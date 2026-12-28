@@ -148,6 +148,10 @@ export const TripAction = {
 } as const;
 export type TripAction = (typeof TripAction)[keyof typeof TripAction];
 
+/** How the customer pays the driver directly. */
+export const FareMethod = { UPI: 'UPI', CASH: 'CASH' } as const;
+export type FareMethod = (typeof FareMethod)[keyof typeof FareMethod];
+
 export const PaymentStatus = {
   CREATED: 'CREATED',
   AUTHORIZED: 'AUTHORIZED',

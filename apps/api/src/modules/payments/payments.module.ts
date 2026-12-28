@@ -1,11 +1,12 @@
-import { Body, Controller, Get, Headers, HttpCode, HttpException, Module, Param, ParseUUIDPipe, Post, Query, Req, Res, type RawBodyRequest } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, HttpException, Module, Param, ParseUUIDPipe, Post, Put, Query, Req, Res, type RawBodyRequest } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import type { AdminPaymentEventRow, BookingPaymentState, CheckoutStart, PaymentRecord, PaymentsConfig } from '@goodskart/shared-types';
-import { adminPaymentsQuerySchema, checkoutVerifySchema, refundSchema, type AdminPaymentsQuery, type CheckoutVerifyInput, type RefundInput } from '@goodskart/validation';
+import type { AdminPaymentEventRow, BookingPaymentState, CheckoutStart, DriverUpi, FarePayment, PaymentRecord, PaymentsConfig } from '@goodskart/shared-types';
+import { adminPaymentsQuerySchema, checkoutVerifySchema, driverUpiSchema, fareMethodSchema, refundSchema, type AdminPaymentsQuery, type CheckoutVerifyInput, type DriverUpiInput, type FareMethodInput, type RefundInput } from '@goodskart/validation';
 import { z } from 'zod';
 import { CurrentUser, Public, Roles, type AuthUser } from '../../common/auth';
 import { ZodPipe } from '../../common/zod.pipe';
 import { checkoutPage, messagePage } from './checkout-page';
+import { FareService } from './fare.service';
 import { PaymentsService } from './payments.service';
 import { RazorpayClient } from './razorpay.client';
 
@@ -81,6 +82,52 @@ export class PaymentsController {
   }
 }
 
+/** Fare paid straight to the driver: their UPI QR, or cash. */
+@Controller()
+export class FareController {
+  constructor(private readonly fare: FareService) {}
+
+  @Get('bookings/:id/fare')
+  @Roles('SUPPLIER', 'DRIVER')
+  get(@CurrentUser() u: AuthUser, @Param('id', Id) id: string): Promise<FarePayment> {
+    return this.fare.get(u.sub, id);
+  }
+
+  @Post('bookings/:id/fare/method')
+  @HttpCode(200)
+  @Roles('SUPPLIER')
+  choose(@CurrentUser() u: AuthUser, @Param('id', Id) id: string, @Body(new ZodPipe(fareMethodSchema)) body: FareMethodInput): Promise<FarePayment> {
+    return this.fare.choose(u.sub, id, body.method);
+  }
+
+  @Post('bookings/:id/fare/paid')
+  @HttpCode(200)
+  @Roles('SUPPLIER')
+  paid(@CurrentUser() u: AuthUser, @Param('id', Id) id: string): Promise<FarePayment> {
+    return this.fare.customerPaid(u.sub, id);
+  }
+
+  @Post('bookings/:id/fare/received')
+  @HttpCode(200)
+  @Roles('DRIVER')
+  received(@CurrentUser() u: AuthUser, @Param('id', Id) id: string, @Body(new ZodPipe(fareMethodSchema)) body: FareMethodInput): Promise<FarePayment> {
+    return this.fare.received(u.sub, id, body.method);
+  }
+
+  @Get('me/driver/upi')
+  @Roles('DRIVER')
+  upi(@CurrentUser() u: AuthUser): Promise<DriverUpi> {
+    return this.fare.driverUpi(u.sub);
+  }
+
+  /** An empty upiId removes it. */
+  @Put('me/driver/upi')
+  @Roles('DRIVER')
+  saveUpi(@CurrentUser() u: AuthUser, @Body(new ZodPipe(driverUpiSchema)) body: DriverUpiInput): Promise<DriverUpi> {
+    return this.fare.saveDriverUpi(u.sub, body.upiId || null);
+  }
+}
+
 @Controller('admin/payments')
 @Roles('ADMIN')
 export class AdminPaymentsController {
@@ -108,5 +155,5 @@ export class AdminPaymentsController {
   }
 }
 
-@Module({ controllers: [PaymentsController, AdminPaymentsController], providers: [PaymentsService, RazorpayClient] })
+@Module({ controllers: [PaymentsController, FareController, AdminPaymentsController], providers: [PaymentsService, FareService, RazorpayClient] })
 export class PaymentsModule {}

@@ -44,6 +44,9 @@ import type {
   AdminPaymentEventRow,
   BookingPaymentState,
   CheckoutStart,
+  DriverUpi,
+  FareMethod,
+  FarePayment,
   MapsConfig,
   PlaceResult,
   PlaceSuggestion,
@@ -200,6 +203,10 @@ export function createEndpoints(http: HttpClient) {
       },
       deleteDocument: (id: string) => http.delete<void>(`/me/documents/${id}`),
 
+      /** Where customers pay the driver. An empty upiId removes it. */
+      driverUpi: () => http.get<DriverUpi>('/me/driver/upi'),
+      saveDriverUpi: (upiId: string) => http.put<DriverUpi>('/me/driver/upi', { upiId }),
+
       supplierHome: () => http.get<SupplierHomeSummary>('/me/supplier/home'),
       driverHome: () => http.get<DriverHomeSummary>('/me/driver/home'),
       setOnline: (isOnline: boolean) => http.patch<{ isOnline: boolean }>('/me/driver/status', { isOnline }),
@@ -225,6 +232,11 @@ export function createEndpoints(http: HttpClient) {
       trip: (id: string, action: TripAction, confirmAway?: boolean) => http.post<TrackInfo>(`/bookings/${id}/trip`, { action, ...(confirmAway ? { confirmAway } : {}) }),
       /** One GPS fix over HTTP (background task, or when the live socket is down). */
       sendLocation: (id: string, fix: BookingLocationInput) => http.post<{ ok: true; stored: boolean }>(`/bookings/${id}/location`, fix),
+      /** Fare paid straight to the driver (UPI QR or cash): both sides read it; the customer chooses, the driver confirms. */
+      fare: (id: string) => http.get<FarePayment>(`/bookings/${id}/fare`),
+      chooseFareMethod: (id: string, method: FareMethod) => http.post<FarePayment>(`/bookings/${id}/fare/method`, { method }),
+      sayFarePaid: (id: string) => http.post<FarePayment>(`/bookings/${id}/fare/paid`),
+      confirmFare: (id: string, method: FareMethod) => http.post<FarePayment>(`/bookings/${id}/fare/received`, { method }),
       payment: (id: string) => http.get<BookingPaymentState>(`/bookings/${id}/payment`),
       /** Creates the Razorpay order on the server; open checkoutUrl in a browser. */
       startCheckout: (id: string, returnUrl?: string) => http.post<CheckoutStart>(`/bookings/${id}/payment/checkout`, returnUrl ? { returnUrl } : {}),

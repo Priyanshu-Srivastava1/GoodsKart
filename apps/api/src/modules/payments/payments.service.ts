@@ -111,7 +111,7 @@ export class PaymentsService {
     const b = await this.supplierBooking(userId, bookingId);
     if (!PAYABLE_BOOKING.includes(b.status)) throw new ConflictException({ message: 'This booking can no longer be paid', code: 'NOT_PAYABLE' });
     const paid = await this.prisma.payment.findFirst({ where: { bookingId, status: { in: [...PAID, 'REFUNDED'] } } });
-    if (paid) throw new ConflictException({ message: 'This booking is already paid', code: 'ALREADY_PAID' });
+    if (paid || b.fareReceivedAt) throw new ConflictException({ message: 'This booking is already paid', code: 'ALREADY_PAID' });
     let p = await this.prisma.payment.findFirst({
       where: { bookingId, status: { in: ['CREATED', 'FAILED'] }, amountPaise: b.farePaise, mode: keyMode() ?? 'test', createdAt: { gt: new Date(Date.now() - ORDER_REUSE_MS) } },
       orderBy: { createdAt: 'desc' },

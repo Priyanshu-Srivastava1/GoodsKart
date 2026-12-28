@@ -13,6 +13,7 @@ import { backgroundSupported, sendFixNow, startSharing, stopSharing, useSharing 
 import { errorMessage } from '@/lib/use-api';
 import { colors, space } from '@/theme';
 import { callPhone, ConfirmButton } from '../market/TripCard';
+import { CollectFareCard } from '../payments/FareCard';
 import { EtaCard, mapPoints, openNavigation, shipmentText, stageTint, TripSteps } from './tripUi';
 
 /**
@@ -105,7 +106,10 @@ export function DriverTripScreen() {
       {stage !== 'COMPLETED' && !cancelled ? <TripSteps stage={stage} /> : null}
 
       {stage === 'COMPLETED' ? (
-        <Banner icon="check-circle" tint="green" title={t('tripDone')} message={t('trackingStopped')} />
+        <>
+          <Banner icon="check-circle" tint="green" title={t('tripDone')} message={t('trackingStopped')} />
+          <CollectFareCard bookingId={id} stage={stage} />
+        </>
       ) : cancelled ? (
         <Banner icon="x-circle" tint="red" title={t('st_CANCELLED')} />
       ) : (
@@ -120,6 +124,7 @@ export function DriverTripScreen() {
           {tr.tracking.live && !asking ? <EtaCard tr={tr} forDriver /> : null}
           {asking?.km != null ? null : tr.tracking.live ? <SharingLine bookingId={id} /> : <AppText variant="caption" color="textMuted" align="center">{t('startShares')}</AppText>}
           {primary}
+          <CollectFareCard bookingId={id} stage={stage} />
           {/* Driver-friendly: one full-width button per job, never two squeezed side by side. */}
           <Button title={stage === 'NOT_STARTED' || stage === 'TO_PICKUP' ? t('navigatePickup') : t('navigateDrop')} variant="outline" iconLeft="navigation" onPress={() => openNavigation(target)} />
           {tr.supplier.phone ? <Button title={t('callSupplier')} variant="secondary" iconLeft="phone" onPress={() => callPhone(tr.supplier.phone)} /> : null}
