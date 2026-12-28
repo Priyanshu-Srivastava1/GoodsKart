@@ -21,6 +21,7 @@ export function MapShell({
   children,
   footer,
   bareTop = false,
+  pinSummary = false,
 }: {
   map: (insets: MapInsets) => ReactNode;
   /** Floating panel at the top (search fields). */
@@ -33,6 +34,8 @@ export function MapShell({
   footer?: ReactNode;
   /** Top items float straight on the map (each has its own white backing) instead of sitting in a white panel. */
   bareTop?: boolean;
+  /** Laptop side panel: keep `summary` fixed under the top panel instead of scrolling away with the body. */
+  pinSummary?: boolean;
 }) {
   const t = useT();
   const rawSafe = useSafeAreaInsets();
@@ -78,8 +81,9 @@ export function MapShell({
         <View style={StyleSheet.absoluteFill}>{map(insets)}</View>
         <View style={[styles.side, { top: 16 + safe.top }]}>
           {top ? <View style={styles.sideTop}>{top}</View> : null}
-          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-            {summary}
+          {pinSummary && summary ? <View style={styles.sideSummary}>{summary}</View> : null}
+          <ScrollView contentContainerStyle={[styles.body, pinSummary && { paddingTop: space.md }]} keyboardShouldPersistTaps="handled">
+            {pinSummary ? null : summary}
             {children}
           </ScrollView>
           {footer ? <View style={styles.footer}>{footer}</View> : null}
@@ -128,4 +132,5 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.md, gap: space.sm, borderTopWidth: 1, borderTopColor: '#EDF1F6', backgroundColor: '#fff' },
   side: { position: 'absolute', left: 16, bottom: 16, width: PANEL_W, backgroundColor: '#fff', borderRadius: radius.xxl, zIndex: 10, overflow: 'hidden', ...shadow },
   sideTop: { padding: space.lg, paddingBottom: space.md, borderBottomWidth: 1, borderBottomColor: '#EDF1F6', gap: space.sm },
+  sideSummary: { paddingHorizontal: space.xl, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: '#EDF1F6', gap: space.md },
 });

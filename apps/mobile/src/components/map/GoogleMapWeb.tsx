@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { colors, radius } from '@/theme';
 import { GOOGLE_MAP_ID, INDIA_CENTER } from './config';
 import { loadGoogleMaps, onGoogleAuthFailure } from './google-loader';
-import { defaultFitKey, fullInsets, glideMs, linesFor, squeeze } from './lines';
+import { defaultFitKey, fullInsets, glideMs, linesFor, noFitLine, squeeze } from './lines';
 import { MapControls } from './MapControls';
 import { applyRotation, lineStyle, markerArt } from './markers';
 import type { GKMapProps, MapPoint } from './types';
@@ -231,9 +231,9 @@ export function GoogleMapWeb(props: GKMapProps & { onFail: (why: string) => void
     if (!ready || !m || follow) return;
     const key = `${fitKey}|${insetKey}|${sizeTick}`;
     if (key === lastFit.current || !el.current?.clientHeight) return;
-    const pts: google.maps.LatLngLiteral[] = points.map((p) => ({ lat: p.lat, lng: p.lng }));
+    const pts: google.maps.LatLngLiteral[] = points.filter((p) => p.fit !== false).map((p) => ({ lat: p.lat, lng: p.lng }));
     // The road a live truck already covered is drawn but not fitted: the view stays on the truck and what is ahead.
-    for (const l of lines) if (l.encoded && l.kind !== 'done') pts.push(...decodePolyline(l.encoded));
+    for (const l of lines) if (l.encoded && !noFitLine(l)) pts.push(...decodePolyline(l.encoded));
     if (!pts.length) return;
     lastFit.current = key;
     const h = el.current?.clientHeight ?? 600;
@@ -249,6 +249,8 @@ export function GoogleMapWeb(props: GKMapProps & { onFail: (why: string) => void
     const b = new google.maps.LatLngBounds();
     pts.forEach((p) => b.extend(p));
     m.fitBounds(b, pad);
+    const cap = props.maxFitZoom;
+    if (cap != null) google.maps.event.addListenerOnce(m, 'idle', () => { if ((m.getZoom() ?? 0) > cap) m.setZoom(cap); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, fitKey, insetKey, sizeTick]);
 

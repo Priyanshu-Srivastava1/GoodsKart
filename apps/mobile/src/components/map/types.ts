@@ -25,6 +25,10 @@ export interface MapPoint {
   selected?: boolean;
   /** Direction of travel in degrees (0 = north, clockwise). Trucks with a heading are drawn from above and turn. */
   heading?: number | null;
+  /** Dark label bubble (an ETA on a stop, Uber-style) instead of the white one. */
+  darkLabel?: boolean;
+  /** false = drawn but left out when the map fits its view (far-away context, e.g. the drop while going to pickup). */
+  fit?: boolean;
   onPress?: () => void;
 }
 
@@ -36,9 +40,10 @@ export interface MapLine {
   to?: { lat: number; lng: number };
   /**
    * main = chosen route (blue), alt = alternative (grey, tap to choose), corridor = return route (violet, dashed),
-   * done = road the live truck has already covered (faded grey, under the blue road still ahead).
+   * done = road the live truck has already covered (faded grey, under the blue road still ahead),
+   * trip = the whole trip shown faintly for context while the truck is on another leg (not fitted).
    */
-  kind: 'main' | 'alt' | 'corridor' | 'load' | 'done';
+  kind: 'main' | 'alt' | 'corridor' | 'load' | 'done' | 'trip';
   onPress?: () => void;
 }
 
@@ -77,4 +82,7 @@ export interface GKMapProps {
   locateActive?: boolean;
   /** Re-fit the view when this changes (default: when the set of non-truck places changes). */
   fitKey?: string;
+  /** Closest zoom a fit may use (website maps; default 14 on the free map, none on Google). Live tracking zooms in
+   * further when the truck is near its stop, like a cab app. */
+  maxFitZoom?: number;
 }

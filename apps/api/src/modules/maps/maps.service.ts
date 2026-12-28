@@ -396,21 +396,28 @@ export class MapsService implements OnModuleInit {
     }
   }
 
-  /** Last free routing call (the public OSRM server allows about one request a second). */
-  private freeAt = 0;
+  /** Earliest time the next free routing call may start (the public OSRM server allows about one request a second). */
+  private freeNext = 0;
 
   /**
    * Free road route (no Google): Ola Maps Directions if OLA_MAPS_API_KEY is set, else OSRM (OpenStreetMap).
    * Both give car times without live traffic, so the time is stretched by TRUCK_TIME_FACTOR for a loaded truck.
-   * Cached like Google; on any failure (or more than one call a second) it falls back to the labelled estimate.
+   * Cached like Google. Calls to the public OSRM server are spaced a second apart (a caller waits its turn, up to
+   * 3 s, instead of getting a straight-line guess); on any failure, or a longer queue, it falls back to the
+   * labelled estimate.
    */
   private async freeRoute(from: LatLng, to: LatLng, live = false): Promise<RouteResult> {
     if (!config.maps.freeRouting) return estimateRoute(from, to, live);
     const key = ['free', from.lat.toFixed(3), from.lng.toFixed(3), to.lat.toFixed(3), to.lng.toFixed(3)].join(',');
     const hit = this.cache.get(key);
     if (hit && Date.now() - hit.at < CACHE_MS) return hit.r;
-    if (!config.maps.olaKey && Date.now() - this.freeAt < 1000) return estimateRoute(from, to, live);
-    this.freeAt = Date.now();
+    if (!config.maps.olaKey) {
+      const now = Date.now();
+      const wait = this.freeNext - now;
+      if (wait > 3000) return estimateRoute(from, to, live);
+      this.freeNext = Math.max(now, this.freeNext) + 1000;
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    }
     try {
       let raw: { meters: number; seconds: number; polyline: string | null };
       try {

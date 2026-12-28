@@ -4,7 +4,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { AppText, Icon, type IconName } from '@/components/ui';
 import { colors, radius } from '@/theme';
-import { defaultFitKey, fullInsets, linesFor } from './lines';
+import { defaultFitKey, fullInsets, linesFor, noFitLine } from './lines';
 import { MapControls } from './MapControls';
 import { lineStyle } from './markers';
 import type { GKMapProps, MapPoint } from './types';
@@ -40,7 +40,7 @@ export function GKMap(props: GKMapProps) {
 
   const fitKey = defaultFitKey(props, lines);
   useEffect(() => {
-    const coords = [...points.map((p) => ({ latitude: p.lat, longitude: p.lng })), ...drawn.flatMap((d) => (d.l.encoded && d.l.kind !== 'done' ? d.coords : []))];
+    const coords = [...points.filter((p) => p.fit !== false).map((p) => ({ latitude: p.lat, longitude: p.lng })), ...drawn.flatMap((d) => (d.l.encoded && !noFitLine(d.l) ? d.coords : []))];
     if (!coords.length) return;
     const t = setTimeout(() => ref.current?.fitToCoordinates(coords, { edgePadding: { top: insets.top + 60, right: insets.right + 60, bottom: insets.bottom + 50, left: insets.left + 50 }, animated: true }), 300);
     return () => clearTimeout(t);

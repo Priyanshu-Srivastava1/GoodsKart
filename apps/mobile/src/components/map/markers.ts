@@ -21,6 +21,9 @@ const circle = (bg: string, inner: string, size: number, selected?: boolean) =>
 const TRUCK_TOP = (bg: string) =>
   `<svg width="30" height="44" viewBox="0 0 30 44" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="13" width="22" height="29" rx="3" fill="${bg}" stroke="#fff" stroke-width="2.5"/><rect x="6" y="2" width="18" height="13" rx="5" fill="#0C1B3F" stroke="#fff" stroke-width="2.5"/><rect x="9" y="5" width="12" height="4" rx="1.5" fill="#9FC0FF"/><line x1="15" y1="18" x2="15" y2="37" stroke="#fff" stroke-opacity=".45" stroke-width="2"/></svg>`;
 
+const PIN = (fill: string) =>
+  `<svg width="30" height="40" viewBox="0 0 30 40" xmlns="http://www.w3.org/2000/svg" style="filter:drop-shadow(0 2px 3px rgba(12,27,61,.35))"><path d="M15 0C6.7 0 0 6.7 0 15c0 10.5 15 25 15 25s15-14.5 15-25C30 6.7 23.3 0 15 0z" fill="${fill}"/><circle cx="15" cy="15" r="6" fill="#fff"/></svg>`;
+
 export interface MarkerArt {
   html: string;
   /** Rotation in degrees for the element marked data-rot (kept out of `html` so a turn animates instead of redrawing). */
@@ -48,7 +51,7 @@ export function markerArt(p: MapPoint): MarkerArt {
       z: p.selected ? 25 : 10,
     };
   }
-  const label = p.label ? bubble(p.label, p.kind === 'truck') : '';
+  const label = p.label ? bubble(p.label, p.kind === 'truck' || !!p.darkLabel) : '';
   const wrap = (inner: string, w: number, h: number, anchor: MarkerArt['anchor'], z: number): MarkerArt => ({
     html: `<div style="position:relative;width:${w}px;height:${h}px;cursor:${p.onPress ? 'pointer' : 'default'}">${label}${inner}</div>`,
     width: w,
@@ -58,15 +61,12 @@ export function markerArt(p: MapPoint): MarkerArt {
   });
   switch (p.kind) {
     case 'pickup':
+      // A labelled pickup (live tracking: "3 min") is a green pin like the drop, drawn above the truck so it stays
+      // visible when the truck is right at it.
+      if (p.label) return wrap(PIN(colors.success), 30, 40, 'bottom', 45);
       return wrap(`<div style="width:22px;height:22px;border-radius:50%;background:${colors.success};border:5px solid #fff;box-shadow:0 2px 8px rgba(12,27,61,.4);box-sizing:border-box"></div>`, 22, 22, 'center', 20);
     case 'drop':
-      return wrap(
-        `<svg width="30" height="40" viewBox="0 0 30 40" xmlns="http://www.w3.org/2000/svg"><path d="M15 0C6.7 0 0 6.7 0 15c0 10.5 15 25 15 25s15-14.5 15-25C30 6.7 23.3 0 15 0z" fill="${colors.danger}"/><circle cx="15" cy="15" r="6" fill="#fff"/></svg>`,
-        30,
-        40,
-        'bottom',
-        20,
-      );
+      return wrap(PIN(colors.danger), 30, 40, 'bottom', p.label && p.darkLabel ? 45 : 20);
     case 'truck': {
       if (p.heading == null) return wrap(circle(colors.primary, svg(TRUCK, 18), 42, p.selected), 42, 42, 'center', 40);
       // Pale halo + top-view truck that turns smoothly with the direction of travel.
@@ -102,6 +102,8 @@ export const lineStyle = {
   load: { color: colors.warning, weight: 4, opacity: 0.95, dashed: true },
   /** Road the live truck has already covered. */
   done: { color: '#A3ADBF', weight: 5, opacity: 0.85, dashed: false },
+  /** The whole trip, faint, while the truck is on another leg. */
+  trip: { color: '#8B97B0', weight: 4, opacity: 0.45, dashed: false },
 } as const;
 
 /** Apply the art's rotation to a marker element (both engines). */

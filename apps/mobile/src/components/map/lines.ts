@@ -15,9 +15,12 @@ export const fullInsets = (i?: Partial<MapInsets>): MapInsets => ({ top: i?.top 
 export const defaultFitKey = (p: GKMapProps, lines: MapLine[]) =>
   p.fitKey ??
   p.points
-    .filter((x) => x.kind !== 'truck' && x.kind !== 'me')
+    .filter((x) => x.kind !== 'truck' && x.kind !== 'me' && x.fit !== false)
     .map((x) => `${x.key}:${x.lat.toFixed(3)},${x.lng.toFixed(3)}`)
     .join('|') + `|${lines.map((l) => `${l.key}:${l.encoded?.length ?? 0}`).join(',')}`;
+
+/** Lines drawn for context only (not fitted into the view). */
+export const noFitLine = (l: MapLine) => l.kind === 'done' || l.kind === 'trip';
 
 /** Shrink two paddings so at least `min` px of the map stays free to fit the pins into. */
 export function squeeze(a: number, b: number, size: number, min = 140): [number, number] {

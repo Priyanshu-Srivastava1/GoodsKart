@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { colors, radius } from '@/theme';
 import { INDIA_BOUNDS, INDIA_CENTER } from './config';
-import { defaultFitKey, glideMs, fullInsets, linesFor, squeeze } from './lines';
+import { defaultFitKey, glideMs, fullInsets, linesFor, noFitLine, squeeze } from './lines';
 import { MapControls } from './MapControls';
 import { applyRotation, lineStyle, markerArt } from './markers';
 import type { GKMapProps } from './types';
@@ -79,7 +79,7 @@ export function LeafletMapWeb(props: GKMapProps) {
     const g = layer.current;
     if (!m || !g) return;
     g.clearLayers();
-    const bounds: L.LatLngExpression[] = points.map((p) => [p.lat, p.lng]);
+    const bounds: L.LatLngExpression[] = points.filter((p) => p.fit !== false).map((p) => [p.lat, p.lng]);
     const order = [...lines].sort((a, b) => (a.kind === 'main' ? 1 : 0) - (b.kind === 'main' ? 1 : 0));
     for (const l of order) {
       const path = l.encoded ? decodePolyline(l.encoded).map((p) => [p.lat, p.lng] as L.LatLngTuple) : l.from && l.to ? ([[l.from.lat, l.from.lng], [l.to.lat, l.to.lng]] as L.LatLngTuple[]) : [];
@@ -91,7 +91,7 @@ export function LeafletMapWeb(props: GKMapProps) {
         l.onPress?.();
       });
       // The road a live truck already covered is drawn but not fitted: the view stays on the truck and what is ahead.
-      if (l.encoded && l.kind !== 'done') bounds.push(...path);
+      if (l.encoded && !noFitLine(l)) bounds.push(...path);
     }
     const seen = new Set<string>();
     for (const p of points) {
@@ -149,7 +149,7 @@ export function LeafletMapWeb(props: GKMapProps) {
       const [left, right] = squeeze(insets.left + 36, insets.right + 60, size.x);
       const pad = { paddingTopLeft: [left, top] as L.PointTuple, paddingBottomRight: [right, bottom] as L.PointTuple };
       if (bounds.length === 1) m.setView(bounds[0]!, 13, { animate: false });
-      else if (bounds.length) m.fitBounds(L.latLngBounds(bounds), { ...pad, maxZoom: 14, animate: false });
+      else if (bounds.length) m.fitBounds(L.latLngBounds(bounds), { ...pad, maxZoom: props.maxFitZoom ?? 14, animate: false });
       // Nothing chosen yet: all of India in the part of the map the panels leave free (on a narrow screen the
       // search panel covers the middle, and India was hidden behind it).
       else m.fitBounds(L.latLngBounds(INDIA_BOUNDS), { ...pad, animate: false });
