@@ -105,8 +105,8 @@ if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.addE
 }
 
 /**
- * One fresh fix before "Goods Loaded" / "Complete Trip". A parked phone sends nothing new, so without this the
- * server would judge the step by an old position. Gives up quietly after a few seconds: the server then asks.
+ * One fresh fix when the last position is not at the stop for "Goods Loaded" / "Complete Trip". A parked phone sends
+ * nothing new, so the server may be judging by an old position. Gives up quietly after a few seconds.
  */
 export async function sendFixNow(bookingId: string): Promise<void> {
   const fix = async () => {

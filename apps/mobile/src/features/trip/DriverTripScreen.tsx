@@ -1,7 +1,7 @@
 import { ApiError } from '@goodskart/api-client';
 import type { TripAction } from '@goodskart/shared-types';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { AppText, Banner, Button, Card, CardSkeleton, ErrorState, Icon, PageTitle, Screen, StatusPill, TopRow } from '@/components/ui';
 import { GKMap } from '@/components/map';
@@ -29,6 +29,11 @@ export function DriverTripScreen() {
   const [error, setError] = useState<string>();
   /** The server says the truck is not at the stop (km), or can't tell (km null): ask before going on. */
   const [away, setAway] = useState<{ action: 'LOADED' | 'COMPLETE'; km: number | null }>();
+  /** Looking for a fresh position while the question above is open. */
+  const [checking, setChecking] = useState(false);
+  /** Goes up with every answer (and when the screen closes), so a late position check can't act on an old tap. */
+  const turn = useRef(0);
+  useEffect(() => () => void turn.current++, []);
   const tr = live.track;
 
   // Keep sharing while the trip is live (also after the app restarts); stop when it ends.
@@ -39,11 +44,18 @@ export function DriverTripScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tr?.tracking.live, id]);
 
-  const act = async (action: TripAction, confirmAway = false) => {
+  /**
+   * The step is sent at once and judged by the position the server already has: a GPS fix can take many seconds, and
+   * a driver who closes the page meanwhile would lose the step. Only when that position is not at the stop does the
+   * phone look for a fresh one, with the question already on screen. If it shows the truck at the stop, the step goes
+   * through by itself.
+   */
+  const act = async (action: TripAction, confirmAway = false, recheck = false) => {
+    const mine = ++turn.current;
     setBusy(action);
     setError(undefined);
+    setChecking(recheck);
     try {
-      if ((action === 'LOADED' || action === 'COMPLETE') && !confirmAway) await sendFixNow(id);
       const next = await api.bookings.trip(id, action, confirmAway);
       setAway(undefined);
       live.setTrack(next);
@@ -51,11 +63,19 @@ export function DriverTripScreen() {
       if (action === 'COMPLETE') await stopSharing();
     } catch (e) {
       if ((action === 'LOADED' || action === 'COMPLETE') && e instanceof ApiError && (e.code === 'TRUCK_FAR' || e.code === 'LOCATION_UNKNOWN')) {
-        return setAway({ action, km: e.details?.km ?? null });
+        setAway({ action, km: e.details?.km ?? null });
+        if (!recheck && turn.current === mine) {
+          setChecking(true);
+          void sendFixNow(id).then(() => {
+            if (turn.current === mine) void act(action, false, true);
+          });
+        }
+        return;
       }
       setAway(undefined);
       setError(errorMessage(e));
     } finally {
+      if (recheck) setChecking(false);
       setBusy(undefined);
     }
   };
@@ -83,7 +103,7 @@ export function DriverTripScreen() {
   const asking = away && ((away.action === 'LOADED' && stage === 'TO_PICKUP') || (away.action === 'COMPLETE' && stage === 'TO_DROP')) ? away : null;
   const primary =
     cancelled ? null
-    : asking ? <AwayCard action={asking.action} km={asking.km} busy={!!busy} onYes={() => act(asking.action, true)} onNo={() => setAway(undefined)} />
+    : asking ? <AwayCard action={asking.action} km={asking.km} busy={!!busy} checking={checking} onYes={() => act(asking.action, true)} onNo={() => { turn.current++; setChecking(false); setAway(undefined); }} />
     : stage === 'NOT_STARTED' ? <Button title={t('startTripBtn')} iconLeft="play" loading={busy === 'START'} onPress={() => act('START')} />
     : stage === 'TO_PICKUP' ? <Button title={t('goodsLoadedBtn')} iconLeft="package" loading={busy === 'LOADED'} onPress={() => act('LOADED')} />
     : stage === 'LOADED' ? <Button title={t('startDeliveryBtn')} iconLeft="truck" loading={busy === 'START_DELIVERY'} onPress={() => act('START_DELIVERY')} />
@@ -137,7 +157,7 @@ export function DriverTripScreen() {
 }
 
 /** The truck does not seem to be at the stop. GPS can be wrong, so the driver can still go on; the supplier is told. */
-function AwayCard({ action, km, busy, onYes, onNo }: { action: 'LOADED' | 'COMPLETE'; km: number | null; busy: boolean; onYes: () => void; onNo: () => void }) {
+function AwayCard({ action, km, busy, checking, onYes, onNo }: { action: 'LOADED' | 'COMPLETE'; km: number | null; busy: boolean; checking: boolean; onYes: () => void; onNo: () => void }) {
   const t = useT();
   const loaded = action === 'LOADED';
   return (
@@ -145,6 +165,7 @@ function AwayCard({ action, km, busy, onYes, onNo }: { action: 'LOADED' | 'COMPL
       <View style={{ gap: space.xs }}>
         <AppText variant="h3">{km == null ? t('awayUnknown') : t(loaded ? 'awayFromPickup' : 'awayFromDrop', { km })}</AppText>
         <AppText variant="body" color="textMuted">{t(loaded ? 'awayLoadedSub' : 'awayCompleteSub')}</AppText>
+        {checking ? <AppText variant="caption" color="textMuted">{t('awayChecking')}</AppText> : null}
       </View>
       <Button title={t('awayNo')} disabled={busy} onPress={onNo} />
       <Button title={t(loaded ? 'awayLoadedYes' : 'awayCompleteYes')} variant="outline" loading={busy} onPress={onYes} />

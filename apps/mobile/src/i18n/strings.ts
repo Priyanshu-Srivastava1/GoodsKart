@@ -537,6 +537,7 @@ export const STRINGS = {
   awayUnknown: ["We can't see your location", 'आपकी लोकेशन नहीं दिख रही'],
   awayLoadedSub: ['Go on only if the goods are on your truck. The supplier will be told about your location.', 'माल गाड़ी में लद गया हो तभी आगे बढ़ें। माल वाले को आपकी लोकेशन की जानकारी जाएगी।'],
   awayCompleteSub: ['Finish only if the goods are unloaded. The supplier will be told about your location.', 'माल उतर गया हो तभी ट्रिप पूरी करें। माल वाले को आपकी लोकेशन की जानकारी जाएगी।'],
+  awayChecking: ['Checking your location again…', 'आपकी लोकेशन फिर से देख रहे हैं…'],
   awayNo: ['Not yet, go back', 'अभी नहीं, वापस जाएँ'],
   awayLoadedYes: ['Yes, goods are loaded', 'हाँ, माल लद गया'],
   awayCompleteYes: ['Yes, goods are delivered', 'हाँ, माल पहुँच गया'],
