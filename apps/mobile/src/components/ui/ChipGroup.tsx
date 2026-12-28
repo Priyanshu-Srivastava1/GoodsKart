@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { colors, radius, space } from '@/theme';
 import { AppText } from './AppText';
+import { useErrorSpot } from './error-spots';
 import { Icon, type IconName } from './Icon';
 
 export interface ChipOption<T extends string> {
@@ -22,8 +23,9 @@ export function ChipGroup<T extends string>({
   onChange: (v: T) => void;
   error?: string;
 }) {
+  const spot = useErrorSpot(!!error);
   return (
-    <View style={{ gap: space.sm }}>
+    <View ref={spot} style={{ gap: space.sm }}>
       {label ? <AppText variant="smallStrong">{label}</AppText> : null}
       <View style={styles.wrap}>
         {options.map((o) => {

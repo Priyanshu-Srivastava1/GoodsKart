@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useT } from '@/i18n';
 import { colors, fonts, radius, space } from '@/theme';
 import { AppText } from './AppText';
+import { useErrorSpot } from './error-spots';
 import { Icon } from './Icon';
 
 /** A searchable picker in a sheet. Used for long lists such as Indian states. */
@@ -33,8 +34,9 @@ export function SelectField({
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const filtered = useMemo(() => options.filter((o) => o.toLowerCase().includes(q.toLowerCase())), [options, q]);
+  const spot = useErrorSpot(!!error);
   return (
-    <View style={{ gap: space.sm }}>
+    <View ref={spot} style={{ gap: space.sm }}>
       {hideLabel ? null : <AppText variant="smallStrong">{label}</AppText>}
       <Pressable
         onPress={() => setOpen(true)}

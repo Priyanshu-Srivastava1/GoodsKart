@@ -41,7 +41,7 @@ function SupplierForm({ profile, onSaved }: { profile: SupplierProfile; onSaved:
       <TextField label="Business name" icon="briefcase" autoCapitalize="words" value={f.form.businessName} onChangeText={(v) => f.set('businessName', v)} error={f.errors.businessName} />
       <TextField label="GSTIN" optional icon="file-text" autoCapitalize="characters" maxLength={15} value={f.form.gstin} onChangeText={(v) => f.set('gstin', v)} error={f.errors.gstin} />
       <ChipGroup label="What do you usually ship?" options={GOODS_CATEGORIES} value={f.form.goodsCategory || undefined} onChange={(v) => f.set('goodsCategory', v)} error={f.errors.goodsCategory} />
-      {f.serverError ? <Banner icon="alert-circle" tint="red" title="Couldn't save" message={f.serverError} /> : null}
+      {f.serverError ? <Banner icon="alert-circle" tint="red" failed title="Couldn't save" message={f.serverError} /> : null}
       <Button title={f.saved ? 'Saved' : 'Save changes'} iconLeft={f.saved ? 'check' : undefined} loading={f.saving} onPress={f.onSubmit} />
     </View>
   );
@@ -64,7 +64,7 @@ function DriverForm({ profile, onSaved }: { profile: DriverProfile; onSaved: () 
       <TextField label="Licence valid until" optional placeholder="YYYY-MM-DD" icon="calendar" maxLength={10} value={f.form.licenseExpiry} onChangeText={(v) => f.set('licenseExpiry', v)} error={f.errors.licenseExpiry} />
       <TextField label="Base city" icon="map-pin" autoCapitalize="words" value={f.form.baseCity} onChangeText={(v) => f.set('baseCity', v)} error={f.errors.baseCity} />
       <SelectField label="Base state" value={f.form.baseState || undefined} options={INDIAN_STATES} onChange={(v) => f.set('baseState', v)} error={f.errors.baseState} />
-      {f.serverError ? <Banner icon="alert-circle" tint="red" title="Couldn't save" message={f.serverError} /> : null}
+      {f.serverError ? <Banner icon="alert-circle" tint="red" failed title="Couldn't save" message={f.serverError} /> : null}
       <Button title={f.saved ? 'Saved' : 'Save changes'} iconLeft={f.saved ? 'check' : undefined} loading={f.saving} onPress={f.onSubmit} />
     </View>
   );

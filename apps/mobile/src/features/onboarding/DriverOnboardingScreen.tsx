@@ -84,7 +84,7 @@ export function DriverOnboardingScreen() {
           <CityField label={t('homeCity')} city={form.baseCity} state={form.baseState} placeholder={t('chooseCity')} onChange={(c) => { set('baseCity', c.city); set('baseState', c.state); }} error={errors.baseCity || errors.baseState} />
         </>
       )}
-      {serverError ? <Banner icon="alert-circle" tint="red" title={serverError} /> : null}
+      {serverError ? <Banner icon="alert-circle" tint="red" failed title={serverError} /> : null}
     </Screen>
   );
 }

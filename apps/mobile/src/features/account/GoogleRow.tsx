@@ -38,7 +38,7 @@ export function GoogleRow() {
         subtitle={user.hasGoogle ? undefined : t('connectGoogleSub')}
         onPress={user.hasGoogle || busy ? undefined : connect}
       />
-      {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
+      {error ? <Banner icon="alert-circle" tint="red" failed title={error} /> : null}
     </View>
   );
 }

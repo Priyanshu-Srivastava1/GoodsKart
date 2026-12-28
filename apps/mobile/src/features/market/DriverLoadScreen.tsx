@@ -142,7 +142,7 @@ export function DriverLoadScreen() {
           {!verified && l.status === 'OPEN' ? <Banner icon="shield" tint="amber" title={t(user?.hasProof === false ? 'kycPendingDriver' : 'kycNeeded')} /> : null}
           {l.status === 'OPEN' && verified && !vehicles.loading && fits.length === 0 ? <Banner icon="alert-triangle" tint="amber" title={t('noFittingTruck')} /> : null}
           {notice ? <Banner icon="check-circle" tint="green" title={notice} /> : null}
-          {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
+          {error ? <Banner icon="alert-circle" tint="red" failed title={error} /> : null}
 
           {mine && mine.status !== 'WITHDRAWN' ? (
             <Card style={{ gap: space.xs }}>

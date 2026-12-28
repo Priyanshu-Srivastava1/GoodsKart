@@ -67,7 +67,7 @@ export function UpiScreen() {
             error={error}
             hint={t('upiHint')}
           />
-          {serverError ? <Banner icon="alert-circle" tint="red" title={serverError} /> : null}
+          {serverError ? <Banner icon="alert-circle" tint="red" failed title={serverError} /> : null}
           {saved ? (
             <Card style={{ gap: space.sm }}>
               <AppText variant="bodyStrong" align="center">{t('testMyQr')}</AppText>

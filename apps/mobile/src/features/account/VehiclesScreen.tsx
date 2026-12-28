@@ -48,7 +48,7 @@ export function VehiclesScreen() {
           onCancel={() => setAdding(false)}
         />
       ) : null}
-      {actionError ? <Banner icon="alert-circle" tint="red" title={actionError} /> : null}
+      {actionError ? <Banner icon="alert-circle" tint="red" failed title={actionError} /> : null}
       {q.loading ? (
         <CardSkeleton />
       ) : q.error ? (
@@ -121,7 +121,7 @@ function VehicleForm({ onCreated, onCancel }: { onCreated: (v: Vehicle) => Promi
       />
       <ChipGroup label={t('truckCategory')} options={TRUCK_OPTIONS.map((o) => ({ ...o, label: truckLabel(t, o.value) }))} value={f.form.truckType || undefined} onChange={(v) => f.set('truckType', v)} error={f.errors.truckType} />
       <TextField label={t('capacityTonnes')} keyboardType="decimal-pad" value={f.form.capacityTonnes} onChangeText={(v) => f.set('capacityTonnes', v)} error={f.errors.capacityTonnes} />
-      {f.serverError ? <Banner icon="alert-circle" tint="red" title={f.serverError} /> : null}
+      {f.serverError ? <Banner icon="alert-circle" tint="red" failed title={f.serverError} /> : null}
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <View style={{ flex: 1 }}><Button title={t('cancel')} variant="secondary" onPress={onCancel} /></View>
         <View style={{ flex: 1 }}><Button title={t('saveAndContinue')} loading={f.saving} onPress={f.onSubmit} /></View>

@@ -142,7 +142,7 @@ export function RecordCheck({ kind, check, source, checkedAt, details, start, on
         </View>
       )}
 
-      {error ? <Banner icon="alert-circle" tint="red" title={t('couldNotCheck')} message={error} /> : null}
+      {error ? <Banner icon="alert-circle" tint="red" failed title={t('couldNotCheck')} message={error} /> : null}
       {message ? <Banner icon="info" tint={check === 'MATCHED' ? 'blue' : check === 'UNAVAILABLE' ? 'amber' : 'red'} title={message} /> : null}
 
       {check === 'MATCHED' && details ? <RecordDetails kind={kind} details={details} source={source} checkedAt={checkedAt} /> : null}

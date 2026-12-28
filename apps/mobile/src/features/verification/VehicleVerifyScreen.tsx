@@ -96,7 +96,7 @@ export function DocUploadCard({ title, button, docs, upload, onDone }: { title: 
           {d.status === 'REJECTED' && d.reviewNote ? <AppText variant="small" color="danger">{t('rejectedReason', { reason: d.reviewNote })}</AppText> : null}
         </View>
       ))}
-      {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
+      {error ? <Banner icon="alert-circle" tint="red" failed title={error} /> : null}
       <Button title={docs.length ? t('uploadAnother') : button} iconLeft="upload" variant={docs.length ? 'secondary' : 'primary'} loading={busy} onPress={go} />
     </Card>
   );
@@ -142,7 +142,7 @@ function DetailsCard({ v, onSaved }: { v: Vehicle; onSaved: () => Promise<void> 
       {rec && (rec.manufacturer || rec.model) && (rec.manufacturer !== f.form.make || rec.model !== f.form.model) ? (
         <Button title={t('useRecordValues')} size="sm" variant="secondary" iconLeft="copy" onPress={() => f.setForm((x) => ({ ...x, make: rec.manufacturer ?? x.make, model: rec.model ?? x.model }))} />
       ) : null}
-      {f.serverError ? <Banner icon="alert-circle" tint="red" title={f.serverError} /> : null}
+      {f.serverError ? <Banner icon="alert-circle" tint="red" failed title={f.serverError} /> : null}
       {f.saved ? <Banner icon="check" tint="green" title={t('detailsSaved')} /> : null}
       <Button title={t('save')} loading={f.saving} onPress={f.onSubmit} />
     </Card>

@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { FilterChips, PhotoStrip } from '@/components/domain';
-import { AppText, Banner, Button, Card, ChoiceRow, KeyValue, PageTitle, RouteStack, Screen, StepBar, TextField, TopRow } from '@/components/ui';
+import { AppText, Banner, Button, Card, ChoiceRow, FieldError, KeyValue, PageTitle, RouteStack, Screen, StepBar, TextField, TopRow } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { categoryText, dayLabel, etaText, shortDate, tonnes, truckLabel } from '@/i18n/labels';
 import { api } from '@/lib/api';
@@ -160,7 +160,7 @@ export function PostGoodsWizard({ inTab = false }: { inTab?: boolean }) {
             {GOODS_CATEGORIES.map((c) => (
               <ChoiceRow key={c.value} icon={c.icon} title={categoryText(t, c.value)} selected={f.goodsCategory === c.value} onPress={() => set('goodsCategory', c.value)} />
             ))}
-            {errors.goodsCategory ? <AppText variant="small" color="danger">{errors.goodsCategory}</AppText> : null}
+            {errors.goodsCategory ? <FieldError>{errors.goodsCategory}</FieldError> : null}
           </View>
           <TextField label={t('weightTon')} keyboardType="decimal-pad" placeholder="8" value={f.weightTonnes} onChangeText={(v) => set('weightTonnes', v)} error={errors.weightTonnes} />
           <TextField label={t('whatExactly')} placeholder="400 cartons" value={f.goodsDescription} onChangeText={(v) => set('goodsDescription', v)} error={errors.goodsDescription} />
@@ -183,7 +183,7 @@ export function PostGoodsWizard({ inTab = false }: { inTab?: boolean }) {
                 <View style={{ flex: 1 }}><TextField label={t('widthFt')} keyboardType="decimal-pad" value={f.widthFt} onChangeText={(v) => set('widthFt', v)} /></View>
                 <View style={{ flex: 1 }}><TextField label={t('heightFt')} keyboardType="decimal-pad" value={f.heightFt} onChangeText={(v) => set('heightFt', v)} /></View>
               </View>
-              {errors.lengthFt || errors.widthFt || errors.heightFt ? <AppText variant="small" color="danger">{errors.lengthFt || errors.widthFt || errors.heightFt}</AppText> : null}
+              {errors.lengthFt || errors.widthFt || errors.heightFt ? <FieldError>{errors.lengthFt || errors.widthFt || errors.heightFt}</FieldError> : null}
               <TextField label={t('loadingNote')} optional multiline value={f.loadingInstructions} onChangeText={(v) => set('loadingInstructions', v)} error={errors.loadingInstructions} />
               <TextField label={t('unloadingNote')} optional multiline value={f.unloadingInstructions} onChangeText={(v) => set('unloadingInstructions', v)} error={errors.unloadingInstructions} />
             </Card>
@@ -212,10 +212,10 @@ export function PostGoodsWizard({ inTab = false }: { inTab?: boolean }) {
           {customDate ? (
             <TextField label={t('dateFormat')} placeholder={addDaysISO(today, 10)} value={f.pickupDate} onChangeText={(v) => set('pickupDate', v)} error={errors.pickupDate} />
           ) : errors.pickupDate ? (
-            <AppText variant="small" color="danger">{errors.pickupDate}</AppText>
+            <FieldError>{errors.pickupDate}</FieldError>
           ) : null}
           <AppText variant="h3">{t('truckNeeded')}</AppText>
-          {errors.truckType ? <AppText variant="small" color="danger">{t('truckTooSmall')}</AppText> : null}
+          {errors.truckType ? <FieldError>{t('truckTooSmall')}</FieldError> : null}
           <View style={{ gap: space.sm }}>
             <ChoiceRow icon="shuffle" title={t('anyTruck')} subtitle={estType && !f.truckType ? truckLabel(t, estType) : undefined} selected={!f.truckType} onPress={() => set('truckType', '')} />
             {TRUCK_OPTIONS.map((o) => {
@@ -250,7 +250,7 @@ export function PostGoodsWizard({ inTab = false }: { inTab?: boolean }) {
       ) : null}
 
       {step === 4 ? <PaymentInfoCard /> : null}
-      {serverError ? <Banner icon="alert-circle" tint="red" title={serverError} /> : null}
+      {serverError ? <Banner icon="alert-circle" tint="red" failed title={serverError} /> : null}
       {Object.values(errors).some(Boolean) ? <Banner icon="alert-circle" tint="red" title={t('checkFields')} /> : null}
     </Screen>
   );

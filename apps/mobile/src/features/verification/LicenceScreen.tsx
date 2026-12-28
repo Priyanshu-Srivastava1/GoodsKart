@@ -65,7 +65,7 @@ export function LicenceScreen() {
               hint={verified ? t('licenceLocked') : f.form.licenseNumber.replace(/[\s-]/g, '').toUpperCase() !== l.licenceNumber ? t('changeNumberWarn') : undefined}
             />
             <TextField label={t('licenceExpiry')} optional placeholder="2032-05-01" value={f.form.licenseExpiry} onChangeText={(x) => f.set('licenseExpiry', x)} error={f.errors.licenseExpiry} />
-            {f.serverError ? <Banner icon="alert-circle" tint="red" title={f.serverError} /> : null}
+            {f.serverError ? <Banner icon="alert-circle" tint="red" failed title={f.serverError} /> : null}
             {f.saved ? <Banner icon="check" tint="green" title={t('detailsSaved')} /> : null}
             <Button title={t('save')} loading={f.saving} onPress={f.onSubmit} />
           </Card>

@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { colors, space } from '@/theme';
+import { useErrorSpots } from './error-spots';
 
 export interface ScreenProps {
   children: ReactNode;
@@ -29,14 +30,18 @@ export function Screen({
   onRefresh,
   contentStyle,
 }: ScreenProps) {
+  const errors = useErrorSpots();
   const underBar = useUnderTopBar();
   const safeEdges = underBar ? edges.filter((e) => e !== 'top') : edges;
   const bg = { backgroundColor: colors[background] };
   const body = scroll ? (
     <ScrollView
+      {...errors.scrollProps}
+      style={styles.scroll}
       contentContainerStyle={[styles.content, contentStyle]}
       keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
+      // On a laptop the bar is the only sign that a page goes on below the pinned button.
+      showsVerticalScrollIndicator={Platform.OS === 'web'}
       refreshControl={
         onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.primary} /> : undefined
       }>
@@ -48,8 +53,8 @@ export function Screen({
   return (
     <SafeAreaView style={[styles.root, bg]} edges={safeEdges}>
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.center}>{body}</View>
-        {footer ? <View style={[styles.footer, bg]}>{footer}</View> : null}
+        <View ref={errors.frame} style={styles.center}>{errors.body(body)}</View>
+        {footer ? <View style={[styles.footer, bg]}>{errors.footer(footer)}</View> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -59,6 +64,8 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   // Keeps the layout phone-width on tablets and the web preview.
   center: { flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  // A slim, quiet scroll bar on the website.
+  scroll: Platform.select({ web: { scrollbarWidth: 'thin', scrollbarColor: `${colors.borderStrong} transparent` } as object, default: {} }),
   content: { padding: space.xl, gap: space.lg, flexGrow: 1 },
   footer: {
     width: '100%',

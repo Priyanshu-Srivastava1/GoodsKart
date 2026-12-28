@@ -61,7 +61,7 @@ export function AvailabilityScreen() {
             options={Array.from({ length: 8 }, (_, i) => addDaysISO(today, i)).map((d, i) => ({ value: d, label: i === 0 ? 'Now' : i === 1 ? 'Tomorrow' : formatShortDate(d) }))}
           />
           <TextField label="Your rate (₹ per km)" optional hint="Leave empty to use the market rate for your truck type" prefix="₹" keyboardType="number-pad" value={rate} onChangeText={(v) => { setRate(v.replace(/[^0-9]/g, '')); setSaved(false); }} />
-          {error ? <Banner icon="alert-circle" tint="red" title="Couldn't save" message={error} /> : null}
+          {error ? <Banner icon="alert-circle" tint="red" failed title="Couldn't save" message={error} /> : null}
           {saved ? <Banner icon="check-circle" tint="green" title="Saved" /> : null}
           <Button title="Save availability" loading={saving} onPress={save} />
         </Card>
@@ -122,7 +122,7 @@ function AddRoute({ onAdded }: { onAdded: () => Promise<void> }) {
         <CityField label="From" city={a.city} state={a.state} onChange={(v) => { setA(v); setErrors({}); }} error={errors.fromCity} />
         <CityField label="To" city={b.city} state={b.state} onChange={(v) => { setB(v); setErrors({}); }} error={errors.toCity} />
       </View>
-      {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
+      {error ? <Banner icon="alert-circle" tint="red" failed title={error} /> : null}
       <Button title="Add route" variant="secondary" iconLeft="plus" loading={busy} onPress={add} />
     </Card>
   );

@@ -1,7 +1,7 @@
 import { supplierProfileSchema } from '@goodskart/validation';
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { AppText, Banner, Button, ChoiceRow, Screen, StepBar, TextField, TopRow } from '@/components/ui';
+import { AppText, Banner, Button, ChoiceRow, FieldError, Screen, StepBar, TextField, TopRow } from '@/components/ui';
 import { useT } from '@/i18n';
 import { categoryText } from '@/i18n/labels';
 import { api } from '@/lib/api';
@@ -29,8 +29,8 @@ export function SupplierOnboardingScreen() {
       {GOODS_CATEGORIES.slice(0, 5).concat(GOODS_CATEGORIES.slice(-1)).map((c) => (
         <ChoiceRow key={c.value} icon={c.icon} title={categoryText(t, c.value)} selected={form.goodsCategory === c.value} onPress={() => set('goodsCategory', c.value)} />
       ))}
-      {errors.goodsCategory ? <AppText variant="small" color="danger">{t('pickRole')}</AppText> : null}
-      {serverError ? <Banner icon="alert-circle" tint="red" title={serverError} /> : null}
+      {errors.goodsCategory ? <FieldError>{t('pickRole')}</FieldError> : null}
+      {serverError ? <Banner icon="alert-circle" tint="red" failed title={serverError} /> : null}
     </Screen>
   );
 }

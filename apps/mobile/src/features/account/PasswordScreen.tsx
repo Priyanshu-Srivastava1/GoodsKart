@@ -56,7 +56,7 @@ export function PasswordScreen() {
       {had ? <PasswordField {...eye} label={t('currentPassword')} autoComplete="current-password" value={form.current} onChangeText={set('current')} error={errors.current} /> : null}
       <PasswordField {...eye} label={t('newPassword')} autoComplete="new-password" value={form.next} onChangeText={set('next')} error={errors.next} hint={t('passwordHint')} />
       <PasswordField {...eye} label={t('confirmPassword')} autoComplete="new-password" value={form.again} onChangeText={set('again')} onSubmitEditing={save} error={errors.again} />
-      {serverError ? <Banner icon="alert-circle" tint="red" title={serverError} /> : null}
+      {serverError ? <Banner icon="alert-circle" tint="red" failed title={serverError} /> : null}
     </Screen>
   );
 }

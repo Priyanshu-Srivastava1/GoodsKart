@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '@/i18n';
 import { colors, radius, space } from '@/theme';
 import { useUnderTopBar } from '@/components/ui';
+import { useErrorSpots } from '@/components/ui/error-spots';
 import type { MapInsets } from './types';
 
 const WIDE = 900;
@@ -35,6 +36,7 @@ export function MapShell({
   bareTop?: boolean;
 }) {
   const t = useT();
+  const errors = useErrorSpots();
   const rawSafe = useSafeAreaInsets();
   const underBar = useUnderTopBar();
   const safe = underBar ? { ...rawSafe, top: 0 } : rawSafe;
@@ -78,11 +80,13 @@ export function MapShell({
         <View style={StyleSheet.absoluteFill}>{map(insets)}</View>
         <View style={[styles.side, { top: 16 + safe.top }]}>
           {top ? <View style={styles.sideTop}>{top}</View> : null}
-          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-            {summary}
-            {children}
-          </ScrollView>
-          {footer ? <View style={styles.footer}>{footer}</View> : null}
+          <View ref={errors.frame} style={{ flexShrink: 1 }}>
+            <ScrollView {...errors.scrollProps} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+              {summary}
+              {errors.body(children)}
+            </ScrollView>
+          </View>
+          {footer ? <View style={styles.footer}>{errors.footer(footer)}</View> : null}
         </View>
       </View>
     );
@@ -106,11 +110,13 @@ export function MapShell({
         ) : (
           <View style={{ height: space.md }} />
         )}
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }} scrollEnabled={snap > 0}>
-          <View onLayout={(e) => setSummaryH(e.nativeEvent.layout.height)} style={{ gap: space.md }}>{summary}</View>
-          {children}
-        </ScrollView>
-        {footer ? <View style={[styles.footer, { paddingBottom: space.md + safe.bottom }]}>{footer}</View> : null}
+        <View ref={errors.frame} style={{ flexShrink: 1 }}>
+          <ScrollView {...errors.scrollProps} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }} scrollEnabled={snap > 0}>
+            <View onLayout={(e) => setSummaryH(e.nativeEvent.layout.height)} style={{ gap: space.md }}>{summary}</View>
+            {errors.body(children)}
+          </ScrollView>
+        </View>
+        {footer ? <View style={[styles.footer, { paddingBottom: space.md + safe.bottom }]}>{errors.footer(footer)}</View> : null}
       </Animated.View>
     </View>
   );

@@ -1,12 +1,14 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { colors, radius, space, type Tint, tints } from '@/theme';
 import { AppText } from './AppText';
+import { useErrorSpot } from './error-spots';
 import { Icon, type IconName } from './Icon';
 
-export function Banner({ icon, tint = 'amber', title, message }: { icon: IconName; tint?: Tint; title: string; message?: string }) {
+export function Banner({ icon, tint = 'amber', title, message, failed = false }: { icon: IconName; tint?: Tint; title: string; message?: string; /** Something the person just did went wrong: the page scrolls to it. */ failed?: boolean }) {
   const t = tints[tint];
+  const spot = useErrorSpot(failed);
   return (
-    <View style={[styles.banner, { backgroundColor: t.bg }]}>
+    <View ref={spot} style={[styles.banner, { backgroundColor: t.bg }]}>
       <Icon name={icon} size={18} color={tint === 'amber' ? 'warning' : tint === 'green' ? 'success' : tint === 'red' ? 'danger' : 'primary'} />
       <View style={{ flex: 1, gap: 2 }}>
         <AppText variant="smallStrong">{title}</AppText>
@@ -17,8 +19,9 @@ export function Banner({ icon, tint = 'amber', title, message }: { icon: IconNam
 }
 
 export function Checkbox({ checked, onChange, label, error }: { checked: boolean; onChange: (v: boolean) => void; label: string; error?: string }) {
+  const spot = useErrorSpot(!!error);
   return (
-    <View style={{ gap: space.xs }}>
+    <View ref={spot} style={{ gap: space.xs }}>
       <Pressable
         onPress={() => onChange(!checked)}
         accessibilityRole="checkbox"

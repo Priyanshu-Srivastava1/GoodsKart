@@ -1,7 +1,8 @@
-import { forwardRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { forwardRef, useImperativeHandle, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { colors, fonts, radius, space } from '@/theme';
 import { AppText } from './AppText';
+import { quietFocus, useErrorSpot } from './error-spots';
 import { Icon, type IconName } from './Icon';
 
 export interface TextFieldProps extends TextInputProps {
@@ -20,9 +21,12 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
   ref,
 ) {
   const [focused, setFocused] = useState(false);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  useImperativeHandle(ref, () => input.current!);
+  const spot = useErrorSpot(!!error, () => quietFocus(input.current));
   const borderColor = error ? colors.danger : focused ? colors.primary : colors.borderStrong;
   return (
-    <View style={styles.wrap}>
+    <View ref={spot} style={styles.wrap}>
       <AppText variant="smallStrong">
         {label}
         {optional ? <AppText variant="small" color="textSubtle">{'  '}Optional</AppText> : null}
@@ -35,7 +39,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
           </View>
         ) : null}
         <TextInput
-          ref={ref}
+          ref={input}
           placeholderTextColor={colors.textSubtle}
           style={[styles.input, style]}
           onFocus={(e) => {

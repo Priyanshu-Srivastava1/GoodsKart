@@ -94,7 +94,7 @@ export function VerifyOtpScreen() {
           if (v.length === 6) void verify(v);
         }}
       />
-      {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
+      {error ? <Banner icon="alert-circle" tint="red" failed title={error} /> : null}
       {seconds > 0 ? (
         <AppText variant="small" color="textMuted">{t('resendIn', { s: `0:${String(seconds).padStart(2, '0')}` })}</AppText>
       ) : (

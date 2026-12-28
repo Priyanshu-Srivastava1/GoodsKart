@@ -67,7 +67,7 @@ export function SupplierLoadScreen() {
         <>
           <PageTitle eyebrow={l.code} title={`${l.pickup.city} → ${l.drop.city}`} right={<StatusPill label={loadStatusText(t, l.status)} tint={loadTint[l.status]} />} />
           {posted && l.status === 'OPEN' ? <Banner icon="check-circle" tint="green" title={t('posted', { city: l.pickup.city })} /> : null}
-          {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
+          {error ? <Banner icon="alert-circle" tint="red" failed title={error} /> : null}
 
           <Card tone="dark" style={styles.priceCard}>
             <View style={{ flex: 1, gap: 2 }}>

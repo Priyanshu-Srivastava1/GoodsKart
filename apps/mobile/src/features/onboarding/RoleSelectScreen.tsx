@@ -3,7 +3,7 @@ import { indianPhoneSchema } from '@goodskart/validation';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
-import { AppText, Banner, Button, ChoiceRow, Screen, StepBar, TextField, TopRow } from '@/components/ui';
+import { AppText, Banner, Button, ChoiceRow, FieldError, Screen, StepBar, TextField, TopRow } from '@/components/ui';
 import { LangToggle, useT } from '@/i18n';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -61,7 +61,7 @@ export function RoleSelectScreen() {
       <AppText variant="h1">{t('whoAreYou')}</AppText>
       <ChoiceRow icon="truck" title={t('iDrive')} subtitle={t('iDriveSub')} selected={role === 'DRIVER'} onPress={() => { setRole('DRIVER'); setErrors((x) => ({ ...x, role: undefined })); }} />
       <ChoiceRow icon="package" title={t('iSend')} subtitle={t('iSendSub')} selected={role === 'SUPPLIER'} onPress={() => { setRole('SUPPLIER'); setErrors((x) => ({ ...x, role: undefined })); }} />
-      {errors.role ? <AppText variant="small" color="danger">{errors.role}</AppText> : null}
+      {errors.role ? <FieldError>{errors.role}</FieldError> : null}
       <AppText variant="caption" color="textMuted">{t('roleLocked')}</AppText>
       <TextField label={t('yourName')} autoCapitalize="words" value={name} onChangeText={(v) => { setName(v); setErrors((x) => ({ ...x, name: undefined })); }} error={errors.name} />
       {needsPhone ? (
@@ -83,7 +83,7 @@ export function RoleSelectScreen() {
           <AppText variant="smallStrong" color="primary">{t('otherAccount')}</AppText>
         </Pressable>
       ) : null}
-      {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
+      {error ? <Banner icon="alert-circle" tint="red" failed title={error} /> : null}
     </Screen>
   );
 }

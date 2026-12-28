@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { GKMap, MapShell, PlaceSearchField, type MapLine, type MapPoint } from '@/components/map';
-import { AppText, Button, Icon, StatusPill, TextField } from '@/components/ui';
+import { AppText, Button, FieldError, Icon, StatusPill, TextField } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { etaText } from '@/i18n/labels';
 import { api } from '@/lib/api';
@@ -256,7 +256,7 @@ export function WhereOnMap({
       {drop ? (
         <TextField label={t('dropAddress')} placeholder={t('addressHint')} value={value.dropAddress} onChangeText={(v) => onChange({ dropAddress: v })} error={errors.dropAddress} />
       ) : null}
-      {errors.pickupCity || errors.dropCity ? <AppText variant="small" color="danger">{errors.pickupCity || errors.dropCity}</AppText> : null}
+      {errors.pickupCity || errors.dropCity ? <FieldError>{errors.pickupCity || errors.dropCity}</FieldError> : null}
     </MapShell>
   );
 }

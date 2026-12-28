@@ -54,7 +54,7 @@ export function ChooseTruckScreen() {
       {posted && l ? <Banner icon="check-circle" tint="green" title={t('posted', { city: l.pickup.city })} /> : null}
       {photoError ? <Banner icon="alert-circle" tint="amber" title={t('photosFailed')} /> : null}
       <PageTitle eyebrow={t('bookATruck')} title={t('chooseATruck')} subtitle={l ? t('chooseTruckSub', { city: l.pickup.city }) : undefined} />
-      {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
+      {error ? <Banner icon="alert-circle" tint="red" failed title={error} /> : null}
 
       {load.loading || (l && trucks.loading) ? (
         <CardSkeleton />

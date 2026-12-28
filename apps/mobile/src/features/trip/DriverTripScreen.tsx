@@ -151,7 +151,7 @@ export function DriverTripScreen() {
           {stage === 'NOT_STARTED' || stage === 'TO_PICKUP' ? <ConfirmButton title={t('cancelTrip')} variant="ghost" iconLeft="x" loading={busy === 'CANCEL'} onConfirm={cancel} /> : null}
         </>
       )}
-      {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
+      {error ? <Banner icon="alert-circle" tint="red" failed title={error} /> : null}
     </Screen>
   );
 }

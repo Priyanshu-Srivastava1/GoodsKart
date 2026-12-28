@@ -3,6 +3,7 @@ export * from './Avatar';
 export * from './Badge';
 export * from './Button';
 export * from './Card';
+export { FieldError } from './error-spots';
 export * from './ChipGroup';
 export * from './GoogleLogo';
 export * from './Icon';

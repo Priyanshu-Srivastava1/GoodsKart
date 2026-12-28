@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps, type ViewStyle } from 'react-native';
 import { colors, radius, space } from '@/theme';
 import { AppText } from './AppText';
+import { FooterPress } from './error-spots';
 import { Icon, type IconName } from './Icon';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'dark' | 'danger' | 'success' | 'outline';
@@ -44,8 +45,10 @@ export function Button({
   iconRight,
   fullWidth = true,
   style,
+  onPress,
   ...rest
 }: ButtonProps) {
+  const footerPress = useContext(FooterPress);
   const p = palette[variant];
   const isDisabled = disabled || loading;
   return (
@@ -54,6 +57,10 @@ export function Button({
       accessibilityLabel={title}
       accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
       disabled={isDisabled}
+      onPress={(e) => {
+        onPress?.(e);
+        footerPress?.();
+      }}
       style={(state) => {
         const { pressed } = state;
         // Web: a light hover; everywhere: a small press-in.

@@ -30,7 +30,7 @@ export function AddressesScreen() {
       <BackButton />
       <PageTitle eyebrow="Account" title="Saved addresses" right={!adding ? <Button title="Add" size="sm" iconLeft="plus" onPress={() => setAdding(true)} /> : undefined} />
       {adding ? <AddressForm onDone={async () => { setAdding(false); await q.refetch(); }} onCancel={() => setAdding(false)} /> : null}
-      {actionError ? <Banner icon="alert-circle" tint="red" title="Couldn't update" message={actionError} /> : null}
+      {actionError ? <Banner icon="alert-circle" tint="red" failed title="Couldn't update" message={actionError} /> : null}
       {q.loading ? (
         <CardSkeleton />
       ) : q.error ? (
@@ -81,7 +81,7 @@ function AddressForm({ onDone, onCancel }: { onDone: () => Promise<void>; onCanc
           <TextField label="PIN code" keyboardType="number-pad" maxLength={6} value={f.form.pincode} onChangeText={(v) => f.set('pincode', v)} error={f.errors.pincode} />
         </View>
       </View>
-      {f.serverError ? <Banner icon="alert-circle" tint="red" title="Couldn't save" message={f.serverError} /> : null}
+      {f.serverError ? <Banner icon="alert-circle" tint="red" failed title="Couldn't save" message={f.serverError} /> : null}
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <View style={{ flex: 1 }}><Button title="Cancel" variant="secondary" onPress={onCancel} /></View>
         <View style={{ flex: 1 }}><Button title="Save" loading={f.saving} onPress={f.onSubmit} /></View>

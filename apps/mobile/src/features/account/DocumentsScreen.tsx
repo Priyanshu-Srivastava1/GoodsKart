@@ -75,7 +75,7 @@ export function DocumentsScreen() {
         <TextField label="Document number" optional autoCapitalize="characters" value={number} onChangeText={setNumber} />
         <Button title="Choose file and upload" iconLeft="upload" loading={busy} onPress={pickAndUpload} />
       </Card>
-      {error ? <Banner icon="alert-circle" tint="red" title="Upload problem" message={error} /> : null}
+      {error ? <Banner icon="alert-circle" tint="red" failed title="Upload problem" message={error} /> : null}
       {q.loading ? (
         <CardSkeleton />
       ) : q.error ? (

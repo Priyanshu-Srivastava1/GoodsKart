@@ -107,7 +107,7 @@ export function TripCard({ booking, role, onChanged }: { booking: Booking; role:
         {b.status === 'DELIVERED' && !due ? <AppText variant="small" color="success">{t(b.fareReceived === 'CASH' ? 'farePaidCash' : b.fareReceived === 'UPI' ? 'farePaidUpi' : 'farePaidOnline', { amount: formatINR(b.fare) })}</AppText> : null}
       </BookingSummary>
       {b.status === 'ACCEPTED' && !started && role === 'SUPPLIER' ? <ConfirmButton title={t('cancel')} variant="ghost" iconLeft="x" loading={busy} onConfirm={cancel} /> : null}
-      {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
+      {error ? <Banner icon="alert-circle" tint="red" failed title={error} /> : null}
     </View>
   );
 }

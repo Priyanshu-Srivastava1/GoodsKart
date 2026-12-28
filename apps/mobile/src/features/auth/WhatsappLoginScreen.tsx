@@ -118,7 +118,7 @@ export function WhatsappLoginScreen() {
         <AppText variant="h1">{t('waTitle')}</AppText>
         <AppText variant="body" color="textMuted">{t('waSub', { phone: formatIndianPhone(phone) })}</AppText>
       </View>
-      {error ? <Banner icon="alert-circle" tint="red" title={error} /> : null}
+      {error ? <Banner icon="alert-circle" tint="red" failed title={error} /> : null}
       {attempt ? (
         <>
           {problem ? <Banner icon="alert-circle" tint="red" title={t(problem === 'wrong_number' ? 'waWrongNumber' : 'waHiddenNumber', { phone: formatIndianPhone(phone) })} /> : null}
