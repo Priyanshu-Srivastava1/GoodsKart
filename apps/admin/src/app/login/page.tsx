@@ -126,7 +126,7 @@ export default function AdminLoginPage() {
               label="Work email"
               type="email"
               autoComplete="username"
-              placeholder="you@goodskart.in"
+              placeholder="you@example.com"
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
               error={errors.email}
