@@ -169,7 +169,7 @@ async function startSharingNow(bookingId: string): Promise<boolean> {
           pausesUpdatesAutomatically: false,
           showsBackgroundLocationIndicator: true,
           activityType: Location.ActivityType.AutomotiveNavigation,
-          foregroundService: { notificationTitle: 'GoodsKart trip is live', notificationBody: 'Sharing your truck location with the supplier until you complete the trip.', notificationColor: '#1E5EFF' },
+          foregroundService: { notificationTitle: 'Apna Vahaan trip is live', notificationBody: 'Sharing your truck location with the supplier until you complete the trip.', notificationColor: '#1E5EFF' },
         });
         set({ mode: 'background' });
       }

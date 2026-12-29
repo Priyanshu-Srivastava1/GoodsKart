@@ -52,7 +52,7 @@ export default function SuppliersPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Shippers" title="Supplier management" subtitle="Businesses that book trucks on GoodsKart." />
+      <PageHeader eyebrow="Shippers" title="Supplier management" subtitle="Businesses that book trucks on Apna Vahaan." />
       <div className="flex flex-col gap-3 sm:flex-row">
         <SearchInput className="flex-1" placeholder="Search business, phone, GSTIN, city…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
         <FilterSelect label="KYC" value={kyc} options={kycOptions} onChange={(v) => { setKyc(v); setPage(1); }} />
@@ -69,7 +69,7 @@ export default function SuppliersPage() {
           empty={
             q || kyc
               ? { icon: Building2, title: 'No matching suppliers', message: 'Try a different search or clear the KYC filter.' }
-              : { icon: Building2, title: 'No suppliers yet', message: 'Suppliers appear here once they register in the GoodsKart app.' }
+              : { icon: Building2, title: 'No suppliers yet', message: 'Suppliers appear here once they register in the Apna Vahaan app.' }
           }
         />
         {data && data.total > 0 ? <Pagination page={page} pageSize={PAGE_SIZE} total={data.total} onPage={setPage} /> : null}

@@ -45,7 +45,7 @@ describe('Fare paid straight to the driver', () => {
     const due = await read(sup.token, id);
     expect(due.state).toBe('DUE');
     expect(due.upi.id).toBe('ramesh.k@ybl');
-    expect(due.upi.link).toBe(`upi://pay?pa=ramesh.k@ybl&pn=Ramesh%20Kumar&am=21000.00&cu=INR&tn=${encodeURIComponent(`GoodsKart ${(await http().get(`${P}/bookings/${id}/track`).set(bearer(sup.token)).expect(200)).body.code}`)}`);
+    expect(due.upi.link).toBe(`upi://pay?pa=ramesh.k@ybl&pn=Ramesh%20Kumar&am=21000.00&cu=INR&tn=${encodeURIComponent(`Apna Vahaan ${(await http().get(`${P}/bookings/${id}/track`).set(bearer(sup.token)).expect(200)).body.code}`)}`);
     expect((await read(drv.token, id)).upi.link).toBe(due.upi.link);
 
     // Nobody else sees it, and the customer can't confirm for the driver.

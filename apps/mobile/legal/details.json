@@ -1,6 +1,6 @@
 {
   "_help": "Fill these in, then run: npm run legal -w @goodskart/mobile   (it rewrites the pages in apps/mobile/public). Razorpay checks that these match your KYC.",
-  "brand": "GoodsKart",
+  "brand": "Apna Vahaan",
   "legalName": "Priyanshu",
   "businessType": "an individual",
   "address": "Muzaffarpur, Bihar 843108, India",
@@ -11,5 +11,5 @@
   "hours": "Monday to Saturday, 10 AM to 7 PM IST",
   "gstin": "",
   "website": "https://goodskart.in",
-  "updated": "27 December 2026"
+  "updated": "30 December 2026"
 }

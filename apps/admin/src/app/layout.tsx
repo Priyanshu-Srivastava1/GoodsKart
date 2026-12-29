@@ -4,8 +4,8 @@ import './globals.css';
 import { AuthProvider } from '@/lib/auth';
 
 export const metadata: Metadata = {
-  title: { default: 'GoodsKart Admin', template: '%s · GoodsKart Admin' },
-  description: 'Operations console for the GoodsKart truck logistics marketplace',
+  title: { default: 'Apna Vahaan Admin', template: '%s · Apna Vahaan Admin' },
+  description: 'Operations console for the Apna Vahaan truck logistics marketplace',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

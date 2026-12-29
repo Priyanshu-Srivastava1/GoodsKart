@@ -8,7 +8,7 @@ export function Logo({ inverse }: { inverse?: boolean }) {
       </span>
       <span className="leading-tight">
         <span className={`block text-lg font-bold tracking-tight ${inverse ? 'text-white' : 'text-ink'}`}>
-          Goods<span className={inverse ? 'text-[#7EA2FF]' : 'text-primary'}>Kart</span>
+          Apna <span className={inverse ? 'text-[#7EA2FF]' : 'text-primary'}>Vahaan</span>
         </span>
         <span className={`block text-[10px] font-semibold uppercase tracking-[0.18em] ${inverse ? 'text-white/50' : 'text-muted'}`}>
           Admin console

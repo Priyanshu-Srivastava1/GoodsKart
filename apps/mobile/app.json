@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "GoodsKart",
+    "name": "Apna Vahaan",
     "slug": "goodskart",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -40,8 +40,8 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "GoodsKart shares your truck's location with the supplier while a trip is active.",
-          "locationAlwaysAndWhenInUsePermission": "GoodsKart keeps sharing your truck's location with the supplier while a trip is active, even when the app is in the background. Sharing stops when you complete the trip.",
+          "locationWhenInUsePermission": "Apna Vahaan shares your truck's location with the supplier while a trip is active.",
+          "locationAlwaysAndWhenInUsePermission": "Apna Vahaan keeps sharing your truck's location with the supplier while a trip is active, even when the app is in the background. Sharing stops when you complete the trip.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true

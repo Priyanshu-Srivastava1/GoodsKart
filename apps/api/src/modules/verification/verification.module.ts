@@ -83,9 +83,9 @@ export class VerificationController {
       .status(200)
       .set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" })
       .send(
-        '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>GoodsKart</title>' +
-          '<body style="font-family:system-ui;padding:32px;color:#0B1B3F"><h2>Done</h2><p>Go back to the GoodsKart app to see the result.</p>' +
-          '<p lang="hi">परिणाम देखने के लिए GoodsKart ऐप पर वापस जाएँ।</p></body>',
+        '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Apna Vahaan</title>' +
+          '<body style="font-family:system-ui;padding:32px;color:#0B1B3F"><h2>Done</h2><p>Go back to the Apna Vahaan app to see the result.</p>' +
+          '<p lang="hi">परिणाम देखने के लिए Apna Vahaan ऐप पर वापस जाएँ।</p></body>',
       );
   }
 }

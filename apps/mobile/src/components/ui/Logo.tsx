@@ -3,7 +3,7 @@ import { colors, space } from '@/theme';
 import { AppText } from './AppText';
 import { Icon } from './Icon';
 
-/** GoodsKart wordmark: blue tile with a truck, "Goods" navy + "Kart" blue. */
+/** Apna Vahaan wordmark: blue tile with a truck, "Apna" navy + "Vahaan" blue. */
 /** `inverse`: white mark on a blue page. `light`: blue mark with white words, for navy backgrounds. */
 export function Logo({ size = 40, inverse, light, showTagline }: { size?: number; inverse?: boolean; light?: boolean; showTagline?: boolean }) {
   const onDark = inverse || light;
@@ -23,7 +23,7 @@ export function Logo({ size = 40, inverse, light, showTagline }: { size?: number
       </View>
       <View>
         <AppText variant={size > 48 ? 'h1' : 'h3'} color={onDark ? 'textInverse' : 'text'}>
-          Goods<AppText variant={size > 48 ? 'h1' : 'h3'} color={onDark ? 'textInverse' : 'primary'} style={inverse ? { opacity: 0.75 } : light ? { color: '#7FA8FF' } : undefined}>Kart</AppText>
+          Apna <AppText variant={size > 48 ? 'h1' : 'h3'} color={onDark ? 'textInverse' : 'primary'} style={inverse ? { opacity: 0.75 } : light ? { color: '#7FA8FF' } : undefined}>Vahaan</AppText>
         </AppText>
         {showTagline ? (
           <AppText variant="eyebrow" color={onDark ? 'textInverse' : 'textMuted'} style={{ fontSize: 10, opacity: 0.7 }}>

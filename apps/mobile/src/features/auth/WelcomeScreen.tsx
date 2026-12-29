@@ -222,7 +222,7 @@ export function WelcomeScreen() {
       <View style={styles.side}>
         <View style={styles.brand}>
           <View style={styles.logoSm}><Icon name="truck" size={22} color="textInverse" /></View>
-          <AppText variant="h3" color="textInverse">GoodsKart</AppText>
+          <AppText variant="h3" color="textInverse">Apna Vahaan</AppText>
         </View>
         <AppText variant="eyebrow" color="accent">{t('tagline')}</AppText>
         <AppText variant="display" color="textInverse" style={{ maxWidth: 460 }}>{t('webHeroTitle')}</AppText>

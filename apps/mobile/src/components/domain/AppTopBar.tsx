@@ -4,7 +4,7 @@ import { useAuth } from '@/lib/auth';
 import { colors, space } from '@/theme';
 import { AppText, Logo } from '../ui';
 
-/** White top bar on the main tabs: GoodsKart logo in the middle, the signed-in role on the right. */
+/** White top bar on the main tabs: Apna Vahaan logo in the middle, the signed-in role on the right. */
 export function AppTopBar() {
   const t = useT();
   const { user } = useAuth();

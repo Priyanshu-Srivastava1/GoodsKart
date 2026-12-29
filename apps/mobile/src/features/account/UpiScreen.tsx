@@ -72,7 +72,7 @@ export function UpiScreen() {
             <Card style={{ gap: space.sm }}>
               <AppText variant="bodyStrong" align="center">{t('testMyQr')}</AppText>
               {/* No amount here: this one is only for checking that the right name appears. */}
-              <UpiQr text={upiPayLink({ upiId: savedId, name: user?.name, note: 'GoodsKart' })} label={t('testMyQr')} />
+              <UpiQr text={upiPayLink({ upiId: savedId, name: user?.name, note: 'Apna Vahaan' })} label={t('testMyQr')} />
               <AppText variant="small" color="textMuted" align="center">{t('testMyQrSub')}</AppText>
             </Card>
           ) : null}

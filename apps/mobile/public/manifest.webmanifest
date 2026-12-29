@@ -1,6 +1,6 @@
 {
-  "name": "GoodsKart",
-  "short_name": "GoodsKart",
+  "name": "Apna Vahaan",
+  "short_name": "Apna Vahaan",
   "description": "Find truck loads and book trucks across India.",
   "start_url": "/",
   "display": "standalone",
