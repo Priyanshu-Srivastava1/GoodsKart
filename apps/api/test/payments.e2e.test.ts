@@ -131,7 +131,7 @@ describe('Razorpay payments (test mode, stubbed API)', () => {
     expect((await hook('payment.captured', { payment: { entity: p1 } }, `evt_A1_${RUN}`).expect(200)).body.outcome).toBe('duplicate');
     const late = pay(c1.orderId, 'failed');
     expect((await hook('payment.failed', { payment: { entity: late } }, `evt_A2_${RUN}`).expect(200)).body.outcome).toMatch(/already paid/);
-    expect((await hook('payment.captured', { payment: { entity: { ...p1, id: 'pay_someone_else', order_id: 'order_someone_else' } } }, `evt_A3_${RUN}`).expect(200)).body.outcome).toMatch(/not a GoodsKart order/);
+    expect((await hook('payment.captured', { payment: { entity: { ...p1, id: 'pay_someone_else', order_id: 'order_someone_else' } } }, `evt_A3_${RUN}`).expect(200)).body.outcome).toMatch(/not an Apna Vahaan order/);
 
     // Refunds (admin): partial, pending until Razorpay's webhook says processed.
     const admin = await f.adminToken();

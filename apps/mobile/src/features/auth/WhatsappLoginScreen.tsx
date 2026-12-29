@@ -38,7 +38,7 @@ export function WhatsappLoginScreen() {
     if (!wide || !link) return undefined;
     // Short and in English: Hindi letters in a link make the squares too small to scan.
     const code = qrcode(0, 'M');
-    code.addData(`https://wa.me/${attempt!.number}?text=${encodeURIComponent(`GoodsKart sign-in code: ${attempt!.code}\nSend only if you are signing in yourself.`)}`);
+    code.addData(`https://wa.me/${attempt!.number}?text=${encodeURIComponent(`Apna Vahaan sign-in code: ${attempt!.code}\nSend only if you are signing in yourself.`)}`);
     code.make();
     return code.createDataURL(6, 12);
   }, [wide, link, attempt]);

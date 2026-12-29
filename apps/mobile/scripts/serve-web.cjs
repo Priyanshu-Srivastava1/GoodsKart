@@ -41,4 +41,4 @@ http
     res.writeHead(200, { 'Content-Type': types[ext] || 'application/octet-stream', 'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache' });
     fs.createReadStream(file).pipe(res);
   })
-  .listen(port, '0.0.0.0', () => console.log(`GoodsKart website: http://localhost:${port}`));
+  .listen(port, '0.0.0.0', () => console.log(`Apna Vahaan website: http://localhost:${port}`));

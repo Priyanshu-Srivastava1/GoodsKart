@@ -18,7 +18,7 @@ async function bootstrap() {
   app.enableShutdownHooks();
   // No host argument: Node binds dual-stack, so both localhost -> ::1 (Windows/macOS) and 127.0.0.1 work.
   await app.listen(config.port);
-  Logger.log(`GoodsKart API on http://localhost:${config.port}/api/v1`, 'Bootstrap');
+  Logger.log(`Apna Vahaan API on http://localhost:${config.port}/api/v1`, 'Bootstrap');
   keepAwake();
 }
 void bootstrap();

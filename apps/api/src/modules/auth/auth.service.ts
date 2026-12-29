@@ -30,7 +30,7 @@ const SIGN_UPS_PER_ADDRESS = 30;
 /** Compared when the number has no password, so the answer takes as long and doesn't reveal who has an account. */
 const noPassword = hashPassword('no such account');
 
-const welcome = { type: 'SYSTEM' as const, title: 'Welcome to GoodsKart', body: 'Finish setting up your account to get started.' };
+const welcome = { type: 'SYSTEM' as const, title: 'Welcome to Apna Vahaan', body: 'Finish setting up your account to get started.' };
 const isDuplicate = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
 const isAdmin = (user: UserWithAll) => user.roles.some((r) => r.role === 'ADMIN');
 
@@ -146,7 +146,7 @@ export class AuthService {
     const { id: googleId } = await this.google.identify(idToken);
     if (user.googleId === googleId) return;
     if (user.googleId) throw new ConflictException({ message: 'Another Google account is already connected', code: 'GOOGLE_SET' });
-    const taken = new ConflictException({ message: 'This Google account already opens another GoodsKart account', code: 'GOOGLE_TAKEN' });
+    const taken = new ConflictException({ message: 'This Google account already opens another Apna Vahaan account', code: 'GOOGLE_TAKEN' });
     try {
       await this.prisma.$transaction(async (tx) => {
         // Someone who pressed "Continue with Google" first and then remembered their old account left an empty one behind:

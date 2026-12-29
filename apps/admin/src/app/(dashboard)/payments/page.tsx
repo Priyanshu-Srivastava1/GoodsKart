@@ -30,7 +30,7 @@ export default function PaymentsPage() {
       <PageHeader
         eyebrow="Money"
         title="Payments"
-        subtitle="Supplier payments through Razorpay. Money goes to GoodsKart's Razorpay account; nothing is held in escrow and driver payouts are not part of the app yet."
+        subtitle="Supplier payments through Razorpay. Money goes to Apna Vahaan's Razorpay account; nothing is held in escrow and driver payouts are not part of the app yet."
         actions={
           cfg ? (
             cfg.enabled ? (

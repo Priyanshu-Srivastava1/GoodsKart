@@ -74,7 +74,7 @@ describe('sign in with WhatsApp', () => {
     expect(s.number).toBe('919000000001');
     expect(s.code).toMatch(/^GK-[A-HJ-NP-Z2-9]{8}$/);
     expect((await finish(s.secret)).body).toEqual({ status: 'waiting' });
-    await message(`GoodsKart sign-in code: ${s.code}\nSend this only if…`, `91${phone}`).expect(200);
+    await message(`Apna Vahaan sign-in code: ${s.code}\nSend this only if…`, `91${phone}`).expect(200);
     const done = (await finish(s.secret)).body;
     expect(done.status).toBe('done');
     expect(done.session.user).toMatchObject({ phone, roles: [] });

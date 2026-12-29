@@ -136,7 +136,7 @@ describe('DigiLocker record check', () => {
     revoked.length = 0;
 
     const cb = await http().get(`${P}/verification/digilocker/callback`).query({ state: sid, code: 'good-code' }).expect(200);
-    expect(cb.text).toMatch(/GoodsKart/);
+    expect(cb.text).toMatch(/Apna Vahaan/);
     expect(revoked).toEqual(['stub-token']);
 
     const s = await http().get(`${P}/verification/sessions/${sid}`).set(bearer(d.token)).expect(200);

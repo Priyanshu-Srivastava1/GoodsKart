@@ -282,7 +282,7 @@ export class PaymentsService {
     let row = pay?.order_id ? await this.prisma.payment.findUnique({ where: { razorpayOrderId: pay.order_id } }) : null;
     if (!row && (refund?.payment_id || pay?.id)) row = await this.prisma.payment.findUnique({ where: { razorpayPaymentId: refund?.payment_id ?? pay!.id } });
 
-    let outcome = 'ignored: not a GoodsKart order';
+    let outcome = 'ignored: not an Apna Vahaan order';
     if (row) {
       if (event.startsWith('refund.') && refund) outcome = await this.applyRefund(row.id, refund, null);
       else if (pay && (event.startsWith('payment.') || event === 'order.paid')) outcome = await this.apply(row.id, pay, `webhook ${event}`);

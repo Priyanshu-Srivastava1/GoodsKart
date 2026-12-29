@@ -101,7 +101,7 @@ export default function AdminLoginPage() {
           One console for bookings, drivers, suppliers and payouts, from Mumbai to Guwahati.
         </p>
         <p className="relative mt-auto flex items-center gap-2 text-sm text-white/50">
-          <ShieldCheck className="size-4" /> Restricted to GoodsKart operations staff
+          <ShieldCheck className="size-4" /> Restricted to Apna Vahaan operations staff
         </p>
       </section>
 
@@ -112,9 +112,9 @@ export default function AdminLoginPage() {
           </div>
           <div className="mb-8 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-sm">
             <p className="font-semibold text-ink">Driver or supplier? This is not your sign-in.</p>
-            <p className="mt-1 text-muted">This page is only for GoodsKart staff. Drivers and suppliers sign in with their mobile number on the website.</p>
+            <p className="mt-1 text-muted">This page is only for Apna Vahaan staff. Drivers and suppliers sign in with their mobile number on the website.</p>
             <a href={site} className="mt-3 inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 font-semibold text-white hover:opacity-90">
-              Open the GoodsKart website <ArrowRight className="size-4" />
+              Open the Apna Vahaan website <ArrowRight className="size-4" />
             </a>
           </div>
           <p className="eyebrow text-primary">Staff only</p>
@@ -126,7 +126,7 @@ export default function AdminLoginPage() {
               label="Work email"
               type="email"
               autoComplete="username"
-              placeholder="you@goodskart.in"
+              placeholder="you@example.com"
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
               error={errors.email}

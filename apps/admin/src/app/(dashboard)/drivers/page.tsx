@@ -98,7 +98,7 @@ export default function DriversPage() {
           empty={
             q || kyc
               ? { icon: Truck, title: 'No matching drivers', message: 'Try a different search or clear the KYC filter.' }
-              : { icon: Truck, title: 'No drivers yet', message: 'Drivers appear here once they sign up in the GoodsKart app and add their truck.' }
+              : { icon: Truck, title: 'No drivers yet', message: 'Drivers appear here once they sign up in the Apna Vahaan app and add their truck.' }
           }
         />
         {data && data.total > 0 ? <Pagination page={page} pageSize={PAGE_SIZE} total={data.total} onPage={setPage} /> : null}

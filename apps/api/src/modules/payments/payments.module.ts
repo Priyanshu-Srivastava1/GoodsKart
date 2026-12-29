@@ -62,7 +62,7 @@ export class PaymentsController {
     } catch (e) {
       const status = e instanceof HttpException ? e.getStatus() : 500;
       const r = e instanceof HttpException ? (e.getResponse() as { message?: string }) : {};
-      res.status(status).send(messagePage('Payment link not available', typeof r === 'object' && r.message ? r.message : 'Go back to the GoodsKart app and try again.'));
+      res.status(status).send(messagePage('Payment link not available', typeof r === 'object' && r.message ? r.message : 'Go back to the Apna Vahaan app and try again.'));
     }
   }
 

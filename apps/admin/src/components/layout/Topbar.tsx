@@ -21,7 +21,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
         <Menu className="size-5" />
       </button>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-lg font-bold tracking-tight sm:text-xl">{current?.label ?? 'GoodsKart'}</p>
+        <p className="truncate text-lg font-bold tracking-tight sm:text-xl">{current?.label ?? 'Apna Vahaan'}</p>
         <p className="hidden truncate text-sm text-muted sm:block">
           {today ? `${today} · ` : ''}
           {current?.subtitle}

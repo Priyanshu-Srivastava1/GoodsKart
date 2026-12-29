@@ -137,7 +137,7 @@ export class DigiLockerProvider implements VerificationProvider {
       fullNameMatches: fullNamesMatch(holder, subject.accountName),
     };
     if (details.nameMatches === false) {
-      return { result: 'MISMATCH', kind: 'DRIVING_LICENCE', code: 'NAME_MISMATCH', message: 'The name on this licence does not match your GoodsKart name. Our team will check it.' };
+      return { result: 'MISMATCH', kind: 'DRIVING_LICENCE', code: 'NAME_MISMATCH', message: 'The name on this licence does not match your Apna Vahaan name. Our team will check it.' };
     }
     return { result: 'MATCHED', kind: 'DRIVING_LICENCE', details, message: 'Found in DigiLocker (Sarathi record).' };
   }

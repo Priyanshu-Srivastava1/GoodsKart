@@ -164,7 +164,7 @@ export function ProfileScreen() {
           router.replace('/welcome');
         }}
       />
-      <AppText variant="caption" color="textSubtle" align="center">GoodsKart v0.2.0</AppText>
+      <AppText variant="caption" color="textSubtle" align="center">Apna Vahaan v0.2.0</AppText>
     </Screen>
   );
 }

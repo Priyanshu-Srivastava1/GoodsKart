@@ -54,7 +54,7 @@ export class FareService {
       driverHasUpi: !!upiId,
       upi:
         upiId && (open || (role === 'DRIVER' && state === 'NOT_DUE'))
-          ? { id: upiId, name: b.driver?.user.name ?? null, link: upiPayLink({ upiId, name: b.driver?.user.name, amount: Number(b.farePaise), note: `GoodsKart ${b.code}` }) }
+          ? { id: upiId, name: b.driver?.user.name ?? null, link: upiPayLink({ upiId, name: b.driver?.user.name, amount: Number(b.farePaise), note: `Apna Vahaan ${b.code}` }) }
           : null,
       receivedAt: b.fareReceivedAt?.toISOString() ?? null,
     };
