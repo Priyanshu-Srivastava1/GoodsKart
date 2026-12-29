@@ -1,12 +1,13 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomInt, randomUUID } from 'node:crypto';
-import { decodePolyline, formatINR, haversineKm, nearestCity, roadDistanceKm, type Booking, type ReturnLoadsResult, type Load, type LoadForDriver, type LoadInvite, type LoadQuote, type Paginated, type SupplierLoadDetail } from '@goodskart/shared-types';
+import { decodePolyline, formatINR, haversineKm, matchingTruckTypes, nearestCity, roadDistanceKm, truckTypeMatches, type Booking, type ReturnLoadsResult, type Load, type LoadForDriver, type LoadInvite, type LoadQuote, type Paginated, type SupplierLoadDetail, type TruckType } from '@goodskart/shared-types';
 import type { LoadMarketQuery, PostLoadInput, QuoteInput, ReturnLoadsQuery, SupplierLoadsQuery } from '@goodskart/validation';
 import { Prisma } from '../../generated/prisma/client';
 import { dateOnly, driverLocation, locate, todayDate } from '../../common/geo';
 import { MapsService } from '../maps/maps.service';
 import { TrackingService } from '../tracking/tracking.service';
 import { IMAGE_TYPES, safeFileName, type UploadedFileLike } from '../../common/media';
+import { TRUCK_TYPE_FITS } from '../../common/truck-match';
 import { sha256 } from '../../common/crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../documents/storage.service';
@@ -77,7 +78,7 @@ export class LoadsService {
   }
 
   /** The truck a driver uses for a load: the one named, else the primary. Must be approved and big enough. */
-  private async pickVehicle(driverId: string, load: { weightTonnes: Prisma.Decimal; minCapacityTonnes: Prisma.Decimal; truckType: string | null }, vehicleId?: string) {
+  private async pickVehicle(driverId: string, load: { weightTonnes: Prisma.Decimal; minCapacityTonnes: Prisma.Decimal; truckType: TruckType | null }, vehicleId?: string) {
     const v = vehicleId
       ? await this.prisma.vehicle.findFirst({ where: { id: vehicleId, driverId } })
       : await this.prisma.vehicle.findFirst({ where: { driverId, status: 'APPROVED' }, orderBy: [{ isPrimary: 'desc' }, { capacityTonnes: 'desc' }] });
@@ -85,7 +86,7 @@ export class LoadsService {
     if (v.status !== 'APPROVED') throw new BadRequestException({ message: `${v.registrationNumber} is not approved yet`, code: 'VEHICLE_PENDING' });
     const need = Math.max(Number(load.weightTonnes), Number(load.minCapacityTonnes));
     if (Number(v.capacityTonnes) < need) throw new BadRequestException({ message: `This load needs a truck of ${need} t or more`, code: 'VEHICLE_TOO_SMALL' });
-    if (load.truckType && load.truckType !== v.truckType) throw new BadRequestException({ message: 'The supplier asked for a different truck type', code: 'VEHICLE_TYPE' });
+    if (!truckTypeMatches(load.truckType, v.truckType)) throw new BadRequestException({ message: 'The supplier asked for a different truck type', code: 'VEHICLE_TYPE' });
     return v;
   }
 
@@ -347,7 +348,7 @@ export class LoadsService {
     ci('pickupState', q.pickupState);
     ci('dropCity', q.dropCity);
     ci('dropState', q.dropState);
-    if (q.truckType) conds.push(Prisma.sql`(l."truckType" IS NULL OR l."truckType" = ${q.truckType}::"TruckType")`);
+    if (q.truckType) conds.push(Prisma.sql`(l."truckType" IS NULL OR l."truckType"::text IN (${Prisma.join(matchingTruckTypes(q.truckType))}))`);
     if (q.maxWeight) conds.push(Prisma.sql`l."weightTonnes" <= ${q.maxWeight}`);
     if (q.minOfferRupees) conds.push(Prisma.sql`l."offerPaise" >= ${BigInt(q.minOfferRupees * 100)}`);
     if (q.pickupFrom) conds.push(Prisma.sql`l."pickupDate" >= ${q.pickupFrom}::date`);
@@ -355,7 +356,7 @@ export class LoadsService {
     if (q.search) conds.push(Prisma.sql`(l.code ILIKE ${`%${q.search}%`} OR l."goodsCategory" ILIKE ${`%${q.search}%`} OR l."pickupCity" ILIKE ${`%${q.search}%`} OR l."dropCity" ILIKE ${`%${q.search}%`})`);
     if (q.fitsMyTrucks) {
       conds.push(Prisma.sql`EXISTS (SELECT 1 FROM "Vehicle" v WHERE v."driverId" = ${driver.id}::uuid AND v.status = 'APPROVED'
-        AND v."capacityTonnes" >= GREATEST(l."weightTonnes", l."minCapacityTonnes") AND (l."truckType" IS NULL OR l."truckType" = v."truckType"))`);
+        AND v."capacityTonnes" >= GREATEST(l."weightTonnes", l."minCapacityTonnes") AND ${TRUCK_TYPE_FITS})`);
     }
     const point = here ? Prisma.sql`ST_SetSRID(ST_MakePoint(${here.lng}, ${here.lat}), 4326)::geography` : null;
     if (q.radiusKm) {
@@ -434,7 +435,7 @@ export class LoadsService {
         AND ST_DWithin(l."dropPoint", line.g::geography, ${meters})
         AND ST_LineLocatePoint(line.g, l."pickupPoint"::geometry) < ST_LineLocatePoint(line.g, l."dropPoint"::geometry)
         AND EXISTS (SELECT 1 FROM "Vehicle" v WHERE v."driverId" = ${driver.id}::uuid AND v.status = 'APPROVED'
-          AND v."capacityTonnes" >= GREATEST(l."weightTonnes", l."minCapacityTonnes") AND (l."truckType" IS NULL OR l."truckType" = v."truckType"))
+          AND v."capacityTonnes" >= GREATEST(l."weightTonnes", l."minCapacityTonnes") AND ${TRUCK_TYPE_FITS})
       ORDER BY ST_LineLocatePoint(line.g, l."pickupPoint"::geometry) ASC
       LIMIT ${q.limit}`;
     const off = new Map(rows.map((r) => [r.id, Number(r.off_km)]));

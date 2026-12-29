@@ -7,7 +7,7 @@ import { AppText, BackButton, Banner, Button, Card, CardSkeleton, ChipGroup, Err
 import { useI18n } from '@/i18n';
 import { truckLabel } from '@/i18n/labels';
 import { api } from '@/lib/api';
-import { TRUCK_OPTIONS } from '@/lib/constants';
+import { truckOptionsFor } from '@/lib/constants';
 import { pickDocumentFile } from '@/lib/pick-image';
 import { errorMessage, useApi } from '@/lib/use-api';
 import { space, type Tint } from '@/theme';
@@ -133,7 +133,7 @@ function DetailsCard({ v, onSaved }: { v: Vehicle; onSaved: () => Promise<void> 
         error={f.errors.registrationNumber}
         hint={locked ? t('approvedLocked') : f.form.registrationNumber.replace(/[\s-]/g, '').toUpperCase() !== v.registrationNumber ? t('changeNumberWarn') : undefined}
       />
-      <ChipGroup label={t('truckCategory')} options={TRUCK_OPTIONS.map((o) => ({ ...o, label: truckLabel(t, o.value) }))} value={f.form.truckType || undefined} onChange={(x) => f.set('truckType', x)} error={f.errors.truckType} />
+      <ChipGroup label={t('truckCategory')} options={truckOptionsFor(v.truckType).map((o) => ({ ...o, label: truckLabel(t, o.value) }))} value={f.form.truckType || undefined} onChange={(x) => f.set('truckType', x)} error={f.errors.truckType} />
       <TextField label={t('capacityTonnes')} keyboardType="decimal-pad" value={f.form.capacityTonnes} onChangeText={(x) => f.set('capacityTonnes', x)} error={f.errors.capacityTonnes} />
       <View style={{ flexDirection: 'row', gap: space.md }}>
         <View style={{ flex: 1 }}><TextField label={t('makeLabel')} optional value={f.form.make} onChangeText={(x) => f.set('make', x)} /></View>

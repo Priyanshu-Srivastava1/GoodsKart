@@ -212,6 +212,13 @@ enum TruckType {
   TRAILER
   CONTAINER
   TANKER
+  WHEEL_6
+  WHEEL_10
+  WHEEL_12
+  WHEEL_14
+  WHEEL_16
+  WHEEL_18
+  WHEEL_22
 }
 
 enum VerificationStatus {

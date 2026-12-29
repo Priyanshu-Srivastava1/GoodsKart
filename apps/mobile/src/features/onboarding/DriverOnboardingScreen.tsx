@@ -9,7 +9,7 @@ import { useT } from '@/i18n';
 import { truckLabel } from '@/i18n/labels';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { TRUCK_OPTIONS, USUAL_CAPACITY_T } from '@/lib/constants';
+import { TRUCK_OPTIONS, usualCapacity } from '@/lib/constants';
 import { errorMessage } from '@/lib/use-api';
 import { space } from '@/theme';
 
@@ -70,7 +70,7 @@ export function DriverOnboardingScreen() {
           <ChipGroup label={t('truckType')} options={TRUCK_OPTIONS.map((o) => ({ ...o, label: truckLabel(t, o.value) }))} value={form.truckType || undefined} onChange={(v) => {
             set('truckType', v);
             // Pre-fill the usual capacity unless the driver already typed their own.
-            if (!form.capacityTonnes || Object.values(USUAL_CAPACITY_T).includes(form.capacityTonnes)) set('capacityTonnes', USUAL_CAPACITY_T[v]);
+            if (!form.capacityTonnes || TRUCK_OPTIONS.some((o) => usualCapacity(o.value) === form.capacityTonnes)) set('capacityTonnes', usualCapacity(v));
           }} error={errors.truckType} />
           <TextField label={t('capacity')} placeholder="9" keyboardType="decimal-pad" value={form.capacityTonnes} onChangeText={(v) => set('capacityTonnes', v)} error={errors.capacityTonnes} hint={form.truckType ? t('capacityUsualHint') : undefined} />
         </>

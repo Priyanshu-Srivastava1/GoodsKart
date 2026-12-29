@@ -1,4 +1,4 @@
-import type { TruckType } from '@goodskart/shared-types';
+import { SELECTABLE_TRUCK_TYPES, TRUCK_CAPACITY_TONNES, type TruckType } from '@goodskart/shared-types';
 import type { IconName } from '@/components/ui';
 
 export const INDIAN_STATES = [
@@ -20,28 +20,14 @@ export const GOODS_CATEGORIES: { value: string; label: string; icon: IconName }[
   { value: 'Other', label: 'Other', icon: 'package' },
 ];
 
-export const TRUCK_OPTIONS: { value: TruckType; label: string; icon: IconName }[] = [
-  { value: 'MINI_TRUCK', label: 'Mini truck', icon: 'truck' },
-  { value: 'PICKUP_8FT', label: 'Pickup 8 ft', icon: 'truck' },
-  { value: 'LCV_14FT', label: 'LCV 14 ft', icon: 'truck' },
-  { value: 'TRUCK_19FT', label: 'Truck 19 ft', icon: 'truck' },
-  { value: 'TRUCK_32FT', label: 'Truck 32 ft', icon: 'truck' },
-  { value: 'TRAILER', label: 'Trailer', icon: 'truck' },
-  { value: 'CONTAINER', label: 'Container', icon: 'box' },
-  { value: 'TANKER', label: 'Tanker', icon: 'droplet' },
-];
+/** Truck types to pick from. Names come from truckLabel(). */
+export const TRUCK_OPTIONS: { value: TruckType; icon: IconName }[] = SELECTABLE_TRUCK_TYPES.map((value) => ({ value, icon: value === 'TANKER' ? 'droplet' : 'truck' }));
+
+/** The same list for a truck already saved: keeps its old type (like "Truck 19 ft") on show until the driver picks the wheels. */
+export const truckOptionsFor = (saved: TruckType) => (TRUCK_OPTIONS.some((o) => o.value === saved) ? TRUCK_OPTIONS : [{ value: saved, icon: 'truck' as IconName }, ...TRUCK_OPTIONS]);
 
 /**
  * Usual load capacity (tonnes) per truck type, only to pre-fill the capacity box at sign-up so a driver
  * does not have to type it. Rough typical values, always editable; the driver's own number is what we save.
  */
-export const USUAL_CAPACITY_T: Record<TruckType, string> = {
-  MINI_TRUCK: '1',
-  PICKUP_8FT: '1.5',
-  LCV_14FT: '4',
-  TRUCK_19FT: '9',
-  TRUCK_32FT: '16',
-  TRAILER: '25',
-  CONTAINER: '18',
-  TANKER: '20',
-};
+export const usualCapacity = (type: TruckType) => String(TRUCK_CAPACITY_TONNES[type]);

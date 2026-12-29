@@ -217,7 +217,7 @@ export function PostGoodsWizard({ inTab = false }: { inTab?: boolean }) {
           <AppText variant="h3">{t('truckNeeded')}</AppText>
           {errors.truckType ? <AppText variant="small" color="danger">{t('truckTooSmall')}</AppText> : null}
           <View style={{ gap: space.sm }}>
-            <ChoiceRow icon="shuffle" title={t('anyTruck')} subtitle={estType && !f.truckType ? truckLabel(t, estType) : undefined} selected={!f.truckType} onPress={() => set('truckType', '')} />
+            <ChoiceRow icon="shuffle" title={t('anyTruck')} subtitle={!f.truckType && TRUCK_OPTIONS.some((o) => o.value === estType) ? truckLabel(t, estType) : undefined} selected={!f.truckType} onPress={() => set('truckType', '')} />
             {TRUCK_OPTIONS.map((o) => {
               const fits = truckFits(o.value, weight);
               const size = tonnes(t, TRUCK_CAPACITY_TONNES[o.value]);

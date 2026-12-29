@@ -41,6 +41,13 @@ export const truckTypeLabel: Record<TruckType, string> = {
   TRAILER: 'Trailer',
   CONTAINER: 'Container',
   TANKER: 'Tanker',
+  WHEEL_6: '6 wheeler',
+  WHEEL_10: '10 wheeler',
+  WHEEL_12: '12 wheeler',
+  WHEEL_14: '14 wheeler',
+  WHEEL_16: '16 wheeler',
+  WHEEL_18: '18 wheeler',
+  WHEEL_22: '22 wheeler',
 };
 
 export const bookingStatusLabel: Record<BookingStatus, string> = {

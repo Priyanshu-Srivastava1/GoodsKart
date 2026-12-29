@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import type { DriverHomeSummary, SupplierHomeSummary } from '@goodskart/shared-types';
 import { Prisma } from '../../generated/prisma/client';
 import { driverLocation, todayDate } from '../../common/geo';
+import { TRUCK_TYPE_FITS } from '../../common/truck-match';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AvailabilityService } from '../availability/availability.service';
 import { loadInclude, toLoad } from '../loads/load.mappers';
@@ -86,7 +87,7 @@ export class HomeService {
     // Only loads one of the driver's approved trucks can carry, and not ones they dismissed.
     const notDismissed = Prisma.sql`NOT EXISTS (SELECT 1 FROM "LoadDismissal" d WHERE d."loadId" = l.id AND d."driverId" = ${driverId}::uuid)
       AND EXISTS (SELECT 1 FROM "Vehicle" v WHERE v."driverId" = ${driverId}::uuid AND v.status = 'APPROVED'
-        AND v."capacityTonnes" >= GREATEST(l."weightTonnes", l."minCapacityTonnes") AND (l."truckType" IS NULL OR l."truckType" = v."truckType"))`;
+        AND v."capacityTonnes" >= GREATEST(l."weightTonnes", l."minCapacityTonnes") AND ${TRUCK_TYPE_FITS})`;
     const near = here
       ? await this.prisma.$queryRaw<{ id: string }[]>`
           SELECT l.id FROM "Load" l

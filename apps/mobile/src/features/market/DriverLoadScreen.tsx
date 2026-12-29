@@ -1,4 +1,4 @@
-import { formatINR, type LoadForDriver } from '@goodskart/shared-types';
+import { formatINR, truckTypeMatches, type LoadForDriver } from '@goodskart/shared-types';
 import { fieldErrors, quoteSchema } from '@goodskart/validation';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -31,7 +31,7 @@ export function DriverLoadScreen() {
   const [vehicleId, setVehicleId] = useState<string>();
 
   const l = q.data;
-  const fits = (vehicles.data ?? []).filter((v) => v.status === 'APPROVED' && l && v.capacityTonnes >= l.minCapacityTonnes && (!l.truckType || v.truckType === l.truckType));
+  const fits = (vehicles.data ?? []).filter((v) => v.status === 'APPROVED' && l && v.capacityTonnes >= l.minCapacityTonnes && truckTypeMatches(l.truckType, v.truckType));
   const chosen = vehicleId ?? l?.invite?.vehicle.id ?? fits.find((v) => v.isPrimary)?.id ?? fits[0]?.id;
   const verified = user?.kycStatus === 'VERIFIED';
 

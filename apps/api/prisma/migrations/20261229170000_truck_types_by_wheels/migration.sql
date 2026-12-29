@@ -1,0 +1,8 @@
+-- Truck types by number of wheels. The old types stay: saved trucks, loads and bookings still use them.
+ALTER TYPE "TruckType" ADD VALUE IF NOT EXISTS 'WHEEL_6';
+ALTER TYPE "TruckType" ADD VALUE IF NOT EXISTS 'WHEEL_10';
+ALTER TYPE "TruckType" ADD VALUE IF NOT EXISTS 'WHEEL_12';
+ALTER TYPE "TruckType" ADD VALUE IF NOT EXISTS 'WHEEL_14';
+ALTER TYPE "TruckType" ADD VALUE IF NOT EXISTS 'WHEEL_16';
+ALTER TYPE "TruckType" ADD VALUE IF NOT EXISTS 'WHEEL_18';
+ALTER TYPE "TruckType" ADD VALUE IF NOT EXISTS 'WHEEL_22';

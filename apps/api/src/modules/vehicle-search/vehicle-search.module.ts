@@ -1,5 +1,5 @@
 import { Controller, Get, Injectable, Module, Query } from '@nestjs/common';
-import { estimateFreight, findCity, FREIGHT_RATES, roadDistanceKm, type Availability, type Paginated, type TruckSearchResult, type TruckType } from '@goodskart/shared-types';
+import { estimateFreight, findCity, FREIGHT_RATES, matchingTruckTypes, roadDistanceKm, type Availability, type Paginated, type TruckSearchResult, type TruckType } from '@goodskart/shared-types';
 import { truckSearchQuerySchema, type TruckSearchQuery } from '@goodskart/validation';
 import { Roles } from '../../common/auth';
 import { dateOnly, locate, todayDate } from '../../common/geo';
@@ -46,7 +46,7 @@ export class VehicleSearchService {
     const today = todayDate();
 
     const filters: Prisma.Sql[] = [Prisma.sql`TRUE`];
-    if (q.truckType) filters.push(Prisma.sql`t."truckType" = ${q.truckType}::"TruckType"`);
+    if (q.truckType) filters.push(Prisma.sql`t."truckType"::text IN (${Prisma.join(matchingTruckTypes(q.truckType))})`);
     if (q.minCapacity) filters.push(Prisma.sql`t.capacity >= ${q.minCapacity}`);
     if (q.availability === 'available') filters.push(Prisma.sql`t.rank = 0`);
     if (q.maxRatePerKm) filters.push(Prisma.sql`t.rate <= ${Math.round(q.maxRatePerKm * 100)}`);

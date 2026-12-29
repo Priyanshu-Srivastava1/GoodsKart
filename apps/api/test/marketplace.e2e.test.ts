@@ -67,16 +67,57 @@ const loadBody = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+describe('truck types by wheels', () => {
+  const near = { city: 'Pune', state: 'Maharashtra', pageSize: 50 };
+
+  it('every wheel type can be added, asked for and found', async () => {
+    const sup = await supplier('Wheel Traders');
+    const d = await driver('Wheel Driver', 'Pune', { truckType: 'WHEEL_6', capacityTonnes: 10 });
+    for (const [truckType, t] of [['WHEEL_6', 10], ['WHEEL_10', 18], ['WHEEL_12', 25], ['WHEEL_14', 30], ['WHEEL_16', 35], ['WHEEL_18', 36], ['WHEEL_22', 40]] as const) {
+      await http().patch(`${P}/me/vehicles/${d.vehicleId}`).set(bearer(d.token)).send({ truckType, capacityTonnes: t }).expect(200);
+      const load = (await http().post(`${P}/loads`).set(bearer(sup.token)).send(loadBody({ weightTonnes: t, truckType })).expect(201)).body;
+      expect(load.truckType).toBe(truckType);
+      const market = (await http().get(`${P}/loads`).set(bearer(d.token)).query({ fitsMyTrucks: 'true', search: load.code }).expect(200)).body;
+      expect(market.items.map((l: { id: string }) => l.id)).toEqual([load.id]);
+      const found = (await http().get(`${P}/trucks/search`).set(bearer(sup.token)).query({ ...near, truckType, minCapacity: t }).expect(200)).body;
+      expect(found.items.some((x: { vehicleId: string }) => x.vehicleId === d.vehicleId)).toBe(true);
+    }
+    // The last load wants 22 wheels: a 10 wheeler neither sees it nor can take it.
+    const big = (await http().post(`${P}/loads`).set(bearer(sup.token)).send(loadBody({ weightTonnes: 15, truckType: 'WHEEL_22' })).expect(201)).body;
+    await http().patch(`${P}/me/vehicles/${d.vehicleId}`).set(bearer(d.token)).send({ truckType: 'WHEEL_10', capacityTonnes: 18 }).expect(200);
+    expect((await http().get(`${P}/loads`).set(bearer(d.token)).query({ fitsMyTrucks: 'true', search: big.code }).expect(200)).body.items).toEqual([]);
+    expect((await http().post(`${P}/loads/${big.id}/accept`).set(bearer(d.token)).send({}).expect(400)).body.code).toBe('VEHICLE_TYPE');
+  });
+
+  it('a truck saved with an old type still gets loads asked for by wheels, and the other way round', async () => {
+    const sup = await supplier('Old Type Traders');
+    const old = await driver('Old Type Driver', 'Pune', { truckType: 'TRUCK_19FT', capacityTonnes: 9 });
+    const six = (await http().post(`${P}/loads`).set(bearer(sup.token)).send(loadBody({ truckType: 'WHEEL_6' })).expect(201)).body;
+    const ten = (await http().post(`${P}/loads`).set(bearer(sup.token)).send(loadBody({ truckType: 'WHEEL_10' })).expect(201)).body;
+    const oldLoad = (await http().post(`${P}/loads`).set(bearer(sup.token)).send(loadBody({ truckType: 'LCV_14FT', weightTonnes: 4 })).expect(201)).body;
+    const seen = async (code: string) => (await http().get(`${P}/loads`).set(bearer(old.token)).query({ fitsMyTrucks: 'true', search: code }).expect(200)).body.total;
+    expect(await seen(six.code)).toBe(1);
+    expect(await seen(ten.code)).toBe(0);
+    expect(await seen(oldLoad.code)).toBe(0);
+    const found = (await http().get(`${P}/trucks/search`).set(bearer(sup.token)).query({ ...near, truckType: 'WHEEL_6' }).expect(200)).body;
+    expect(found.items.some((x: { vehicleId: string }) => x.vehicleId === old.vehicleId)).toBe(true);
+    await http().post(`${P}/loads/${six.id}/accept`).set(bearer(old.token)).send({}).expect(200);
+
+    await http().patch(`${P}/me/vehicles/${old.vehicleId}`).set(bearer(old.token)).send({ truckType: 'WHEEL_6' }).expect(200);
+    expect(await seen(oldLoad.code)).toBe(1);
+  });
+});
+
 describe('truck size', () => {
   it('refuses a load on a truck type that is too small, and never suggests a tanker', async () => {
     const sup = await supplier('Size Traders');
     const small = await http().post(`${P}/loads`).set(bearer(sup.token)).send(loadBody({ weightTonnes: 2, truckType: 'MINI_TRUCK' })).expect(400);
     expect(JSON.stringify(small.body)).toMatch(/too small/);
     await http().post(`${P}/loads`).set(bearer(sup.token)).send(loadBody({ weightTonnes: 2, truckType: 'LCV_14FT' })).expect(201);
-    expect([0.8, 2, 9, 14, 20, 28, 45].map(suggestTruckType)).toEqual(['MINI_TRUCK', 'LCV_14FT', 'TRUCK_19FT', 'TRUCK_32FT', 'CONTAINER', 'TRAILER', 'TRAILER']);
+    expect([0.8, 2, 9, 14, 20, 28, 45].map(suggestTruckType)).toEqual(['MINI_TRUCK', 'LCV_14FT', 'WHEEL_6', 'WHEEL_10', 'WHEEL_12', 'WHEEL_14', 'WHEEL_22']);
     // The server's own estimate for "Any truck" uses the same choice.
     const any = (await http().post(`${P}/loads`).set(bearer(sup.token)).send(loadBody({ weightTonnes: 20 })).expect(201)).body;
-    expect(any.estimatedFreight).toBe(estimateFreight('CONTAINER', any.distanceKm));
+    expect(any.estimatedFreight).toBe(estimateFreight('WHEEL_12', any.distanceKm));
   });
 });
 

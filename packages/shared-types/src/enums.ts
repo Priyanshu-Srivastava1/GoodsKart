@@ -36,6 +36,13 @@ export const TruckType = {
   TRAILER: 'TRAILER',
   CONTAINER: 'CONTAINER',
   TANKER: 'TANKER',
+  WHEEL_6: 'WHEEL_6',
+  WHEEL_10: 'WHEEL_10',
+  WHEEL_12: 'WHEEL_12',
+  WHEEL_14: 'WHEEL_14',
+  WHEEL_16: 'WHEEL_16',
+  WHEEL_18: 'WHEEL_18',
+  WHEEL_22: 'WHEEL_22',
 } as const;
 export type TruckType = (typeof TruckType)[keyof typeof TruckType];
 
