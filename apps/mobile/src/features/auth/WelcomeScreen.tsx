@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import type { PhoneLoginMethod } from '@goodskart/shared-types';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { AppText, Banner, Button, GoogleLogo, Icon, PasswordField, Screen, Segmented, TextField } from '@/components/ui';
+import { AppText, Banner, Button, GoogleLogo, Icon, Logo, PasswordField, Screen, Segmented, TextField } from '@/components/ui';
 import { LangChooser, useT } from '@/i18n';
 import { api } from '@/lib/api';
 import { homeRouteFor, useAuth } from '@/lib/auth';
@@ -140,7 +140,7 @@ export function WelcomeScreen() {
           <View style={styles.heroRoad}>
             {Array.from({ length: 7 }).map((_, i) => <View key={i} style={styles.heroDash} />)}
           </View>
-          <View style={styles.logo}><Icon name="truck" size={28} color="textInverse" /></View>
+          <Logo height={26} onDark />
           <View style={{ gap: space.xs }}>
             <AppText variant="eyebrow" color="accent">{t('tagline')}</AppText>
             <AppText variant="h1" color="textInverse">{t('welcomeTitle')}</AppText>
@@ -220,10 +220,7 @@ export function WelcomeScreen() {
   return (
     <View style={styles.split}>
       <View style={styles.side}>
-        <View style={styles.brand}>
-          <View style={styles.logoSm}><Icon name="truck" size={22} color="textInverse" /></View>
-          <AppText variant="h3" color="textInverse">Apna Vahaan</AppText>
-        </View>
+        <View style={styles.brand}><Logo height={30} onDark /></View>
         <AppText variant="eyebrow" color="accent">{t('tagline')}</AppText>
         <AppText variant="display" color="textInverse" style={{ maxWidth: 460 }}>{t('webHeroTitle')}</AppText>
         <View style={{ gap: space.lg, maxWidth: 460 }}>
@@ -287,10 +284,8 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space.md },
   split: { flex: 1, flexDirection: 'row', backgroundColor: colors.background },
   side: { width: '44%', maxWidth: 620, backgroundColor: colors.navy, padding: 56, gap: 40, justifyContent: 'center' },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: space.sm, position: 'absolute', top: 40, left: 56 },
-  logoSm: { width: 40, height: 40, borderRadius: 13, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  brand: { position: 'absolute', top: 40, left: 56 },
   pointIcon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
-  logo: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   hero: { backgroundColor: colors.navy, borderRadius: radius.xxl, padding: space.xl, gap: space.lg, overflow: 'hidden' },
   heroGlow: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: colors.primary, opacity: 0.35, top: -120, right: -90 },
   heroRoad: { position: 'absolute', right: 22, top: 24, flexDirection: 'row', gap: 6, transform: [{ rotate: '-30deg' }], opacity: 0.25 },

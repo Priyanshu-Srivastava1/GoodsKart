@@ -38,7 +38,10 @@ export function SplashView() {
     <SafeAreaView style={styles.root}>
       <View style={styles.glow} />
       <Animated.View style={{ opacity: fade, transform: [{ scale }], alignItems: 'center', gap: space.lg }}>
-        <Logo size={72} showTagline light />
+        <Logo height={34} onDark />
+        <AppText variant="eyebrow" color="textInverse" style={{ opacity: 0.7 }}>
+          Move Goods. Move India.
+        </AppText>
       </Animated.View>
       <View style={styles.footer}>
         <View style={styles.track}>

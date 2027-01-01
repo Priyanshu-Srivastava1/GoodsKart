@@ -13,7 +13,7 @@ export function AppTopBar() {
     <View style={styles.bar}>
       <View style={styles.inner}>
         <View style={styles.side} />
-        <Logo size={34} />
+        <Logo height={22} />
         <View style={[styles.side, { alignItems: 'flex-end' }]}>
           {role ? (
             <View style={styles.role}>
