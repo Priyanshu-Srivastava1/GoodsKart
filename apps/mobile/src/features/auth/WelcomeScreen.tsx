@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   pointIcon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   hero: { backgroundColor: colors.navy, borderRadius: radius.xxl, padding: space.xl, gap: space.lg, overflow: 'hidden' },
   heroGlow: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: colors.primary, opacity: 0.35, top: -120, right: -90 },
-  heroRoad: { position: 'absolute', right: 22, top: 24, flexDirection: 'row', gap: 6, transform: [{ rotate: '-30deg' }], opacity: 0.25 },
+  heroRoad: { position: 'absolute', right: -44, top: 52, flexDirection: 'row', gap: 6, transform: [{ rotate: '-30deg' }], opacity: 0.25 },
   heroDash: { width: 14, height: 3, borderRadius: 2, backgroundColor: colors.accent },
   heroChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   heroChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
