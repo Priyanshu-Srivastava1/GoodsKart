@@ -30,11 +30,28 @@
         height: 100%;
         flex: 1;
       }
+      /* Seen at once, while the app itself downloads. Removed by src/app/_layout.tsx. */
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+        background: #0C1B3D;
+        color: #fff;
+        font: 14px system-ui, sans-serif;
+      }
+      #boot img {
+        height: 34px;
+      }
     </style>
   </head>
 
   <body>
-    <noscript> You need to enable JavaScript to use Apna Vahaan. </noscript>
+    <noscript><style>#boot { display: none !important; }</style> You need to enable JavaScript to use Apna Vahaan. </noscript>
+    <div id="boot"><img src="/logo-on-dark.svg" alt="Apna Vahaan" /><span>Opening… · खुल रहा है…</span></div>
     <div id="root"></div>
   </body>
 </html>

@@ -13,7 +13,7 @@ export const STRINGS = {
   saved: ['Saved', 'सेव हो गया'],
   cancel: ['Cancel', 'रद्द करें'],
   retry: ['Try again', 'फिर से कोशिश करें'],
-  waitingForServer: ['Can’t reach Apna Vahaan. Still trying…', 'Apna Vahaan से संपर्क नहीं हो रहा। फिर से कोशिश हो रही है…'],
+  waitingForServer: ['Waiting for the server. This can take a minute. It opens by itself, please keep this page open.', 'सर्वर का इंतज़ार है। इसमें एक मिनट लग सकता है। यह अपने आप खुलेगा, कृपया पेज खुला रखें।'],
   testCode: ['Test code: {code}', 'टेस्ट कोड: {code}'],
   otpWrong: ['That code is incorrect. Check the SMS and try again.', 'कोड गलत है। SMS देखकर फिर कोशिश करें।'],
   otpExpired: ['This code has expired. Request a new one.', 'इस कोड की अवधि समाप्त हो गई है। नया कोड माँगें।'],

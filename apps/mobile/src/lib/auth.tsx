@@ -21,8 +21,10 @@ interface AuthContextValue {
   reload: () => Promise<Me | null>;
 }
 
-/** Pauses between tries while the server can't be reached at launch; the last one repeats. */
-const RETRY_MS = [2_000, 4_000, 8_000, 15_000];
+/** Pauses between tries while the server can't be reached at launch; the last one repeats. A server restart takes about a minute. */
+const RETRY_MS = [2_000, 3_000, 5_000];
+/** A restarting server can leave a request hanging: say so after this long instead of only when the request gives up. */
+const SLOW_MS = 5_000;
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -73,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const restore = async (attempt: number): Promise<void> => {
       const stored = await session.load();
       if (!stored) return setStatus('signedOut');
+      const slow = setTimeout(() => !gone && setWaiting(true), SLOW_MS);
       try {
         const me = await api.me.get();
         if (gone) return;
@@ -85,6 +88,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (e instanceof ApiError && e.isRefusal) return clearLocal();
         setWaiting(true);
         timer = setTimeout(() => void restore(attempt + 1), RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)]);
+      } finally {
+        clearTimeout(slow);
       }
     };
     void restore(0);

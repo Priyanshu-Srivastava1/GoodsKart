@@ -52,7 +52,7 @@ export function SplashView() {
             ]}
           />
         </View>
-        <AppText variant="caption" color="textInverse" style={{ opacity: 0.7 }}>
+        <AppText variant="caption" color="textInverse" align="center" style={{ opacity: waiting ? 1 : 0.7 }}>
           {waiting ? t('waitingForServer') : 'Connecting suppliers and truckers across India'}
         </AppText>
       </View>
@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
     top: '16%',
     opacity: 0.22,
   },
-  footer: { position: 'absolute', bottom: 56, alignItems: 'center', gap: space.md },
+  footer: { position: 'absolute', bottom: 56, alignItems: 'center', gap: space.md, maxWidth: 360, paddingHorizontal: space.xl },
   track: { width: 120, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
   progress: { width: 48, height: 4, borderRadius: 2, backgroundColor: colors.accent },
 });
